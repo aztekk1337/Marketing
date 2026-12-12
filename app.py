@@ -1,9 +1,12 @@
 from base64 import b64encode
 from html import escape
+from urllib.parse import urlencode
+import os
 
 import streamlit as st
 
-st.set_page_config(page_title="Aztekk Digital | Local business technology", page_icon="🔺", layout="wide")
+st.set_page_config(page_title="Aztekk Digital | Local business technology", page_icon="🔺", layout="wide", initial_sidebar_state="collapsed")
+st.set_option("client.toolbarMode", "minimal")
 
 DEMOS = {
     "Barber": {
@@ -66,7 +69,11 @@ st.html("""
 <style>
 :root { color-scheme: dark; }
 .stApp { background:radial-gradient(ellipse at 25% 0%,#241515 0,transparent 43rem),#100f12; }
-.stMainBlockContainer { max-width:76rem; padding-top:3.2rem; padding-bottom:2rem; }
+.stMainBlockContainer { max-width:76rem; padding-top:1.2rem; padding-bottom:5rem; }
+[data-testid="stHeader"] { height:0 !important; min-height:0 !important; background:transparent !important; }
+[data-testid="stToolbar"] { display:none !important; }
+[data-testid="stAppViewerBadge"], .viewerBadge_container__r5tak { display:none !important; }
+html { scroll-padding-top: 1rem; }
 .ad-brand { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:0 0 12px; border-bottom:1px solid #392c2d; color:#f9f1ed; }
 .ad-wordmark { display:flex; gap:10px; align-items:center; font-weight:850; letter-spacing:.10em; font-size:.88rem; }
 .ad-logo { display:grid; place-items:center; background:#ff614d; color:#160d0d; width:33px;height:33px; border-radius:9px;font-size:1.1rem;letter-spacing:0; }
@@ -108,7 +115,7 @@ st.html("""
   .ad-art {overflow:hidden;}
 }
 @media(max-width:570px){
-  .stMainBlockContainer {padding:2.8rem 1rem 1.4rem;}
+  .stMainBlockContainer {padding:1.1rem 1rem calc(5rem + env(safe-area-inset-bottom,0px));}
   .ad-hero {position:relative;display:block;isolation:isolate;}
   .ad-art {position:absolute;inset:0 0 0 15%;z-index:-1;opacity:.44;align-items:flex-end;}
   .ad-art img {width:100%;}
@@ -170,20 +177,22 @@ ART.update({
 
 st.html("""
 <style>
-.sales-hero{display:grid;grid-template-columns:1.15fr .85fr;min-height:350px;border:1px solid #453035;border-radius:22px;overflow:hidden;background:linear-gradient(140deg,#211418,#161216);color:#fff4ef}
+.launch-banner{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center;padding:12px 15px;background:#28191e;border:1px solid #65403e;border-radius:12px;color:#ead5ce;font-size:.88rem;margin:0 0 8px}.launch-banner strong{color:#ff806d}.sales-actions{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 16px}.sales-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 15px;background:#ff614d;color:#160d0d!important;font-weight:850;text-decoration:none;border-radius:8px}.sales-actions a.secondary{background:transparent;border:1px solid #80514e;color:#fff4ef!important}.launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.launch-card{padding:18px;border:1px solid #67403f;border-radius:14px;background:#21171b;color:#f7eee9}.launch-card h3{margin:8px 0 4px;padding:0;color:#fff4ef;font-size:1.2rem}.launch-card .launch-price{color:#ff735f;font-size:1.85rem;font-weight:850;line-height:1.2}.launch-card p{font-size:.88rem;color:#d9c9c4;margin:9px 0 0;line-height:1.45}.launch-card.featured{border-color:#ff614d;background:#2a1c20}.launch-card small{color:#dfc4bf;font-size:.74rem}.sales-hero{display:grid;grid-template-columns:1.15fr .85fr;min-height:350px;border:1px solid #453035;border-radius:22px;overflow:hidden;background:linear-gradient(140deg,#211418,#161216);color:#fff4ef}
 .sales-copy{padding:clamp(25px,5vw,60px);align-self:center;min-width:0}.sales-copy h1{font-size:clamp(3.2rem,7.2vw,6.3rem);font-weight:900;line-height:.94;letter-spacing:-.075em;margin:13px 0 20px;padding:0;color:#fff4ef}.sales-copy h1 span{color:#ff614d}.sales-copy p{color:#e5d3ce;font-size:1.05rem;line-height:1.55;max-width:38ch;margin:0 0 25px}.sales-pill-row{display:flex;gap:8px;flex-wrap:wrap}.sales-pill-row span{border:1px solid #5c3c3e;background:#301e23;padding:6px 10px;border-radius:100px;font-size:.78rem;color:#ead5ce;font-weight:650}
 .sales-visual{background:radial-gradient(ellipse at 50% 50%,#442124 0,#21171b 50%,#181418 100%);border-left:1px solid #432d30;display:flex;flex-direction:column;justify-content:space-between;position:relative;min-width:0;padding:22px}.system-head{display:flex;justify-content:space-between;color:#cebab6;align-items:center;gap:10px;font:700 .68rem/1.4 ui-monospace,monospace;letter-spacing:.08em}.system-head span:last-child{color:#ff614d}.system-orbit{position:relative;display:grid;place-items:center;min-height:225px;background:repeating-linear-gradient(0deg,transparent 0 29px,#ffffff08 29px 30px),repeating-linear-gradient(90deg,transparent 0 29px,#ffffff08 29px 30px)}.system-orbit:before,.system-orbit:after{content:"";position:absolute;width:203px;height:203px;border:1px solid #ff614d33;border-radius:50%}.system-orbit:after{width:143px;height:143px;border-style:dashed}.system-core{z-index:1;display:grid;place-items:center;align-content:center;background:#21191d;color:#ff614d;border:1px solid #ff614d88;width:104px;height:104px;border-radius:17px;font-size:3rem;line-height:1;box-shadow:0 0 35px #ff614d22}.system-core small{display:block;font:800 .7rem/1.5 ui-monospace,monospace;letter-spacing:.08em;color:#f8e4de}.system-node{position:absolute;border:1px solid #624246;background:#282025;color:#e9d6ce;padding:8px 10px;font:700 .75rem ui-monospace,monospace;border-radius:6px;z-index:2}.top-left{top:16%;left:0}.top-right{top:21%;right:0}.bottom-left{bottom:14%;left:1%}.bottom-right{bottom:17%;right:0}.sales-strip{display:flex;gap:11px;justify-content:space-between;flex-wrap:wrap;padding:11px 14px;color:#c6b3b0;border-bottom:1px solid #3c2e32;font:700 .7rem ui-monospace,monospace;letter-spacing:.045em}
 .sales-section{margin:20px 0 12px;color:#f7eee9}.sales-section h2{font-weight:850;font-size:clamp(1.9rem,4vw,2.65rem);line-height:1.1;letter-spacing:-.044em;margin:4px 0 8px;padding:0;color:#f7eee9}.sales-section p{font-size:1rem;color:#d4c2be;margin:0;line-height:1.5}
 .sales-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sales-card{padding:20px;border:1px solid #453435;background:#1b161a;border-radius:13px;display:flex;flex-direction:column;min-height:200px}.sales-card h3{font-size:1.3rem;font-weight:800;letter-spacing:-.03em;line-height:1.15;color:#fff4ef;margin:10px 0 8px;padding:0}.card-benefit{font-weight:700;color:#ead8d1;margin-bottom:5px;font-size:.95rem}.sales-card p{font-size:.87rem;line-height:1.45;color:#cdbbb6;margin:0 0 16px}.card-price{font-size:.9rem;font-weight:850;color:#ff614d;margin-top:auto}.sales-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.sales-steps article{border-top:1px solid #614246;padding:13px 6px}.sales-steps b{color:#ff614d;font:800 .85rem ui-monospace,monospace}.sales-steps h3{font-size:1.1rem;color:#f7eee9;margin:7px 0 4px;padding:0}.sales-steps p{color:#c9b9b5;font-size:.85rem;line-height:1.4}.sales-callout{border-left:3px solid #ff614d;background:#24191d;padding:16px 18px;border-radius:4px;color:#f6e9e3;margin:15px 0}.sales-callout p{margin:5px 0 0;color:#d4c2be;font-size:.91rem}.stTabs [data-baseweb="tab-list"]{gap:12px;overflow-x:auto}.stTabs [data-baseweb="tab"]{font-weight:750;min-height:44px;flex-shrink:0}.stTabs [data-baseweb="tab-panel"]{padding-top:8px}
 @media(max-width:740px){.sales-hero{grid-template-columns:1fr;min-height:0}.sales-copy{padding:26px 20px}.sales-visual{border-left:0;border-top:1px solid #432d30;padding:14px 17px}.system-orbit{min-height:205px}.sales-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){.sales-copy h1{font-size:3.25rem}.sales-card-grid{grid-template-columns:1fr;gap:8px}.sales-card{min-height:0;padding:16px}.sales-strip{justify-content:flex-start;font-size:.62rem}.stTabs [data-baseweb="tab-list"]{gap:6px}.stTabs [data-baseweb="tab"]{font-size:.8rem}}
+@media(max-width:520px){.launch-grid{grid-template-columns:1fr}.sales-copy h1{font-size:clamp(2.65rem,10vw,3.25rem)}.sales-copy p{margin-bottom:15px}.sales-visual{padding:10px 14px}.system-orbit{min-height:120px}.system-orbit:before{width:110px;height:110px}.system-orbit:after{width:80px;height:80px}.system-core{width:66px;height:66px;font-size:2rem}.system-core small{font-size:.54rem}.system-node{font-size:.62rem;padding:5px 7px}.sales-actions a{flex:1 1 130px}.ad-tag{font-size:.58rem}.ad-wordmark{font-size:.76rem}.sales-card-grid{grid-template-columns:1fr;gap:8px}.sales-card{min-height:0;padding:16px}.sales-strip{justify-content:flex-start;font-size:.62rem}.stTabs [data-baseweb="tab-list"]{gap:6px}.stTabs [data-baseweb="tab"]{font-size:.8rem}}
 </style>
 
 """)
 
 def render_demo():
     with st.container(key="demo-chooser"):
-        industry = st.selectbox("Choose a business type", list(DEMOS), key="industry")
+        requested = st.query_params.get("demo", "")
+        default_industry = list(DEMOS).index(requested) if requested in DEMOS else 0
+        industry = st.selectbox("Choose a business type", list(DEMOS), index=default_industry, key="industry")
     d = DEMOS[industry]
     accent = d["accent"]
     with st.expander("Preview with your business name"):
@@ -237,15 +246,18 @@ def render_demo():
         if st.button(d["action"], type="primary", width="stretch", key=f"demo-action-{industry}"):
             st.success(f"{selected} selected. {d['result']}")
         st.caption("Preview only. This demo doesn’t collect customer details or payments.")
+    with st.expander("Share this industry demo"):
+        st.code("https://aztekk-digital.streamlit.app/?" + urlencode({"demo": industry}), language=None)
+        st.caption("Share this link to open the selected industry concept. Your custom business name is not included.")
 
 # The catalog and ranges are introductory planning examples, not fixed quotes.
 OFFERINGS = {
-    "Website & redesign": ("01", "Get found and make a strong first impression.", "Mobile-first pages, portfolio, services and a clear way to contact you.", 199, 550),
-    "Booking & scheduling": ("02", "Make it easier for customers to take the next step.", "Appointments, availability and booking-link integrations.", 149, 450),
-    "Digital menus & storefronts": ("03", "Let customers browse your business before they arrive.", "Product catalogs, digital menus, pickup or inquiry workflows.", 149, 500),
-    "Automation & AI": ("04", "Reduce time spent on repetitive work.", "Customer FAQs, quote requests, workflow automation and AI integrations.", 199, 650),
-    "Loyalty & referrals": ("05", "Give customers more reasons to come back.", "Digital reward cards, referrals and review-link QR codes.", 99, 350),
-    "Analytics & dashboards": ("06", "Understand activity instead of guessing.", "Custom reporting, customer activity and business dashboards.", 199, 650),
+    "Website & redesign": ("01", "Get found and make a strong first impression.", "Mobile-first pages, portfolio, services and a clear way to contact you.", 149, 299),
+    "Booking & scheduling": ("02", "Make it easier for customers to take the next step.", "Appointments, availability and booking-link integrations.", 99, 249),
+    "Digital menus & storefronts": ("03", "Let customers browse your business before they arrive.", "Product catalogs, digital menus, pickup or inquiry workflows.", 79, 249),
+    "Automation & AI": ("04", "Reduce time spent on repetitive work.", "Customer FAQs, quote requests, workflow automation and AI integrations.", 149, 399),
+    "Loyalty & referrals": ("05", "Give customers more reasons to come back.", "Digital reward cards, referrals and review-link QR codes.", 99, 249),
+    "Analytics & dashboards": ("06", "Understand activity instead of guessing.", "Custom reporting, customer activity and business dashboards.", 149, 399),
     "Custom applications": ("07", "Solve a problem that off-the-shelf software cannot.", "Scoped tools, portals and custom workflows.", 299, 1000),
     "Bilingual experience": ("08", "Make your business accessible in English and Spanish.", "Bilingual pages and translated customer-facing content.", 75, 200),
 }
@@ -262,20 +274,20 @@ CHALLENGES = {
 }
 
 PACKAGES = {
-    "Online presence": (199, 550, "A mobile-friendly website or redesign."),
-    "Business growth": (349, 850, "Website plus one booking, loyalty or inquiry workflow."),
-    "Custom software": (299, 1000, "A custom tool with a defined development scope."),
+    "Online presence": (149, 199, "Starter: one mobile-friendly page, services, contact links and one revision."),
+    "Business growth": (299, 499, "Growth: up to three pages plus one simple booking-link, loyalty or inquiry workflow; two revisions."),
+    "Custom software": (499, 1000, "Custom: a defined small software project; larger builds quoted separately."),
     "Standalone feature": (0, 0, "Choose individual features below."),
 }
 ADDONS = {
-    "Extra booking or inquiry workflow": (149, 450),
-    "Digital loyalty system": (99, 350),
-    "Digital menu or product catalog": (149, 500),
-    "Automation or AI integration": (199, 650),
-    "Analytics dashboard": (199, 650),
+    "Extra booking or inquiry workflow": (99, 249),
+    "Digital loyalty system": (99, 249),
+    "Digital menu or product catalog": (79, 249),
+    "Automation or AI integration": (149, 399),
+    "Analytics dashboard": (149, 399),
     "Bilingual content": (75, 200),
 }
-SUPPORT = {"No ongoing support": (0, 0), "Basic maintenance": (29, 79), "Ongoing improvements": (79, 149)}
+SUPPORT = {"No ongoing support": (0, 0), "Basic maintenance": (19, 29), "Ongoing improvements": (59, 99)}
 
 
 def recommended_services(challenges):
@@ -299,11 +311,13 @@ def price_range(low, high):
 
 def render_sales():
     st.html("""
+    <div class="launch-banner"><strong>FOUNDING CLIENT OFFER</strong><span>Introductory websites from $149 · No obligation to explore.</span></div>
     <section class="sales-hero">
       <div class="sales-copy">
         <div class="ad-kicker">INDEPENDENT TECHNOLOGY PARTNER / LAS CRUCES</div>
         <h1>Grow local.<br><span>Go digital.</span></h1>
         <p>Websites, smarter workflows and custom software built around your business — not the other way around.</p>
+        <div class="sales-actions"><a href="#start-here">Explore services ↓</a><a class="secondary" href="#contact">Request a free concept</a></div>
         <div class="sales-pill-row"><span>Custom-built</span><span>Mobile-first</span><span>Locally focused</span></div>
       </div>
       <div class="sales-visual" aria-hidden="true">
@@ -318,11 +332,22 @@ def render_sales():
     <div class="sales-strip"><span>BARBERS</span><span>RESTAURANTS</span><span>DETAILERS</span><span>CREATIVES</span><span>LOCAL SHOPS</span><span>ANY SMALL BUSINESS</span></div>
     """)
     
+    st.html('<div id="start-here" style="scroll-margin-top:1rem"></div>')
     overview, demo_tab, assessment_tab, estimate_tab = st.tabs(
-        ["Our services", "Interactive demos", "Free assessment", "Project estimates"]
+        ["Our services", "Interactive demos", "Free assessment", "Project estimates"],
+        default="Interactive demos" if st.query_params.get("demo", "") in DEMOS else "Our services"
     )
     
     with overview:
+        st.html("""
+        <section class="sales-section"><div class="ad-kicker">FOUNDING CLIENT PACKAGES</div><h2>Start small. Build what matters.</h2><p>Affordable introductory rates for local businesses. No mandatory monthly plan.</p></section>
+        <div class="launch-grid">
+          <article class="launch-card"><small>01 / STARTER</small><h3>Online presence</h3><div class="launch-price">$149–$199</div><p>One mobile-friendly page, services, contact links and one revision.</p></article>
+          <article class="launch-card featured"><small>02 / GROWTH</small><h3>Business growth</h3><div class="launch-price">From $299</div><p>Up to three pages and one simple booking-link, loyalty or inquiry workflow. Two revisions.</p></article>
+          <article class="launch-card"><small>03 / CUSTOM</small><h3>Custom software</h3><div class="launch-price">From $499</div><p>A small custom app or workflow with agreed deliverables. Larger builds quoted separately.</p></article>
+        </div>
+        <div class="sales-callout"><strong>Try a free concept first.</strong><p>See an example before committing. Optional basic maintenance starts at $19/month. Hosting, paid tools and extra revisions are separate and approved up front.</p></div>
+        """)
         st.html('<section class="sales-section"><div class="ad-kicker">WHAT WE BUILD</div><h2>Technology with a purpose.</h2><p>Start with a business problem. We design the right solution for it.</p></section>')
         service_cards = "".join(
             f'<article class="sales-card"><span class="ad-number">{num} / SERVICE</span>'
@@ -331,7 +356,7 @@ def render_sales():
             for title, (num, benefit, description, low, high) in OFFERINGS.items()
         )
         st.html(f'<div class="sales-card-grid">{service_cards}</div>')
-        st.caption("Illustrative starting prices. Exact scope, integrations, hosting and ongoing costs are agreed before any work begins.")
+        st.caption("Introductory starting prices for limited-scope work, not fixed quotes. A $99 booking integration connects an existing booking link; a $79 menu starts with a simple menu page. Full systems, hosting, paid tools and extra changes are quoted separately.")
         st.html("""
         <section class="sales-section"><div class="ad-kicker">OUR APPROACH</div><h2>From idea to working solution.</h2></section>
         <div class="sales-steps">
@@ -409,6 +434,16 @@ def render_sales():
                 ])
                 st.download_button("Download estimate", estimate_summary, file_name="aztekk-project-estimate.txt", mime="text/plain", type="primary", width="stretch")
 
+    st.html('<section class="sales-section" id="contact"><div class="ad-kicker">NEXT STEP / NO PRESSURE</div><h2>Let’s build something for your business.</h2><p>Tell me what you want to improve. I’ll discuss a small, realistic first project and provide a clear quote before you commit.</p></section>')
+    contact = os.environ.get("AZTEKK_CONTACT_URL", "").strip()
+    if contact.startswith(("https://", "mailto:")):
+        st.link_button("Request a free concept", contact, type="primary", width="stretch")
+    else:
+        st.info("Reply to the person who shared this site to request a free personalized concept or quote.")
+    with st.expander("Prepare a project inquiry"):
+        inquiry = st.text_area("What would you like to improve?", placeholder="Example: I want customers to see my services and book online.", max_chars=500, key="inquiry")
+        st.download_button("Save inquiry to share", "AZTEKK DIGITAL — PROJECT INQUIRY\n" + (inquiry.strip() or "I'd like a free concept and quote for my business."), file_name="aztekk-inquiry.txt", mime="text/plain", width="stretch")
+        st.caption("This saves a text file only. It does not submit your information.")
     st.html('<footer class="ad-foot"><span>AZTEKK DIGITAL · LAS CRUCES, NEW MEXICO</span><span>INDEPENDENT SOFTWARE & TECHNOLOGY</span></footer>')
 
 
