@@ -1,3 +1,4 @@
+from base64 import b64encode
 from html import escape
 
 import streamlit as st
@@ -85,7 +86,7 @@ st.html("""
 .ad-hero a.ad-cta:focus-visible { outline:3px solid white;outline-offset:4px; }
 .ad-art { position:relative; color:var(--accent); display:flex; flex-direction:column; justify-content:center; align-items:center;
   background: repeating-linear-gradient(130deg, transparent 0 19px,#ffffff0c 19px 20px), radial-gradient(ellipse at center,#512722,#21151b 72%); min-width:0; }
-.ad-art svg { width:100%;max-width:400px;height:auto;display:block; }
+.ad-art img { width:100%;max-width:400px;height:auto;display:block; }
 .ad-art-label { margin:0 0 14px; color:#f0d5c8; }
 .ad-section { --accent:#ff614d; color:#f7eee9; scroll-margin-top:4rem; }
 .ad-section h2 { margin:4px 0 6px;padding:0;color:#f7eee9;font-weight:840; font-size:clamp(1.85rem,4vw,2.75rem);letter-spacing:-.045em; }
@@ -103,14 +104,14 @@ st.html("""
   .ad-hero { grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr);min-height:0; }
   .ad-copy {padding:25px;}
   .ad-hero h1 {font-size:clamp(2.6rem,7vw,4.8rem);}
-  .ad-art svg { width:145%;max-width:none; }
+  .ad-art img { width:145%;max-width:none; }
   .ad-art {overflow:hidden;}
 }
 @media(max-width:570px){
   .stMainBlockContainer {padding:2.8rem 1rem 1.4rem;}
   .ad-hero {position:relative;display:block;isolation:isolate;}
   .ad-art {position:absolute;inset:0 0 0 15%;z-index:-1;opacity:.44;align-items:flex-end;}
-  .ad-art svg {width:100%;}
+  .ad-art img {width:100%;}
   .ad-art-label {display:none;}
   .ad-copy { padding:22px 18px; background:linear-gradient(90deg,#1a1317 16%,#1a1317dd 55%,#1a131730);}
   .ad-grid {grid-template-columns:1fr;gap:7px;}
@@ -136,6 +137,17 @@ accent = d["accent"]
 with st.expander("Preview with your business name"):
     name = st.text_input("Business name", placeholder=d["name"], max_chars=60)
 safe_name = escape(name.strip() or d["name"])
+art_svg = f'''
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 218" fill="none">
+      <g stroke="{accent}" stroke-width="1.15" opacity=".4">
+        <circle cx="210" cy="101" r="90"/><circle cx="210" cy="101" r="97" stroke-dasharray="2 7"/>
+        <path d="M46 101h56m216 0h56M210 2v10m0 178v13"/>
+        <path d="M76 51v19m-9-9h19m267 28v23m-11-11h22m-44 55v18m-9-9h18"/>
+      </g>
+      <g stroke="{accent}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">{ART[industry]}</g>
+    </svg>
+'''
+art_uri = b64encode(art_svg.encode("utf-8")).decode("ascii")
 
 st.html(f"""
 <section class="ad-hero" style="--accent:{accent}">
@@ -147,14 +159,7 @@ st.html(f"""
     <a class="ad-cta" href="#demo-menu">{d['cta']}&nbsp; ↓</a>
   </div>
   <div class="ad-art" aria-hidden="true">
-    <svg viewBox="0 0 420 218" fill="none" focusable="false">
-      <g stroke="currentColor" stroke-width="1.15" opacity=".4">
-        <circle cx="210" cy="101" r="90"/><circle cx="210" cy="101" r="97" stroke-dasharray="2 7"/>
-        <path d="M46 101h56m216 0h56M210 2v10m0 178v13"/>
-        <path d="M76 51v19m-9-9h19m267 28v23m-11-11h22m-44 55v18m-9-9h18"/>
-      </g>
-      <g stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">{ART[industry]}</g>
-    </svg>
+    <img src="data:image/svg+xml;base64,{art_uri}" alt="">
     <div class="ad-tag ad-art-label">STOREFRONT / {industry.upper()}</div>
   </div>
 </section>
