@@ -36,7 +36,23 @@ class SalesExperienceTests(unittest.TestCase):
         ).run()
         self.app.selectbox(key="estimate-support").set_value("Basic maintenance").run()
         self.assertFalse(self.app.exception)
-        self.assertEqual([m.value for m in self.app.metric], ["$647 – $1,850", "$29 – $79"])
+        self.assertEqual([m.value for m in self.app.metric], ["$547 – $1,147", "$19 – $29"])
+
+    def test_shared_demo(self):
+        app = AppTest.from_file(str(APP), default_timeout=15)
+        app.query_params["demo"] = "Food Truck"
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.selectbox(key="industry").value, "Food Truck")
+        self.assertTrue(any("demo=Food+Truck" in x.value for x in app.code))
+
+    def test_launch_and_contact(self):
+        html = "\n".join(x.proto.body for x in self.app.get("html"))
+        self.assertIn("FOUNDING CLIENT OFFER", html)
+        self.assertIn("$149–$199", html)
+        self.assertIn("Request a free concept", html)
+        self.assertTrue(any(x.proto.label=="Save inquiry to share" for x in self.app.get("download_button")))
 
 if __name__ == "__main__":
     unittest.main()
+
