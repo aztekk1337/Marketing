@@ -1,7 +1,6 @@
 from base64 import b64encode
 from html import escape
 from urllib.parse import urlencode
-import os
 
 import streamlit as st
 
@@ -177,7 +176,8 @@ ART.update({
 
 st.html("""
 <style>
-.launch-banner{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center;padding:12px 15px;background:#28191e;border:1px solid #65403e;border-radius:12px;color:#ead5ce;font-size:.88rem;margin:0 0 8px}.launch-banner strong{color:#ff806d}.sales-actions{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 16px}.sales-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 15px;background:#ff614d;color:#160d0d!important;font-weight:850;text-decoration:none;border-radius:8px}.sales-actions a.secondary{background:transparent;border:1px solid #80514e;color:#fff4ef!important}.launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.launch-card{padding:18px;border:1px solid #67403f;border-radius:14px;background:#21171b;color:#f7eee9}.launch-card h3{margin:8px 0 4px;padding:0;color:#fff4ef;font-size:1.2rem}.launch-card .launch-price{color:#ff735f;font-size:1.85rem;font-weight:850;line-height:1.2}.launch-card p{font-size:.88rem;color:#d9c9c4;margin:9px 0 0;line-height:1.45}.launch-card.featured{border-color:#ff614d;background:#2a1c20}.launch-card small{color:#dfc4bf;font-size:.74rem}.sales-hero{display:grid;grid-template-columns:1.15fr .85fr;min-height:350px;border:1px solid #453035;border-radius:22px;overflow:hidden;background:linear-gradient(140deg,#211418,#161216);color:#fff4ef}
+.launch-banner{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center;padding:12px 15px;background:#28191e;border:1px solid #65403e;border-radius:12px;color:#ead5ce;font-size:.88rem;margin:0 0 8px}.launch-banner strong{color:#ff806d}.sales-actions{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 16px}.sales-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 15px;background:#ff614d;color:#160d0d!important;font-weight:850;text-decoration:none;border-radius:8px}.sales-actions a.secondary{background:transparent;border:1px solid #80514e;color:#fff4ef!important}.launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.launch-card{padding:18px;border:1px solid #67403f;border-radius:14px;background:#21171b;color:#f7eee9}.launch-card h3{margin:8px 0 4px;padding:0;color:#fff4ef;font-size:1.2rem}.launch-card .launch-price{color:#ff735f;font-size:1.85rem;font-weight:850;line-height:1.2}.launch-card p{font-size:.88rem;color:#d9c9c4;margin:9px 0 0;line-height:1.45}.launch-card.featured{border-color:#ff614d;background:#2a1c20}.launch-card small{color:#dfc4bf;font-size:.74rem}.contact-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0 18px}.contact-card{display:flex;flex-direction:column;gap:7px;padding:17px 19px;border:1px solid #67403f;border-radius:12px;background:#21171b;color:#fff4ef!important;text-decoration:none!important;min-width:0}.contact-card strong{font-size:1.04rem;overflow-wrap:anywhere}.contact-label{font:750 .72rem/1.4 ui-monospace,monospace;letter-spacing:.08em;color:#f5b8ac}.contact-action{color:#ff806d;font-size:.82rem;font-weight:750}a.contact-card:hover{background:#301e23;border-color:#ff614d}a.contact-card:focus-visible{outline:3px solid #ff806d;outline-offset:3px}@media(max-width:520px){.contact-grid{grid-template-columns:1fr;gap:8px}.contact-card{padding:14px 16px}}
+.sales-hero{display:grid;grid-template-columns:1.15fr .85fr;min-height:350px;border:1px solid #453035;border-radius:22px;overflow:hidden;background:linear-gradient(140deg,#211418,#161216);color:#fff4ef}
 .sales-copy{padding:clamp(25px,5vw,60px);align-self:center;min-width:0}.sales-copy h1{font-size:clamp(3.2rem,7.2vw,6.3rem);font-weight:900;line-height:.94;letter-spacing:-.075em;margin:13px 0 20px;padding:0;color:#fff4ef}.sales-copy h1 span{color:#ff614d}.sales-copy p{color:#e5d3ce;font-size:1.05rem;line-height:1.55;max-width:38ch;margin:0 0 25px}.sales-pill-row{display:flex;gap:8px;flex-wrap:wrap}.sales-pill-row span{border:1px solid #5c3c3e;background:#301e23;padding:6px 10px;border-radius:100px;font-size:.78rem;color:#ead5ce;font-weight:650}
 .sales-visual{background:radial-gradient(ellipse at 50% 50%,#442124 0,#21171b 50%,#181418 100%);border-left:1px solid #432d30;display:flex;flex-direction:column;justify-content:space-between;position:relative;min-width:0;padding:22px}.system-head{display:flex;justify-content:space-between;color:#cebab6;align-items:center;gap:10px;font:700 .68rem/1.4 ui-monospace,monospace;letter-spacing:.08em}.system-head span:last-child{color:#ff614d}.system-orbit{position:relative;display:grid;place-items:center;min-height:225px;background:repeating-linear-gradient(0deg,transparent 0 29px,#ffffff08 29px 30px),repeating-linear-gradient(90deg,transparent 0 29px,#ffffff08 29px 30px)}.system-orbit:before,.system-orbit:after{content:"";position:absolute;width:203px;height:203px;border:1px solid #ff614d33;border-radius:50%}.system-orbit:after{width:143px;height:143px;border-style:dashed}.system-core{z-index:1;display:grid;place-items:center;align-content:center;background:#21191d;color:#ff614d;border:1px solid #ff614d88;width:104px;height:104px;border-radius:17px;font-size:3rem;line-height:1;box-shadow:0 0 35px #ff614d22}.system-core small{display:block;font:800 .7rem/1.5 ui-monospace,monospace;letter-spacing:.08em;color:#f8e4de}.system-node{position:absolute;border:1px solid #624246;background:#282025;color:#e9d6ce;padding:8px 10px;font:700 .75rem ui-monospace,monospace;border-radius:6px;z-index:2}.top-left{top:16%;left:0}.top-right{top:21%;right:0}.bottom-left{bottom:14%;left:1%}.bottom-right{bottom:17%;right:0}.sales-strip{display:flex;gap:11px;justify-content:space-between;flex-wrap:wrap;padding:11px 14px;color:#c6b3b0;border-bottom:1px solid #3c2e32;font:700 .7rem ui-monospace,monospace;letter-spacing:.045em}
 .sales-section{margin:20px 0 12px;color:#f7eee9}.sales-section h2{font-weight:850;font-size:clamp(1.9rem,4vw,2.65rem);line-height:1.1;letter-spacing:-.044em;margin:4px 0 8px;padding:0;color:#f7eee9}.sales-section p{font-size:1rem;color:#d4c2be;margin:0;line-height:1.5}
@@ -434,16 +434,27 @@ def render_sales():
                 ])
                 st.download_button("Download estimate", estimate_summary, file_name="aztekk-project-estimate.txt", mime="text/plain", type="primary", width="stretch")
 
-    st.html('<section class="sales-section" id="contact"><div class="ad-kicker">NEXT STEP / NO PRESSURE</div><h2>Let’s build something for your business.</h2><p>Tell me what you want to improve. I’ll discuss a small, realistic first project and provide a clear quote before you commit.</p></section>')
-    contact = os.environ.get("AZTEKK_CONTACT_URL", "").strip()
-    if contact.startswith(("https://", "mailto:")):
-        st.link_button("Request a free concept", contact, type="primary", width="stretch")
-    else:
-        st.info("Reply to the person who shared this site to request a free personalized concept or quote.")
+    st.html('<section class="sales-section" id="contact"><div class="ad-kicker">GET IN TOUCH</div><h2>Contact Aztekk Digital.</h2><p>Tell me what you want to improve. Let’s talk about a free concept and an affordable solution for your business.</p></section>')
+    st.html("""
+    <div class="contact-grid" aria-label="Contact Aztekk Digital">
+      <a class="contact-card" href="mailto:ssmmy101@gmail.com?subject=Aztekk%20Digital%20-%20Project%20Inquiry">
+        <span class="contact-label">EMAIL</span><strong>ssmmy101@gmail.com</strong><span class="contact-action">Send an email ↗</span>
+      </a>
+      <a class="contact-card" href="tel:+15752949522">
+        <span class="contact-label">PHONE</span><strong>(575) 294-9522</strong><span class="contact-action">Call me ↗</span>
+      </a>
+      <a class="contact-card" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener noreferrer">
+        <span class="contact-label">INSTAGRAM</span><strong>@sammyvxi</strong><span class="contact-action">Open profile ↗</span>
+      </a>
+      <div class="contact-card">
+        <span class="contact-label">FACEBOOK</span><strong>Sammy Valenzuela</strong><span class="contact-action">Find me by name</span>
+      </div>
+    </div>
+    """)
     with st.expander("Prepare a project inquiry"):
         inquiry = st.text_area("What would you like to improve?", placeholder="Example: I want customers to see my services and book online.", max_chars=500, key="inquiry")
         st.download_button("Save inquiry to share", "AZTEKK DIGITAL — PROJECT INQUIRY\n" + (inquiry.strip() or "I'd like a free concept and quote for my business."), file_name="aztekk-inquiry.txt", mime="text/plain", width="stretch")
-        st.caption("This saves a text file only. It does not submit your information.")
+        st.caption("This saves a text file only. You can attach it to an email or send it in a direct message.")
     st.html('<footer class="ad-foot"><span>AZTEKK DIGITAL · LAS CRUCES, NEW MEXICO</span><span>INDEPENDENT SOFTWARE & TECHNOLOGY</span></footer>')
 
 
