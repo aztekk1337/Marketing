@@ -10,7 +10,7 @@ An independent local-business technology agency site and interactive sales demo,
 - Itemized project estimator with optional features and monthly support
 - Responsive red-and-black design with compact mobile header and demo deep links
 
-All sample customer workflows are simulations. No booking, order, payment, or inquiry is transmitted. Estimates are non-binding, and the assessment is rules-based rather than connected to an AI service. The project inquiry download is local only. Configure a public contact URL via AZTEKK_CONTACT_URL to enable direct contact; otherwise visitors are asked to reply to the DM that brought them here. Streamlit’s owner-only management UI may still appear when signed in; check the customer view in a private window.
+All sample customer workflows are simulations. No booking, order, payment, or inquiry is transmitted. Estimates are non-binding, and the assessment is rules-based rather than connected to an AI service. The project inquiry download is local only. The public contact section provides direct email, phone and Instagram links, plus the Facebook profile name. Streamlit’s owner-only management UI may still appear when signed in; check the customer view in a private window.
 
 ## Run locally
 
