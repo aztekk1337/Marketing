@@ -51,6 +51,10 @@ class SalesExperienceTests(unittest.TestCase):
         self.assertIn("FOUNDING CLIENT OFFER", html)
         self.assertIn("$149–$199", html)
         self.assertIn("Request a free concept", html)
+        self.assertIn("mailto:ssmmy101@gmail.com", html)
+        self.assertIn("tel:+15752949522", html)
+        self.assertIn("https://www.instagram.com/sammyvxi/", html)
+        self.assertIn("Sammy Valenzuela", html)
         self.assertTrue(any(x.proto.label=="Save inquiry to share" for x in self.app.get("download_button")))
 
 if __name__ == "__main__":
