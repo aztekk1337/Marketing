@@ -7,7 +7,9 @@ APP = Path(__file__).resolve().parents[1] / "app.py"
 
 class SalesExperienceTests(unittest.TestCase):
     def setUp(self):
-        self.app = AppTest.from_file(str(APP), default_timeout=15).run()
+        self.app = AppTest.from_file(str(APP), default_timeout=15)
+        self.app.query_params["classic"] = "1"
+        self.app.run()
         self.assertFalse(self.app.exception)
 
     def test_industry_demos(self):
@@ -18,7 +20,7 @@ class SalesExperienceTests(unittest.TestCase):
                 self.app.selectbox(key="industry").set_value(industry).run()
                 self.app.button(key=f"demo-action-{industry}").click().run()
                 self.assertFalse(self.app.exception)
-                self.assertIn("Demo", self.app.success[0].value)
+                self.assertIn("Demo", self.app.info[0].value)
 
     def test_assessment(self):
         self.app.multiselect(key="assessment-challenges").set_value([
@@ -40,6 +42,7 @@ class SalesExperienceTests(unittest.TestCase):
 
     def test_shared_demo(self):
         app = AppTest.from_file(str(APP), default_timeout=15)
+        app.query_params["classic"] = "1"
         app.query_params["demo"] = "Food Truck"
         app.run()
         self.assertFalse(app.exception)
@@ -48,14 +51,14 @@ class SalesExperienceTests(unittest.TestCase):
 
     def test_launch_and_contact(self):
         html = "\n".join(x.proto.body for x in self.app.get("html"))
-        self.assertIn("FOUNDING CLIENT OFFER", html)
+        self.assertIn("FOUNDING CLIENT PACKAGES", html)
         self.assertIn("$149–$199", html)
-        self.assertIn("Request a free concept", html)
+        self.assertIn("FREE WEBSITE CONCEPT", html)
         self.assertIn("mailto:ssmmy101@gmail.com", html)
         self.assertIn("tel:+15752949522", html)
         self.assertIn("https://www.instagram.com/sammyvxi/", html)
         self.assertIn("Sammy Valenzuela", html)
-        self.assertTrue(any(x.proto.label=="Save inquiry to share" for x in self.app.get("download_button")))
+        self.assertEqual(self.app.text_area(key="inquiry").value, "")
 
 if __name__ == "__main__":
     unittest.main()

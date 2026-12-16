@@ -21,10 +21,10 @@ def showroom():
     script = script.replace("document.getElementById('az')", "parentElement.querySelector('#az')")
     fallback = '<div id="az"><p>Aztekk Digital · Las Cruces, NM</p><a href="https://aztekk-digital.streamlit.app/?classic=1" target="_top">Open classic site / Ver sitio clásico →</a></div>'
     render = st.components.v2.component(
-        "aztekk_showroom", html=fallback, css=css, isolate_styles=False,
+        "aztekk_showroom_v2", html=fallback, css=css, isolate_styles=False,
         js="export default function({parentElement,data}) {\n" + script + "\n}",
     )
-    render(key="aztekk", data={"images":photos, "query":urlencode(args)})
+    render(key="aztekk_showroom_v2", data={"images":photos, "query":urlencode(args)})
 
 if st.query_params.get("classic") != "1":
     showroom()
