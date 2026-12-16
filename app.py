@@ -7,6 +7,26 @@ import streamlit as st
 st.set_page_config(page_title="Aztekk Digital | Local business technology", page_icon="🔺", layout="wide", initial_sidebar_state="collapsed")
 st.set_option("client.toolbarMode", "minimal")
 
+# Keep the original native controls available for clients with restricted scripts.
+from pathlib import Path
+import json
+
+def showroom():
+    folder = Path(__file__).resolve().parent / "shop"
+    css = (folder / "site.css").read_text(encoding="utf-8")
+    script = (folder / "app.js").read_text(encoding="utf-8")
+    # Only an encoded string reaches the trusted template, never raw query input.
+    args = {k: st.query_params[k][:50] for k in ("demo", "lang") if k in st.query_params}
+    query = json.dumps(urlencode(args))
+    photos = (folder / "images.json").read_text(encoding="utf-8")
+    script = script.replace("IMAGES_JSON", photos).replace("QUERY_JSON", query)
+    fallback = '<div id="az"><p>Aztekk Digital · Las Cruces, NM</p><a href="https://aztekk-digital.streamlit.app/?classic=1" target="_top">Open classic site / Ver sitio clásico →</a></div>'
+    st.html(f"<style>{css}</style>{fallback}<script>{script}</script>", unsafe_allow_javascript=True)
+
+if st.query_params.get("classic") != "1":
+    showroom()
+    st.stop()
+
 DEMOS = {
     "Barber": {
         "mark": "01 / THE BARBERSHOP", "accent": "#ff614d", "name": "Sample Barber Studio",
