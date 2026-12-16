@@ -81,6 +81,31 @@ async function main() {
         assert.doesNotMatch(await page.locator("#review").innerText(), /Barbería/);
         assert.deepEqual(errors,[]);
         await context.close();
+        ({page,context,errors} = await visit(320));
+        assert.match(await page.locator("#local-seo h3").innerText(), /Google & Maps setup · \$99/);
+        let bounds = await page.locator("#local-seo").boundingBox();
+        assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 321, "SEO offer fits 320px");
+        assert.equal(await page.locator("#seoInterest").isChecked(),false);
+        await page.locator("[data-quote='seo']").click();
+        assert(await page.locator("#seoInterest").isChecked());
+        await page.locator("#language").click();
+        assert(await page.locator("#seoInterest").isChecked());
+        await page.locator("#seoInterest").uncheck();
+        await page.locator("#request details summary").click();
+        assert.doesNotMatch(await page.locator("#review").innerText(), /Configuración|\$99/);
+        await page.locator("#seoInterest").check();
+        await page.locator("#customer").fill("Local SEO Fixture");
+        await page.locator("#reply").fill("fixture@example.com");
+        await page.locator("#sendQuote").click();
+        await page.locator("#newQuote").waitFor({state:"visible"});
+        assert.equal(posts.length,2);
+        assert.match(posts[1].message,/Configuración de Google y Maps · \$99 pago único/);
+        assert.doesNotMatch(posts[1].message,/Barber|Mesa|Estimado/);
+        await page.locator("#newQuote").click();
+        assert.equal(await page.locator("#seoInterest").isChecked(),false);
+        assert.deepEqual(errors,[]);
+        await context.close();
+        console.log("PASS: Google & Maps setup pricing, Spanish quote, opt-out and reset.");
         console.log("PASS: 320px and 390px phone layouts, desktop Spanish, demo-only actions, clean quote payload, no duplicate send.");
     } finally { await browser.close(); }
 }
