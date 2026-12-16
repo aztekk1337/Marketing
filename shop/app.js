@@ -94,8 +94,8 @@ root.innerHTML=`<div class="wrap">
 <small>${tr('Send your contact details and request to Aztekk Digital through FormSubmit. No payment or commitment. Please leave out passwords and payment details.','Envía tus datos y solicitud a Aztekk Digital a través de FormSubmit. Sin pago ni compromiso. No incluyas contraseñas ni datos bancarios.')}</small>
 <button id="sendQuote" class="btn" type="submit">${tr('Request my free quote →','Solicitar cotización gratis →')}</button>
 <div id="delivery" role="status" aria-live="polite"></div></form>
-<small>${tr('Or send your own message','O envía tu propio mensaje')}</small>
-<div class="links"><a class="alt" id="email">${tr('Open email','Abrir correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></div></section>
+<small>${tr('Prefer to contact us directly?','¿Prefieres contactarnos directamente?')}</small>
+<div class="links"><a class="alt" id="email">${tr('Email my quote request','Solicitar por correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></div></section>
 <footer>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</footer>
 <a class="btn sticky" href="#contact" hidden>${tr('Free concept ↗','Diseño gratis ↗')}</a></div>`;
 intro=false;paint();sync();showTile();observe();
@@ -182,8 +182,8 @@ if(!name.trim()&&!idea.trim()&&!include){
 }
 const message=brief();
 const payload={name:customer,email:reply,message, _subject:'Aztekk Digital | Quote request',_template:'table',_url:'https://aztekk-digital.streamlit.app/'};
-const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),45000);
-const slow=setTimeout(()=>{notice=tr('Still waiting for confirmation. Please don’t submit twice.','Esperando confirmación. No envíes la solicitud dos veces.');delivery()},8000);
+const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),120000);
+const slow=setTimeout(()=>{notice=tr('Waiting for confirmation. Keep this page open and submit only once.','Esperando confirmación. Mantén abierta esta página y envía la solicitud solo una vez.');delivery()},8000);
 pending=true;notice='';delivery();
 try{
 const res=await fetch('https://formsubmit.co/ajax/ssmmy101@gmail.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
@@ -195,7 +195,7 @@ if(!res.ok||!(answer.success===true||answer.success==='true'))throw Error('Uncon
 success=brief()===message;
 notice=tr('Your request was accepted. Watch your email for a reply.','Solicitud aceptada. Revisa tu correo para recibir nuestra respuesta.');
 }catch{
-notice=tr('We couldn’t confirm delivery. Your details are still here. Please use email or text below.','No pudimos confirmar el envío. Tus datos siguen aquí. Usa el correo o mensaje de abajo.');
+notice=tr('We couldn’t confirm delivery yet. Your request may still arrive. Please avoid resubmitting. Text us to check.','No pudimos confirmar el envío todavía. Puede llegar más tarde. Evita reenviarlo. Escríbenos para verificar.');
 }finally{clearTimeout(timer);clearTimeout(slow);pending=false;delivery()}
 };
 function showTile(){const rail=$('.rail'),tile=rail.children[i];rail.scrollLeft+=tile.getBoundingClientRect().left-rail.getBoundingClientRect().left-3}
