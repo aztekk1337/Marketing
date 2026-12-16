@@ -32,7 +32,7 @@ const opts=(arr,n)=>arr.map((a,k)=>'<option value="'+k+'" '+(k===n?'selected':''
 const checks=(arr,cls,values)=>arr.map((x,k)=>'<label><input class="'+cls+'" type="checkbox" value="'+k+'" '+(values.includes(k)?'checked':'')+'>'+split(x)+'</label>').join('');
 const link=(to,label,cls='btn')=>'<a class="'+cls+'" href="#'+to+'">'+label+'</a>';
 const range=([a,b])=>a===b?money(a):money(a)+'–'+money(b);
-let reply='',customer='',pending=false,notice='',success=false,accepted=false,include=true;
+let reply='',customer='',pending=false,notice='',success=false,include=true;
 function layout(){
 root.lang=es?'es':'en';
 root.innerHTML=`<div class="wrap">
@@ -58,7 +58,7 @@ root.innerHTML=`<div class="wrap">
 <details><summary>${tr('Features I want','Funciones que quiero')} (${options.length})</summary>${checks(features,'feature',options)}</details>
 <small>${tr('Template preview with sample prices. No real orders, payments or appointments.','Plantilla con precios de ejemplo. No se realizan pedidos, pagos ni citas.')}</small>
 <div class="links">${link('contact',tr('I want this site ↗','Quiero este sitio ↗'))}<button class="alt" id="share">${tr('Copy demo link','Copiar enlace')}</button></div><small id="shareStatus" role="status"></small>
-<button class="alt" id="priceSelected">${tr('Price my selections ↓','Cotizar mi selección ↓')}</button>
+<div class="links"><a class="alt" href="#mock">${tr('Try preview','Probar ejemplo')} ↓</a><button class="alt" id="priceSelected">${tr('Price my selections ↓','Cotizar mi selección ↓')}</button></div>
 <small>${tr('Starts with the $149 site and adds your chosen features.','Empieza con el sitio de $149 y suma las funciones elegidas.')}</small></div>
 <div id="mock" class="preview"></div></div></section>
 <section class="grid" id="compare"><div>${section(tr('Before / After','Antes / Después'),tr('From a message to a website.','De un mensaje a una página.'))}<p>${tr('Drag the slider to compare two ways a customer could find your prices. Both examples use your selected concept.','Desliza para comparar dos formas de consultar precios con tu ejemplo elegido.')}</p>${link('start-here',tr('Switch industry ↑','Cambiar negocio ↑'),'alt')}</div>
@@ -178,20 +178,24 @@ if(!name.trim()&&!idea.trim()&&!include){
 }
 const message=brief();
 const payload={name:customer,email:reply,message, _subject:'Aztekk Digital | Quote request',_template:'table',_url:'https://aztekk-digital.streamlit.app/'};
-const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),18000);
+const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),45000);
+const slow=setTimeout(()=>{notice=tr('Still waiting for confirmation. Please don’t submit twice.','Esperando confirmación. No envíes la solicitud dos veces.');delivery()},8000);
 pending=true;notice='';delivery();
 try{
 const res=await fetch('https://formsubmit.co/ajax/ssmmy101@gmail.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
 const answer=await res.json();
-if(!res.ok||!(answer.success===true||answer.success==='true')||/activat|confirm your/i.test(answer.message||''))throw Error('Unconfirmed');
+if(/activat|confirm your/i.test(answer.message||'')){
+notice=tr('Email delivery is awaiting activation. Please use the email or text buttons below.','La entrega está pendiente de activación. Usa los botones de correo o mensaje.');return
+}
+if(!res.ok||!(answer.success===true||answer.success==='true'))throw Error('Unconfirmed');
 success=brief()===message;
 notice=tr('Your request was accepted. Watch your email for a reply.','Solicitud aceptada. Revisa tu correo para recibir nuestra respuesta.');
 }catch{
 notice=tr('We couldn’t confirm delivery. Your details are still here. Please use email or text below.','No pudimos confirmar el envío. Tus datos siguen aquí. Usa el correo o mensaje de abajo.');
-}finally{clearTimeout(timer);pending=false;delivery()}
+}finally{clearTimeout(timer);clearTimeout(slow);pending=false;delivery()}
 };
 function showTile(){const rail=$('.rail'),tile=rail.children[i];rail.scrollLeft+=tile.getBoundingClientRect().left-rail.getBoundingClientRect().left-3}
-function switchTo(n){success=false;notice="";
+function switchTo(n){if(!pending){success=false;notice=''}
 
 i=(n+list.length)%list.length; pick=slot=extra=0;custom=tone='';qty={};done=false;
 const y=$('.rail').getBoundingClientRect().top;
@@ -216,16 +220,17 @@ box.querySelector('a').href='data:text/html;charset=utf-8,'+encodeURIComponent(p
 box.hidden=false;$('#guide').setAttribute('aria-expanded','true');$('#guide').scrollIntoView({block:'start'});
 }
 function download(value){const a=document.createElement('a');a.download='Aztekk-Digital.txt';a.href='data:text/plain;charset=utf-8,'+encodeURIComponent('Aztekk Digital · Las Cruces, NM\n'+value+'\nssmmy101@gmail.com');root.append(a);a.click();a.remove()}
+root.onkeydown=e=>{if(e.key==='Escape'&&!$('#mobilelinks').hidden){$('#mobilelinks').hidden=true;$('[data-nav]').setAttribute('aria-expanded','false');$('[data-nav]').focus()}};
 root.oninput=e=>{
 let n=e.target,v=n.value;
-if(n.id!=='slider'&&!pending){success=false;notice='';$('#response').textContent=''}
+if(['business','contactName','tone','custom','plan','support','include','customer','reply','idea','ref'].includes(n.id)||n.matches('.addon,.feature')){if(!pending){success=false;notice=''}$('#response').textContent=''}
 switch(n.id){
 case 'slider':$('.compare').style.setProperty('--cut',v+'%');return;
 case 'business': case 'contactName':name=v;$('#business').value=$('#contactName').value=v;break;
 case 'tone':tone=v;root.querySelectorAll('.swatch').forEach(x=>x.setAttribute('aria-pressed',x.dataset.color===v));break;
 case 'custom':custom=v;done=false;paint();break;
 case 'goal':goal=+v;break;case 'plan':plan=+v;break;case 'support':monthly=+v;break;
-case 'hours':hrs=+v;break;case 'rate':rate=Math.max(0,Math.min(10000,+v||0));break;
+case 'hours':hrs=+v;break;case 'rate':rate=Math.max(0,Math.min(10000,+v||0));if(v!==''&&+v!==rate)n.value=rate;break;
 case 'include':include=n.checked;break;case 'customer':customer=v;break;case 'reply':reply=v;break;case 'idea':idea=v;break;case 'ref':ref=v;break;
 }
 if(n.classList.contains('feature')){options=Array.from(root.querySelectorAll('.feature:checked'),x=>+x.value);n.closest('details').querySelector('summary').textContent=tr('Features I want','Funciones que quiero')+' ('+options.length+')'}
@@ -237,11 +242,11 @@ const b=e.target.closest('button,a');if(!b)return;
 if(b.hasAttribute('data-nav')){const menu=$('#mobilelinks');menu.hidden=!menu.hidden;b.setAttribute('aria-expanded',!menu.hidden);return}
 if(b.hash&&b.getAttribute('href').startsWith('#')){e.preventDefault();$('#mobilelinks').hidden=true;$('[data-nav]').setAttribute('aria-expanded','false');$(b.hash).scrollIntoView({block:'start'});return}
 let d=b.dataset;
-if(b.id==='language'){es=!es;layout();return}
+if(b.id==='language'){es=!es;layout();$('#language').focus({preventScroll:true});return}
 if('index' in d||'step' in d){switchTo('index'in d?+d.index:i+(+d.step));return}
 if(d.color){$('#tone').value=d.color;$('#tone').dispatchEvent(new Event('input',{bubbles:true}));return}
 if(b.id==='guide')return guide();
-if(b.id==='priceSelected'){success=false;notice='';
+if(b.id==='priceSelected'){if(!pending){success=false;notice=''}
  plan=0;extras=[...options];$('#plan').value='0';
  root.querySelectorAll('.addon').forEach(x=>x.checked=extras.includes(+x.value));
  $('.addon').closest('details').open=!!extras.length;
@@ -249,8 +254,8 @@ if(b.id==='priceSelected'){success=false;notice='';
 }
 if(b.id==='copy')return copy(brief(),'#response');
 if(b.id==='share')return copy('https://aztekk-digital.streamlit.app/?demo='+encodeURIComponent(list[i][0])+'&lang='+(es?'es':'en'),'#shareStatus');
-if(b.id==='save')return download(summary()+'\n'+$('#scope').textContent+'\n'+tr('Illustrative estimate excluding taxes, hosting and third-party fees.','Estimado sin impuestos, alojamiento ni servicios externos.'));
-if(b.id==='report')return download(report());
+if(b.id==='save')return download((name.trim()?name.trim()+'\n':'')+industry()+'\n'+summary()+'\n'+$('#scope').textContent+'\n'+tr('Illustrative estimate excluding taxes, hosting and third-party fees.','Estimado sin impuestos, alojamiento ni servicios externos.'));
+if(b.id==='report')return download((name.trim()?name.trim()+'\n':'')+report());
 if(!b.closest('#mock'))return;
 done=b.id==='try';
 if('pick'in d)pick=+d.pick;
