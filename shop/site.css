@@ -252,3 +252,20 @@
   #az .hero-actions { margin-top: 0; }
   #az .hero-actions a { flex: 1 1 auto; text-align: center; }
 }
+
+/* Keep the storefront, pricing and quote readable before optional tools expand. */
+#az .hero-prices{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin-top:13px;font-size:.92rem}
+#az .hero-prices a,#az #contact small a{color:#f1ccd0;text-decoration:underline;text-underline-offset:3px}
+#az .build{grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr)}
+#az #demoCustomize>summary{font-weight:700}
+#az #demoCustomize[open]>summary{margin-bottom:16px}
+#az #demoCustomize small{display:block;margin-top:12px}
+#az #local-seo{margin:18px 0 12px;border-left:3px solid #ff6550}
+#az #local-seo h3{margin:8px 0}
+#az #local-seo p{margin:8px 0 14px}
+#az #local-seo li+li{margin-top:7px}
+#az #quote-review #review{margin:8px 0}
+@media(max-width:880px){
+  #az .build{grid-template-columns:minmax(0,1fr);gap:12px}
+  #az .hero-prices a{min-height:30px;display:inline-flex;align-items:center}
+}
