@@ -198,3 +198,22 @@
 #az .sticky{bottom:10px}
 }
 @media(max-width:400px){#az .brand{font-size:14px;gap:6px}#az .nav .lang{font-size:12px;padding:6px}#az .mobilemenu{font-size:13px}}
+/* Light monthly accents stay outside the forms, text and custom storefront. */
+#az .az-decor{position:absolute;inset:0;pointer-events:none;z-index:-1;color:var(--glint);background:radial-gradient(ellipse 48% 65% at 83% 38%,color-mix(in srgb,var(--glint) 10%,transparent),transparent 75%)}
+#az .az-decor i{display:block;position:absolute;opacity:.66;line-height:0;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--glint) 43%,transparent))}
+#az .az-decor i:nth-child(even){opacity:.43}
+#az .az-decor svg{width:100%;height:auto}
+#az[data-season=plain] .az-decor{display:none}
+#az:not([data-season=plain]) .nav{border-image:linear-gradient(90deg,#343439 17%,color-mix(in srgb,var(--glint) 47%,#19191b),#343439 83%) 1}
+#az:not([data-season=plain]) #start-here>.ey:before{content:"";display:inline-block;width:7px;height:7px;transform:rotate(45deg);background:var(--glint);box-shadow:0 0 9px var(--glint);margin:0 11px 1px 2px}
+#az #seasonSwitch{display:inline-flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid #363638;border-radius:9px;font-size:13px;color:#d6d5da}
+#az #seasonSwitch svg{width:17px;height:17px;color:var(--glint)}
+@media(prefers-reduced-motion:no-preference){
+ #az .az-decor i{animation:az-float 9s ease-in-out infinite alternate}
+ #az:is([data-season=snow],[data-season=leaf],[data-season=rain]) .az-decor i{animation:az-fall 10s linear infinite}
+ #az #delivery.ok{animation:az-sent .35s ease-out}
+}
+@keyframes az-float{to{transform:translate(5px,-13px) rotate(13deg)}}
+@keyframes az-fall{0%{transform:translate(-7px,-38px) rotate(-12deg);opacity:0}25%,72%{opacity:.62}100%{transform:translate(9px,49px) rotate(27deg);opacity:0}}
+@keyframes az-sent{from{transform:translateY(5px);opacity:0}}
+@media(max-width:640px){#az .az-decor i:nth-child(even){display:none}#az .az-decor i:nth-child(3){display:block}#az .az-decor i{max-width:16px}}
