@@ -339,7 +339,7 @@ def render_sales():
     .ad-brand{padding:6px 0 17px;border-color:#303034}
     .ad-wordmark{font:900 1.12rem Arial,sans-serif;letter-spacing:-.045em}
     .pitch{display:grid;grid-template-columns:1.13fr 1fr;align-items:center;isolation:isolate;overflow:hidden;position:relative;padding:25px 0 34px;color:white}
-    .pitch h1{font:900 clamp(3rem,6.6vw,5.9rem)/.98 Arial,sans-serif;letter-spacing:-.075em;color:#fffaf6;margin:21px 0;padding:0}
+    .pitch h1{font:900 clamp(3rem,6.6vw,5.9rem)/.98 Arial,sans-serif;letter-spacing:-.052em;color:#fffaf6;margin:21px 0;padding:0}
     .pitch h1 span{color:#ff493e}
     .pitch p{color:#c8c6cc;font-size:1.1rem;line-height:1.55;max-width:42ch;margin:0 0 25px}
     .pitch small{display:block;color:#c1bdc1;margin-top:18px;font-size:.9rem}
@@ -355,7 +355,7 @@ def render_sales():
     .device:before{content:"";position:absolute;top:9px;left:33%;width:34%;height:17px;border-radius:30px;background:#050505}
     .cut{position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#090809 55%);padding:64px 16px 22px;font:900 28px/.94 Arial,sans-serif;letter-spacing:-1.4px}
     .cut b{display:block;background:#ff463a;font:700 13px Arial;border-radius:6px;padding:10px;letter-spacing:0;margin-top:14px}
-    .ping{position:absolute;bottom:19%;left:5%;color:#151516;background:#fffaf6;box-shadow:0 8px 35px #0008;border-radius:15px;padding:13px 18px;font:700 16px/1.35 Arial;display:flex;align-items:center;gap:12px;transform:rotate(-4deg)}
+    .ping{position:absolute;bottom:32%;left:0%;color:#151516;background:#fffaf6;box-shadow:0 8px 35px #0008;border-radius:15px;padding:13px 18px;font:700 16px/1.35 Arial;display:flex;align-items:center;gap:12px;transform:rotate(-4deg)}
     .ping i{font:900 20px Arial;background:#ff4538;color:white;border-radius:50%;padding:6px 10px}
     .ping span{display:block;font-weight:400;font-size:13px}
     @media(prefers-reduced-motion:no-preference){.ping{animation:arrive .65s .24s backwards}@keyframes arrive{from{opacity:0;transform:translateY(30px)}}}
@@ -372,7 +372,7 @@ def render_sales():
       .azlinks a{padding:13px 10px;font-size:.87rem;text-align:center;flex:auto}
       .stage{height:310px;margin:14px 0 0}
       .device{transform:rotate(9deg) scale(.66);position:absolute}
-      .ping{left:4%;bottom:14%;font-size:14px;padding:10px}
+      .ping{left:1%;bottom:29%;font-size:14px;padding:10px}
       .ad-wordmark{font-size:1rem}.stTabs [role=tab] p{font-size:.86rem}
       .stTabs [role=tablist]{gap:12px}
     }
@@ -426,7 +426,7 @@ def render_sales():
         """)
     
     with demo_tab:
-        st.html('<section class="sales-section"><div class="ad-kicker">08 INTERACTIVE EXAMPLES</div><h2>Try it as a customer.</h2><p>Pick your industry and try a sample transaction. Add your business name to see how it could look.</p></section>')
+        st.html('<section class="sales-section"><div class="ad-kicker">8 INTERACTIVE EXAMPLES</div><h2>Try it as a customer.</h2><p>Pick your industry and try a sample transaction. Add your business name to see how it could look.</p></section>')
         render_demo()
     
     with assessment_tab:
