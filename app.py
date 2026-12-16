@@ -64,6 +64,8 @@ ART = {
       <path d="m191 125 19-13 19 13-19 13zM157 150h16m74 0h16"/>""",
 }
 
+play_intro = not st.session_state.get("az_intro_seen", False) and "demo" not in st.query_params
+st.session_state["az_intro_seen"] = True
 st.html("""
 <style>
 :root { color-scheme: dark; }
@@ -128,12 +130,81 @@ html { scroll-padding-top: 1rem; }
   .ad-price {grid-area:1 / 2;}
   .ad-wordmark,.ad-tag {letter-spacing:.045em;}
 }
+/* The mark stays in the document flow. Only its visual layer travels. */
+.ad-brand {position:relative;z-index:5}
+.az-anchor {display:block;width:36px;height:32px;flex:none}
+.az-flight,.azmark {display:block;width:36px;height:32px}
+.az-flight {pointer-events:none}
+.az-glass,.az-shade {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  .az-arrive .az-shade {
+    display:block;position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 39%,#44100f 0%,#11080bea 31%,#08080bed 70%);
+    animation:az-dim 1.55s both;
+  }
+  .az-arrive .az-flight {
+    position:absolute;left:0;top:6px;z-index:1;
+    animation:az-dock 1.55s both;
+  }
+  .az-arrive .azmark {
+    position:relative;z-index:2;
+    animation:az-reveal 1.55s both;
+  }
+  .az-arrive .az-glass,.az-arrive .az-glass i {
+    display:block;position:absolute;border-radius:50%;
+    background:
+      radial-gradient(ellipse 20% 8% at 31% 14%,#fff 0%,#ffd3c3ab 36%,transparent 90%),
+      radial-gradient(ellipse 19% 6% at 71% 88%,#fff8da,#ff907890 44%,transparent 95%),
+      radial-gradient(circle at 61% 40%,transparent 47%,#ff372b55 59%,#ff928782 65%,#f5181255 70%),
+      radial-gradient(circle at 47% 55%,#180204 11%,#540307 46%,#e10c09 61%,#600305 68%,#ff9c80 71%);
+    box-shadow:inset 0 0 0 .22px #ffccbd,inset .7px .3px 1.8px #fff6,0 0 5px #ff241955;
+  }
+  .az-arrive .az-glass {width:36px;height:36px;top:-2px;left:0;animation:az-spin 1.55s both}
+  .az-glass:after {
+    content:"";position:absolute;inset:1.7px;border-radius:50%;
+    background:conic-gradient(from 185deg,transparent 6%,#fff9 17%,transparent 24% 46%,#fff8 50%,transparent 54% 66%,#ffe8d6 79%,transparent 84%);
+    mask:radial-gradient(circle,transparent 64%,#000 68%,transparent 71%);
+  }
+  .az-arrive .az-glass i {width:6px;height:6px;left:15px;top:15px;animation:az-drop 1.55s both}
+  .az-glass i:nth-child(1){--x:-24px;--y:-9px}
+  .az-glass i:nth-child(2){--x:21px;--y:-15px}
+  .az-glass i:nth-child(3){--x:19px;--y:14px}
+  .az-glass i:nth-child(4){--x:-17px;--y:18px}
+  @keyframes az-dim {
+    0%,48%{opacity:1} 85%,100%{opacity:0;visibility:hidden}
+  }
+  @keyframes az-dock {
+    0%{left:calc(50% - 18px);transform:translateY(38vh) scale(.15);opacity:0}
+    20%{left:calc(50% - 18px);transform:translateY(36vh) scale(5.5);opacity:1}
+    36%{left:calc(50% - 18px);transform:translateY(36vh) scale(4.95)}
+    56%{left:calc(50% - 18px);transform:translateY(35vh) scale(5.15);animation-timing-function:cubic-bezier(.57,.02,.19,1)}
+    95%,100%{left:0;transform:translateY(0) scale(1)}
+  }
+  @keyframes az-spin {
+    0%{transform:rotate(-65deg) scale(.5,1)}
+    25%{transform:rotate(-24deg) scale(1.03,.96)}
+    49%{transform:rotate(-6deg) scale(1);opacity:1}
+    66%{transform:rotate(15deg) scale(1.22);opacity:0}
+    100%{opacity:0;visibility:hidden}
+  }
+  @keyframes az-reveal {
+    0%,15%{opacity:0;transform:perspective(75px) rotateY(-90deg) scale(.32)}
+    38%,50%{opacity:1;transform:perspective(75px) rotateY(0) scale(.56);background:#fff4e9}
+    72%,100%{opacity:1;transform:scale(1);background:#ff4234}
+  }
+  @keyframes az-drop {
+    0%,10%{opacity:0;transform:translate(var(--x),var(--y)) scale(0)}
+    26%{opacity:1;transform:translate(var(--x),var(--y)) scale(1)}
+    48%,100%{opacity:0;transform:translate(0,0) scale(.15)}
+  }
+  body:has(.az-arrive) .stage .ping {animation-delay:1.25s}
+}
 </style>
-<div class="ad-brand">
-  <div class="ad-wordmark"><span class="azmark" aria-hidden="true"></span> AZTEKK DIGITAL</div>
+<div class="ad-brand INTRO_CLASS">
+  <div class="ad-wordmark"><span class="az-anchor" aria-hidden="true"><span class="az-shade"></span><span class="az-flight"><span class="az-glass"><i></i><i></i><i></i><i></i></span><span class="azmark"></span></span></span> AZTEKK DIGITAL</div>
   <a href="#contact" style="color:#fff3ed;font-weight:700;text-decoration:none">Contact ↗</a>
 </div>
-""")
+""".replace("INTRO_CLASS", "az-arrive" if play_intro else ""))
 
 
 
