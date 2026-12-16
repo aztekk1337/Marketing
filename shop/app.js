@@ -65,7 +65,7 @@ root.innerHTML=`<div class="wrap">
 <div><div class="compare" style="--cut:65%;--photo:url(${images[list[i][3]]})"><div style="text-align:right"><b>${tr('BEFORE','ANTES')}</b><br>${tr('How much is it?','¿Cuánto cuesta?')}<br>${tr('Message us for prices.','Pide precios por mensaje.')}<br>···</div><div class="after"><b>${tr('AFTER','DESPUÉS')}</b><h3 class="biz"></h3><span class="service"></span></div></div>
 <label>${tr('Before and after','Antes y después')}<input id="slider" type="range" min="0" max="100" value="65"></label></div></div></section>
 <section id="solutions">${section(tr('Free assessment','Evaluación gratis'),tr('What slows you down?','¿Qué te quita tiempo?'))}
-<div class="grid"><div class="panel"><label>${tr('My biggest challenge','Mi reto principal')}<select id="goal">${opts(needs,goal)}</select></label><div id="suggest"></div>${link('pricing',tr('Estimate a project ↓','Calcular precio ↓'),'alt')} <button class="alt" id="report">${tr('Save plan','Guardar plan')}</button></div>
+<div class="grid"><div class="panel"><label>${tr('My biggest challenge','Mi reto principal')}<select id="goal">${opts(needs,goal)}</select></label><div id="suggest"></div>${link('pricing',tr('Estimate a project ↓','Calcular precio ↓'),'alt')} <button class="alt" id="report">${tr('Save plan','Guardar plan')}</button><div id="reportExport" hidden></div></div>
 <div class="panel"><h3>${tr('What is your time worth?','¿Cuánto vale tu tiempo?')}</h3>
 <label>${tr('Hours you could save per week','Horas que podrías ahorrar por semana')} <output id="hoursout"></output><input id="hours" type="range" min="0" max="40" value="${hrs}"></label>
 <label>${tr('Hourly value in USD','Valor por hora en USD')}<input type="number" id="rate" min="0" max="10000" value="${rate}"></label><div id="savings"></div><small>${tr('Illustrative value of time at 52 weeks a year. Actual savings depend on your process and costs.','Ejemplo con 52 semanas al año. El ahorro real depende de tus procesos y gastos.')}</small></div></div>
@@ -75,7 +75,7 @@ root.innerHTML=`<div class="wrap">
 <div class="grid"><div class="panel"><label>${tr('Starting package','Paquete inicial')}<select id="plan">${opts(packages,plan)}</select></label><p id="scope"></p>
 <details><summary>${tr('Add features (extras only)','Añadir funciones adicionales')}</summary>${checks([...features,'Automation or AI|Automatización o IA','Analytics|Análisis'],'addon',extras)}</details>
 <label>${tr('Monthly support','Soporte mensual')}<select id="support">${opts(['None|Sin soporte','Maintenance|Mantenimiento','Ongoing improvements|Mejoras continuas'],monthly)}</select></label></div>
-<div class="panel"><div class="ey">${tr('Setup estimate','Estimado inicial')}</div><div id="estimate" aria-live="polite"></div><div id="breakdown"></div><small>${tr('Estimates exclude taxes, hosting and third-party fees. We confirm scope and pricing with you before starting.','Los estimados excluyen impuestos, alojamiento y servicios externos. Confirmamos el precio antes de empezar.')}</small><div class="links">${link('contact',tr('Discuss estimate','Consultar precio'))}<button class="alt" id="save">${tr('Save estimate','Guardar estimado')}</button></div></div></div></section>
+<div class="panel"><div class="ey">${tr('Setup estimate','Estimado inicial')}</div><div id="estimate" aria-live="polite"></div><div id="breakdown"></div><small>${tr('Estimates exclude taxes, hosting and third-party fees. We confirm scope and pricing with you before starting.','Los estimados excluyen impuestos, alojamiento y servicios externos. Confirmamos el precio antes de empezar.')}</small><div class="links">${link('contact',tr('Discuss estimate','Consultar precio'))}<button class="alt" id="save">${tr('Save estimate','Guardar estimado')}</button><div id="saveExport" hidden></div></div></div></div></section>
 <section id="contact" class="grid"><div>${section(tr('Free concept / Las Cruces','Diseño gratis / Las Cruces'),tr('Let’s build yours.','Vamos a crearlo.'))}
 <p>${tr('Send your idea and we’ll sketch out a concept before you commit. Have a booking system already? Include the link.','Envía tu idea y te proponemos un diseño antes de que te comprometas. Si ya tienes agenda en línea, incluye el enlace.')}</p>
 <div class="links"><a class="alt" href="tel:+15752949522">(575) 294-9522</a><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram ↗</a></div>
@@ -137,6 +137,10 @@ return [split(packages[plan]),...extras.map(k=>split(addNames[k])),range(estimat
 function report(){return [split(needs[goal]),split(services[goal]),split(info[goal])].join('\n')}
 function brief(){return [tr('Hi Aztekk! I’d like a free concept.','¡Hola Aztekk! Quiero un diseño gratis.'),customer,reply,name,idea,ref?tr('Referred by ','Recomendado por ')+ref:'',$('#include').checked?[industry(),color(),custom,options.length?tr('Requested features','Funciones deseadas')+' — '+options.map(k=>split(features[k])).join(', '):'',tr('Estimate','Estimado')+' — '+summary()].filter(Boolean).join(' / '):''].filter(Boolean).join('\n')}
 function sync(){
+for(const key of ['save','report']){
+ const box=$('#'+key+'Export');
+ if(box&&!box.hidden){const txt=box.querySelector('textarea').value;if(!txt.includes(key==='save'?summary():report())||!txt.includes(name.trim()))box.hidden=true}
+}
 root.querySelectorAll('.biz').forEach(n=>n.textContent=biz());
 $('.service').textContent=item(0)+' · $'+cost(0)+(i===4?'/ft²':'');
 let rgb=color().slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
@@ -217,12 +221,21 @@ const box=$('#guidebox');
 if(!box.hidden){box.hidden=true;$('#guide').setAttribute('aria-expanded','false');return}
 box.innerHTML='<div class="panel"><h3>Aztekk Digital • '+tr('Services','Servicios')+'</h3><p>'+tr('Websites from $149 · Free initial concept','Sitios desde $149 · Primera propuesta gratis')+'</p>'+services.map((v,j)=>'<p><b>'+split(v)+' · '+tr('From','Desde')+' $'+serviceRates[j]+'</b><br>'+split(info[j])+'</p>').join('')+'<a class="btn" download="Aztekk-Digital-'+(es?'Servicios':'Services')+'.html">'+tr('Save HTML guide ↓','Guardar guía HTML ↓')+'</a></div>';
 box.querySelector('a').href='data:text/html;charset=utf-8,'+encodeURIComponent(page);
+box.querySelector('.panel').insertAdjacentHTML('beforeend',' <button class="alt" id="copyguide">'+tr('Copy guide','Copiar guía')+'</button><small role="status" id="guideStatus"></small>');
 box.hidden=false;$('#guide').setAttribute('aria-expanded','true');$('#guide').scrollIntoView({block:'start'});
 }
-function download(value){const a=document.createElement('a');a.download='Aztekk-Digital.txt';a.href='data:text/plain;charset=utf-8,'+encodeURIComponent('Aztekk Digital · Las Cruces, NM\n'+value+'\nssmmy101@gmail.com');root.append(a);a.click();a.remove()}
+function download(value,key){
+const box=$('#'+key+'Export'),text='Aztekk Digital · Las Cruces, NM\n'+value+'\nssmmy101@gmail.com';
+box.hidden=false;box.style.width='100%';
+box.innerHTML='<label>'+tr('Your summary','Tu resumen')+'<textarea rows="5" readonly></textarea></label><div class="links"><button class="btn" data-export="'+key+'">'+tr('Copy summary','Copiar resumen')+'</button><a class="alt" download="Aztekk-'+key+'.txt">'+tr('Download TXT','Descargar TXT')+'</a></div><small role="status" id="'+key+'Status"></small>';
+box.querySelector('textarea').value=text;
+box.querySelector('a').href='data:text/plain;charset=utf-8,'+encodeURIComponent(text);
+box.scrollIntoView({block:'nearest'});
+}
 root.onkeydown=e=>{if(e.key==='Escape'&&!$('#mobilelinks').hidden){$('#mobilelinks').hidden=true;$('[data-nav]').setAttribute('aria-expanded','false');$('[data-nav]').focus()}};
 root.oninput=e=>{
 let n=e.target,v=n.value;
+if(n.id==='contactName'||n.id==='business'){ $('#saveExport').hidden=true; $('#reportExport').hidden=true; }
 if(['business','contactName','tone','custom','plan','support','include','customer','reply','idea','ref'].includes(n.id)||n.matches('.addon,.feature')){if(!pending){success=false;notice=''}$('#response').textContent=''}
 switch(n.id){
 case 'slider':$('.compare').style.setProperty('--cut',v+'%');return;
@@ -246,6 +259,8 @@ if(b.id==='language'){es=!es;layout();$('#language').focus({preventScroll:true})
 if('index' in d||'step' in d){switchTo('index'in d?+d.index:i+(+d.step));return}
 if(d.color){$('#tone').value=d.color;$('#tone').dispatchEvent(new Event('input',{bubbles:true}));return}
 if(b.id==='guide')return guide();
+if(b.id==='copyguide')return copy(['Aztekk Digital · Las Cruces, NM',...services.map((v,k)=>split(v)+' · '+tr('From','Desde')+' $'+serviceRates[k]+' — '+split(info[k])),tr('Estimates exclude taxes, hosting and external fees.','Estimados sin impuestos, alojamiento ni tarifas externas.'),'ssmmy101@gmail.com · (575) 294-9522'].join('\n'),'#guideStatus');
+if(d.export)return copy($('#'+d.export+'Export textarea').value,'#'+d.export+'Status');
 if(b.id==='priceSelected'){if(!pending){success=false;notice=''}
  plan=0;extras=[...options];$('#plan').value='0';
  root.querySelectorAll('.addon').forEach(x=>x.checked=extras.includes(+x.value));
@@ -254,8 +269,8 @@ if(b.id==='priceSelected'){if(!pending){success=false;notice=''}
 }
 if(b.id==='copy')return copy(brief(),'#response');
 if(b.id==='share')return copy('https://aztekk-digital.streamlit.app/?demo='+encodeURIComponent(list[i][0])+'&lang='+(es?'es':'en'),'#shareStatus');
-if(b.id==='save')return download((name.trim()?name.trim()+'\n':'')+industry()+'\n'+summary()+'\n'+$('#scope').textContent+'\n'+tr('Illustrative estimate excluding taxes, hosting and third-party fees.','Estimado sin impuestos, alojamiento ni servicios externos.'));
-if(b.id==='report')return download((name.trim()?name.trim()+'\n':'')+report());
+if(b.id==='save')return download((name.trim()?name.trim()+'\n':'')+industry()+'\n'+summary()+'\n'+$('#scope').textContent+'\n'+tr('Illustrative estimate excluding taxes, hosting and third-party fees.','Estimado sin impuestos, alojamiento ni servicios externos.'),'save');
+if(b.id==='report')return download((name.trim()?name.trim()+'\n':'')+report(),'report');
 if(!b.closest('#mock'))return;
 done=b.id==='try';
 if('pick'in d)pick=+d.pick;
