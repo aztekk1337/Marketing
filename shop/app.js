@@ -32,12 +32,14 @@ const opts=(arr,n)=>arr.map((a,k)=>'<option value="'+k+'" '+(k===n?'selected':''
 const checks=(arr,cls,values)=>arr.map((x,k)=>'<label><input class="'+cls+'" type="checkbox" value="'+k+'" '+(values.includes(k)?'checked':'')+'>'+split(x)+'</label>').join('');
 const link=(to,label,cls='btn')=>'<a class="'+cls+'" href="#'+to+'">'+label+'</a>';
 const range=([a,b])=>a===b?money(a):money(a)+'–'+money(b);
+let reply='',customer='',pending=false,notice='',success=false,accepted=false,include=true;
 function layout(){
 root.lang=es?'es':'en';
 root.innerHTML=`<div class="wrap">
 <header class="nav ad-brand ${intro?'az-arrive':''}"><div class="brand"><span class="az-anchor" aria-hidden="true"><span class="az-shade"></span><span class="az-flight"><span class="az-glass"><i></i><i></i><i></i><i></i></span><span class="azmark"></span></span></span>AZTEKK DIGITAL</div>
 <nav class="links"><a href="#start-here">Demos</a><a href="#solutions">${tr('Services','Servicios')}</a><a href="#pricing">${tr('Pricing','Precios')}</a><a href="#contact">${tr('Contact','Contacto')} ↗</a></nav>
-<button class="lang" id="language">${tr('Español','English')}</button></header>
+<button class="mobilemenu" data-nav aria-expanded="false" aria-controls="mobilelinks">${tr('Menu','Menú')} ☰</button><button class="lang" id="language">${tr('Español','English')}</button></header>
+<nav class="mobilelinks" id="mobilelinks" hidden>${link('start-here','Demos','alt')}${link('solutions',tr('Services','Servicios'),'alt')}${link('pricing',tr('Pricing','Precios'),'alt')}${link('contact',tr('Contact','Contacto'),'alt')}</nav>
 <div class="hero"><div><div class="ey">${tr('Web design','Diseño web')} &nbsp; / &nbsp; Las Cruces, NM</div>
 <h1>${tr('Still booking<br><span class="red">in DMs?</span>','¿Aún agendas<br><span class="red">por mensaje?</span>')}</h1>
 <p>${tr('Give customers one link to see your prices, place an order or book a time. Try it with your own business name.','Un solo enlace para ver precios, hacer pedidos o reservar una cita. Pruébalo con el nombre de tu negocio.')}</p>
@@ -68,7 +70,7 @@ root.innerHTML=`<div class="wrap">
 <label>${tr('Hours you could save per week','Horas que podrías ahorrar por semana')} <output id="hoursout"></output><input id="hours" type="range" min="0" max="40" value="${hrs}"></label>
 <label>${tr('Hourly value in USD','Valor por hora en USD')}<input type="number" id="rate" min="0" max="10000" value="${rate}"></label><div id="savings"></div><small>${tr('Illustrative value of time at 52 weeks a year. Actual savings depend on your process and costs.','Ejemplo con 52 semanas al año. El ahorro real depende de tus procesos y gastos.')}</small></div></div>
 <details><summary>${tr('Explore all services','Explora todos los servicios')}</summary>${services.map((s,k)=>`<p><strong>${split(s)} · ${tr('from','desde')} $${serviceRates[k]}</strong><br>${split(info[k])}</p>`).join('')}</details>
-<button class="alt" id="guide">${tr('Download service guide ↓','Descargar guía de servicios ↓')}</button></section>
+<button class="alt" id="guide" aria-expanded="false">${tr('View service guide ↓','Ver guía de servicios ↓')}</button><div id="guidebox" hidden></div></section>
 <section id="pricing" >${section(tr('Project estimator','Estimador de proyectos'),tr('Build your quote.','Calcula tu proyecto.'))}
 <div class="grid"><div class="panel"><label>${tr('Starting package','Paquete inicial')}<select id="plan">${opts(packages,plan)}</select></label><p id="scope"></p>
 <details><summary>${tr('Add features (extras only)','Añadir funciones adicionales')}</summary>${checks([...features,'Automation or AI|Automatización o IA','Analytics|Análisis'],'addon',extras)}</details>
@@ -81,10 +83,19 @@ root.innerHTML=`<div class="wrap">
 <details><summary>${tr('What is free?','¿Qué es gratis?')}</summary><p>${tr('The initial concept and assessment are free. A working site and integrations are priced separately.','La propuesta inicial y la evaluación son gratis. El sitio y las integraciones se cotizan por separado.')}</p></details>
 <details><summary>${tr('Can I keep my current tools?','¿Puedo conservar mis herramientas?')}</summary><p>${tr('We can review your booking or payment links and quote any extra integration work before building.','Revisamos tus enlaces de reservas o pagos y cotizamos el trabajo adicional antes de empezar.')}</p></details>
 </div><div class="panel"><h3>${tr('Your project brief','Tu proyecto')}</h3><label>${tr('Business name','Tu negocio')}<input id="contactName" maxlength="52" value="${safe(name)}"></label>
-<label>${tr('What would you like to change?','¿Qué te gustaría cambiar?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
+<label>${tr('What would you like us to build?','¿Qué te gustaría cambiar?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
 <label>${tr('Referred by (optional)','Quién te recomendó (opcional)')}<input id="ref" maxlength="50" value="${safe(ref)}"></label>
-<label><input type="checkbox" id="include" checked>${tr('Include my demo and estimate','Incluir mi ejemplo y estimado')}</label>
-<div class="links"><a class="btn" id="email">${tr('Open email','Abrir correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></div></section>
+<label><input type="checkbox" id="include" ${include?"checked":""}>${tr('Include my demo and estimate','Incluir mi ejemplo y estimado')}</label>
+<form id="request" class="quote">
+<label>${tr('Your name','Tu nombre')}<input id="customer" required maxlength="65" autocomplete="name" value="${safe(customer)}"></label>
+<label>${tr('Email for your quote','Correo para la cotización')}<input type="email" id="reply" autocomplete="email" maxlength="140" required placeholder="you@example.com" value="${safe(reply)}"></label>
+<div class="hp" aria-hidden="true"><input tabindex="-1" id="website" autocomplete="off" aria-label="Leave blank"></div>
+<details><summary>${tr('Review my request','Revisar mi solicitud')}</summary><div id="review"></div></details>
+<small>${tr('Send your contact details and request to Aztekk Digital through FormSubmit. No payment or commitment. Please leave out passwords and payment details.','Envía tus datos y solicitud a Aztekk Digital a través de FormSubmit. Sin pago ni compromiso. No incluyas contraseñas ni datos bancarios.')}</small>
+<button id="sendQuote" class="btn" type="submit">${tr('Request my free quote →','Solicitar cotización gratis →')}</button>
+<div id="delivery" role="status" aria-live="polite"></div></form>
+<small>${tr('Or send your own message','O envía tu propio mensaje')}</small>
+<div class="links"><a class="alt" id="email">${tr('Open email','Abrir correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></div></section>
 <footer>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</footer>
 <a class="btn sticky" href="#contact" hidden>${tr('Free concept ↗','Diseño gratis ↗')}</a></div>`;
 intro=false;paint();sync();showTile();observe();
@@ -124,7 +135,7 @@ function summary(){
 return [split(packages[plan]),...extras.map(k=>split(addNames[k])),range(estimate()),range(support[monthly])+tr('/mo','/mes')].join(' · ');
 }
 function report(){return [split(needs[goal]),split(services[goal]),split(info[goal])].join('\n')}
-function brief(){return [tr('Hi Aztekk! I’d like a free concept.','¡Hola Aztekk! Quiero un diseño gratis.'),name,idea,ref?tr('Referred by ','Recomendado por ')+ref:'',$('#include').checked?[industry(),color(),custom,options.length?tr('Requested features','Funciones deseadas')+' — '+options.map(k=>split(features[k])).join(', '):'',tr('Estimate','Estimado')+' — '+summary()].filter(Boolean).join(' / '):''].filter(Boolean).join('\n')}
+function brief(){return [tr('Hi Aztekk! I’d like a free concept.','¡Hola Aztekk! Quiero un diseño gratis.'),customer,reply,name,idea,ref?tr('Referred by ','Recomendado por ')+ref:'',$('#include').checked?[industry(),color(),custom,options.length?tr('Requested features','Funciones deseadas')+' — '+options.map(k=>split(features[k])).join(', '):'',tr('Estimate','Estimado')+' — '+summary()].filter(Boolean).join(' / '):''].filter(Boolean).join('\n')}
 function sync(){
 root.querySelectorAll('.biz').forEach(n=>n.textContent=biz());
 $('.service').textContent=item(0)+' · $'+cost(0)+(i===4?'/ft²':'');
@@ -137,6 +148,8 @@ $('#savings').innerHTML='<div class="giant">'+money(hrs*rate*52/12)+'</div>'+tr(
 $('#scope').textContent=split(['One mobile page, service list, contact links and one revision.|Una página móvil, servicios, contacto y un cambio.','Up to three pages, one booking link, loyalty or inquiry flow and two revisions.|Hasta tres páginas, un flujo de reservas, lealtad o consultas y dos cambios.','A small custom software project. Larger builds quoted separately.|Proyecto pequeño a medida. Proyectos grandes se cotizan aparte.','Add features to an existing site.|Añade funciones a tu sitio.'][plan]);
 $('#estimate').innerHTML='<div class="giant">'+(estimate()[1]?range(estimate()):tr('Pick extras','Elige extras'))+'</div>'+range(support[monthly])+tr(' / month for support',' / mes de soporte');
 $('#breakdown').innerHTML=extras.map(k=>'<small>+ '+split(addNames[k])+' · '+range(adds[k])+'</small>').join('');
+$('#review').textContent=brief();
+delivery();
 $('#email').href='mailto:ssmmy101@gmail.com?subject=Aztekk%20Digital%20-%20SITE&body='+encodeURIComponent(brief());
 $('#text').href='sms:+15752949522'+(/iPhone|iPad/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(brief());
 }
@@ -146,12 +159,43 @@ if(observer)observer.disconnect();
 const update=()=>$('.sticky').hidden=$('.hero').getBoundingClientRect().bottom>0||$('#contact').getBoundingClientRect().top<innerHeight;
 observer=new IntersectionObserver(update);observer.observe($('.hero'));observer.observe($('#contact'));update()
 }
+function delivery(){
+const button=$('#sendQuote');
+button.disabled=pending||success;
+button.textContent=pending?tr('Submitting…','Enviando…'):success?tr('Request submitted ✓','Solicitud enviada ✓'):tr('Request my free quote →','Solicitar cotización gratis →');
+$('#delivery').textContent=notice;$('#delivery').classList.toggle('ok',success);
+}
+root.onsubmit=async e=>{
+e.preventDefault();
+if(e.target.id!=='request'||pending||success||$('#website').value)return;
+const input=$('#reply');
+reply=input.value.trim();customer=$('#customer').value.trim();
+if(!customer||!/^\S+@[^@\s]+\.[^@\s]+$/.test(reply)){
+ notice=tr('Enter your name and a valid email address.','Escribe tu nombre y un correo válido.');delivery();return
+}
+if(!name.trim()&&!idea.trim()&&!include){
+ notice=tr('Describe the project or include a demo.','Describe el proyecto o incluye un ejemplo.');delivery();$('#idea').focus();return
+}
+const message=brief();
+const payload={name:customer,email:reply,message, _subject:'Aztekk Digital | Quote request',_template:'table',_url:'https://aztekk-digital.streamlit.app/'};
+const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),18000);
+pending=true;notice='';delivery();
+try{
+const res=await fetch('https://formsubmit.co/ajax/ssmmy101@gmail.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
+const answer=await res.json();
+if(!res.ok||!(answer.success===true||answer.success==='true')||/activat|confirm your/i.test(answer.message||''))throw Error('Unconfirmed');
+success=brief()===message;
+notice=tr('Your request was accepted. Watch your email for a reply.','Solicitud aceptada. Revisa tu correo para recibir nuestra respuesta.');
+}catch{
+notice=tr('We couldn’t confirm delivery. Your details are still here. Please use email or text below.','No pudimos confirmar el envío. Tus datos siguen aquí. Usa el correo o mensaje de abajo.');
+}finally{clearTimeout(timer);pending=false;delivery()}
+};
 function showTile(){const rail=$('.rail'),tile=rail.children[i];rail.scrollLeft+=tile.getBoundingClientRect().left-rail.getBoundingClientRect().left-3}
-function switchTo(n){
-const include=$('#include').checked;
+function switchTo(n){success=false;notice="";
+
 i=(n+list.length)%list.length; pick=slot=extra=0;custom=tone='';qty={};done=false;
 const y=$('.rail').getBoundingClientRect().top;
-layout();$('#include').checked=include;sync();const dy=$('.rail').getBoundingClientRect().top-y;if(Math.abs(dy)>1)root.closest('[data-testid="stMain"]')?.scrollBy(0,dy)
+layout();const dy=$('.rail').getBoundingClientRect().top-y;if(Math.abs(dy)>1)root.closest('[data-testid="stMain"]')?.scrollBy(0,dy)
 }
 async function copy(value,target){
 try{await navigator.clipboard.writeText(value);$(target).textContent=target==='#shareStatus'?tr('Industry link copied. Your personal details stay private.','Enlace del sector copiado, sin tus datos personales.'):tr('Copied!','¡Copiado!')}
@@ -161,14 +205,20 @@ function guide(){
 const page=`<!doctype html><html lang="${es?'es':'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aztekk Digital | ${tr('Services','Servicios')}</title>
 <style>*{box-sizing:border-box}body{color:#161619;max-width:900px;margin:0 auto;font:16px/1.45 Arial;padding:5%}header{background:#101012;color:white;border-bottom:6px solid #fa4036;padding:26px}h1{font-size:clamp(34px,5vw,58px);line-height:1;letter-spacing:-.05em;margin:25px 0 8px}em{color:#ff5143;font-style:normal}article{border-bottom:1px solid #ccc;padding:12px 0;break-inside:avoid}p{margin:3px 0}aside{padding:18px 0}a{color:#a7281b}strong{float:right}@media print{body{padding:0;font-size:12px}header{background:white;color:black;padding:12px 0}article{padding:8px 0}}</style>
 <header><b><em>▲</em> AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</b><h1>${tr('Your website, your way.','Tu sitio a tu manera.')}</h1>${tr('Starter website from $149 · Free initial concept','Sitio inicial desde $149 · Primera propuesta gratis')}</header>
+<nav class="mobilelinks" id="mobilelinks" hidden>${link('start-here','Demos','alt')}${link('solutions',tr('Services','Servicios'),'alt')}${link('pricing',tr('Pricing','Precios'),'alt')}${link('contact',tr('Contact','Contacto'),'alt')}</nav>
 ${services.map((v,j)=>`<article><strong>${tr('From','Desde')} $${serviceRates[j]}</strong><b>${split(v)}</b><p>${split(info[j])}</p></article>`).join('')}
 <aside>${tr('Starting prices in USD for limited scopes. Hosting, tax and third-party fees are separate. Ask for a written quote.','Precios iniciales en USD según el alcance. Alojamiento, impuestos y cargos externos aparte. Solicita una cotización.')}</aside>
 <b><a href="https://aztekk-digital.streamlit.app/?lang=${es?'es':'en'}">${tr('Try the demos','Ver ejemplos')}</a> · <a href="mailto:ssmmy101@gmail.com">ssmmy101@gmail.com</a> · (575) 294-9522</b></html>`;
-const a=document.createElement('a');a.download='Aztekk-Digital-'+(es?'Servicios':'Services')+'.html';a.href=URL.createObjectURL(new Blob([page],{type:'text/html'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+const box=$('#guidebox');
+if(!box.hidden){box.hidden=true;$('#guide').setAttribute('aria-expanded','false');return}
+box.innerHTML='<div class="panel"><h3>Aztekk Digital • '+tr('Services','Servicios')+'</h3><p>'+tr('Websites from $149 · Free initial concept','Sitios desde $149 · Primera propuesta gratis')+'</p>'+services.map((v,j)=>'<p><b>'+split(v)+' · '+tr('From','Desde')+' $'+serviceRates[j]+'</b><br>'+split(info[j])+'</p>').join('')+'<a class="btn" download="Aztekk-Digital-'+(es?'Servicios':'Services')+'.html">'+tr('Save HTML guide ↓','Guardar guía HTML ↓')+'</a></div>';
+box.querySelector('a').href='data:text/html;charset=utf-8,'+encodeURIComponent(page);
+box.hidden=false;$('#guide').setAttribute('aria-expanded','true');$('#guide').scrollIntoView({block:'start'});
 }
-function download(value){const a=document.createElement('a');a.download='Aztekk-Digital.txt';a.href=URL.createObjectURL(new Blob(['Aztekk Digital · Las Cruces, NM\n'+value+'\nssmmy101@gmail.com'],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function download(value){const a=document.createElement('a');a.download='Aztekk-Digital.txt';a.href='data:text/plain;charset=utf-8,'+encodeURIComponent('Aztekk Digital · Las Cruces, NM\n'+value+'\nssmmy101@gmail.com');root.append(a);a.click();a.remove()}
 root.oninput=e=>{
 let n=e.target,v=n.value;
+if(n.id!=='slider'&&!pending){success=false;notice='';$('#response').textContent=''}
 switch(n.id){
 case 'slider':$('.compare').style.setProperty('--cut',v+'%');return;
 case 'business': case 'contactName':name=v;$('#business').value=$('#contactName').value=v;break;
@@ -176,7 +226,7 @@ case 'tone':tone=v;root.querySelectorAll('.swatch').forEach(x=>x.setAttribute('a
 case 'custom':custom=v;done=false;paint();break;
 case 'goal':goal=+v;break;case 'plan':plan=+v;break;case 'support':monthly=+v;break;
 case 'hours':hrs=+v;break;case 'rate':rate=Math.max(0,Math.min(10000,+v||0));break;
-case 'idea':idea=v;break;case 'ref':ref=v;break;
+case 'include':include=n.checked;break;case 'customer':customer=v;break;case 'reply':reply=v;break;case 'idea':idea=v;break;case 'ref':ref=v;break;
 }
 if(n.classList.contains('feature')){options=Array.from(root.querySelectorAll('.feature:checked'),x=>+x.value);n.closest('details').querySelector('summary').textContent=tr('Features I want','Funciones que quiero')+' ('+options.length+')'}
 if(n.classList.contains('addon'))extras=Array.from(root.querySelectorAll('.addon:checked'),x=>+x.value);
@@ -184,13 +234,14 @@ sync()
 };
 root.onclick=e=>{
 const b=e.target.closest('button,a');if(!b)return;
-if(b.hash&&b.getAttribute('href').startsWith('#')){e.preventDefault();$(b.hash).scrollIntoView({block:'start'});return}
+if(b.hasAttribute('data-nav')){const menu=$('#mobilelinks');menu.hidden=!menu.hidden;b.setAttribute('aria-expanded',!menu.hidden);return}
+if(b.hash&&b.getAttribute('href').startsWith('#')){e.preventDefault();$('#mobilelinks').hidden=true;$('[data-nav]').setAttribute('aria-expanded','false');$(b.hash).scrollIntoView({block:'start'});return}
 let d=b.dataset;
-if(b.id==='language'){const inc=$('#include').checked;es=!es;layout();$('#include').checked=inc;sync();return}
+if(b.id==='language'){es=!es;layout();return}
 if('index' in d||'step' in d){switchTo('index'in d?+d.index:i+(+d.step));return}
 if(d.color){$('#tone').value=d.color;$('#tone').dispatchEvent(new Event('input',{bubbles:true}));return}
 if(b.id==='guide')return guide();
-if(b.id==='priceSelected'){
+if(b.id==='priceSelected'){success=false;notice='';
  plan=0;extras=[...options];$('#plan').value='0';
  root.querySelectorAll('.addon').forEach(x=>x.checked=extras.includes(+x.value));
  $('.addon').closest('details').open=!!extras.length;
