@@ -4,13 +4,15 @@ An independent local-business technology agency site and interactive sales demo,
 
 ## Features
 
-- Founding-client packages from $149, scoped service pricing and optional maintenance from $19/month
-- Eight customizable business storefront concepts (barber, food truck, home services, retail, car detailing, creative studio, beauty & wellness, and other business)
-- Transparent rules-based business assessment with downloadable recommendations
-- Itemized project estimator with optional features and monthly support
-- Responsive red-and-black design with compact mobile header and demo deep links
+- Bilingual English/Spanish landing page and nine interactive storefront examples
+- Starting packages displayed up front; detailed estimates and planning tools are optional
+- Real quote requests through the already configured Web3Forms form
+- Clear separation between sample storefront actions and genuine project requests
 
-All sample customer workflows are simulations. No booking, order, payment, or inquiry is transmitted. Estimates are non-binding, and the assessment is rules-based rather than connected to an AI service. The project inquiry download is local only. The public contact section provides direct email, phone and Instagram links, plus the Facebook profile name. Streamlit’s owner-only management UI may still appear when signed in; check the customer view in a private window.
+Demo bookings, orders, and payments are simulations. Project quote requests are
+real, and the form only attaches an example or estimate when the visitor opts in.
+The sample business name is never inserted into a real quote. Estimates are
+non-binding; the rules-based assessment is not an AI service.
 
 ## Run locally
 
@@ -31,5 +33,5 @@ python -m unittest discover -s tests -v
 
 Select the separate Marketing repository, branch `main`, and `app.py` as the entry point. Review app visibility before sharing. No secrets or database are required.
 
-The original private Site is separate and does not need to be modified.
+The original private Site and the detailing preview are separate and do not need to be modified.
 
