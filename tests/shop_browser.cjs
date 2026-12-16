@@ -30,6 +30,15 @@ async function main() {
         let {page,context,errors} = await visit(390);
         assert.match(await page.locator("h1").innerText(), /Websites that work for you/);
         assert.equal(await page.locator(".plan-card").count(),3);
+        assert.match(await page.locator(".hero-prices").innerText(), /Websites from \$149[\s\S]+Google & Maps setup \$99/);
+        assert.equal(await page.locator("#demoCustomize").getAttribute("open"),null);
+        assert.equal(await page.locator("#business").isVisible(),false);
+        assert.equal(await page.locator("#ref").isVisible(),false);
+        assert.equal(await page.locator("#seo-details").getAttribute("open"),null);
+        assert(await page.getByLabel("What can we help you with?").isVisible());
+        const previewBox=await page.locator("#mock").boundingBox();
+        const customizeBox=await page.locator("#demoCustomize").boundingBox();
+        assert(previewBox.y<customizeBox.y, "Phone shows the working example first");
         assert.equal(await page.locator("#estimate-tools").getAttribute("open"),null);
         await page.locator("[data-nav]").click();
         assert.equal(await page.locator("[data-nav]").getAttribute("aria-expanded"),"true");
@@ -61,6 +70,8 @@ async function main() {
             const bounds=await page.locator(selector).boundingBox();
             assert(bounds && bounds.x>=0 && bounds.x+bounds.width<=321, selector+" fits");
         }
+        await page.locator("#demoCustomize summary").first().click();
+        assert(await page.locator("#business").isVisible());
         await page.locator("#try").click();
         assert.match(await page.locator(".receipt").innerText(), /Solo simulación/);
         assert.equal(posts.length,1);
@@ -90,6 +101,7 @@ async function main() {
         assert(await page.locator("#seoInterest").isChecked());
         await page.locator("#language").click();
         assert(await page.locator("#seoInterest").isChecked());
+        assert(await page.getByLabel("¿En qué podemos ayudarte?").isVisible());
         await page.locator("#seoInterest").uncheck();
         await page.locator("#request details summary").click();
         assert.doesNotMatch(await page.locator("#review").innerText(), /Configuración|\$99/);

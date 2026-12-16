@@ -87,28 +87,23 @@ root.innerHTML=`<div class="wrap">
 <nav class="mobilelinks" id="mobilelinks" hidden>${link('start-here',tr('Examples','Ejemplos'),'alt')}${link('solutions',tr('Services','Servicios'),'alt')}${link('pricing',tr('Pricing','Precios'),'alt')}${link('contact',tr('Contact','Contacto'),'alt')}</nav>
 <div class="hero"><div><div class="ey">${tr('Web design','Diseño web')} &nbsp; / &nbsp; Las Cruces, NM</div>
 <h1>${tr('Websites that <span class="red">work for you.</span>','Sitios web que <span class="red">trabajan para ti.</span>')}</h1>
-<p>${tr('Make it easy for customers to see your work, request a quote, order, or book. Built for local businesses in Las Cruces.','Facilita que tus clientes vean tu trabajo, pidan una cotización, hagan un pedido o reserven. Para negocios de Las Cruces.')}</p>
+<p>${tr('Show your work, get booked, and turn more visits into inquiries.','Muestra tu trabajo, recibe reservas y convierte más visitas en consultas.')}</p>
 <div class="links hero-actions">${link('start-here',tr('Explore examples ↓','Ver ejemplos ↓'))}${link('contact',tr('Get a free quote ↗','Pedir cotización gratis ↗'),'alt')}</div>
-<small>${tr('Websites from $149 · English & Spanish · No signup to try','Sitios desde $149 · Inglés y español · Prueba sin registrarte')}</small></div>
+<div class="hero-prices"><a href="#pricing">${tr('Websites from $149','Sitios desde $149')}</a><span aria-hidden="true">·</span><a href="#local-seo">${tr('Google & Maps setup $99','Configuración de Google y Maps $99')}</a></div></div>
 <div class="stage">${accents()}<div class="phone"><img alt="" src="${images[0]}"><div>MESA<br>BARBER CO.<b>${tr('Book a cut','Reservar corte')} ↗</b></div></div><div class="ping"><i>✓</i><div><strong>${tr('Example booking','Ejemplo de reserva')}</strong><br>${tr('Classic cut · Tomorrow at 10 AM','Corte clásico · Mañana a las 10')}</div></div></div></div>
 <section id="start-here">${section(tr('Interactive showroom / 09','Galería interactiva / 09'),tr('See your business here.','Imagina tu negocio aquí.'))}
-<div class="row"><p>${tr('Pick a sample site. Make it yours, then try it as a customer.','Elige un ejemplo, personalízalo y pruébalo como cliente.')}</p>
+<div class="row"><p>${tr('Pick a business to try a sample site.','Elige un negocio para probar un sitio de ejemplo.')}</p>
 <div class="links"><button class="alt" data-step="-1" aria-label="${tr('Previous','Anterior')}">←</button><button class="alt" data-step="1" aria-label="${tr('Next','Siguiente')}">→</button></div></div>
 <div class="rail">${list.map((a,k)=>`<button class="tile" data-index="${k}" aria-pressed="${k===i}"><img src="${images[a[3]]}" alt=""><span>${a[+es]} <b>${k===i?'✓':'↗'}</b></span></button>`).join('')}</div>
-<div class="build"><div class="panel">
-<h3>${tr('Make it yours','Personalízalo')}</h3>
+<div class="build"><div id="mock" class="preview"></div><details id="demoCustomize" class="panel">
+<summary>${tr('Customize this example','Personaliza este ejemplo')}</summary>
 <label>${tr('Business name','Nombre del negocio')}<input id="business" maxlength="52" placeholder="${safe(list[i][2])}" value="${safe(name)}"></label>
 <div class="row"><b>${tr('Brand color','Color')}</b><div class="links">${['#ff6550','#ffc456','#78e6c2','#c8abff'].map(x=>`<button class="swatch" data-color="${x}" aria-label="${x}" aria-pressed="${x===color()}" style="background:${x}"></button>`).join('')}<input type="color" id="tone" aria-label="${tr('Custom color','Color personalizado')}" value="${color()}"></div></div>
 <label>${tr('Your featured product or service','Producto o servicio principal')}<input id="custom" maxlength="40" value="${safe(custom)}" placeholder="${split(list[i][5])}"></label>
 <details><summary>${tr('Features I want','Funciones que quiero')} (${options.length})</summary>${checks(features,'feature',options)}</details>
 <small>${tr('Template preview with sample prices. No real orders, payments or appointments.','Plantilla con precios de ejemplo. No se realizan pedidos, pagos ni citas.')}</small>
-<div class="links">${link('mock',tr('Try the customer preview ↓','Probar como cliente ↓'))}</div>
 <details id="demoTools"><summary>${tr('Share this example or estimate its cost','Compartir este ejemplo o calcular su precio')}</summary>
-<div class="links"><button class="alt" id="share">${tr('Copy demo link','Copiar enlace')}</button><button class="alt" id="priceSelected">${tr('Estimate my selections','Calcular mi selección')}</button></div><small id="shareStatus" role="status"></small></details></div>
-<div id="mock" class="preview"></div></div></section>
-<details id="compare" class="visitor-tool"><summary>${tr('Compare a message with a website','Compara un mensaje con un sitio web')}</summary><div class="grid"><div>${section(tr('Before / After','Antes / Después'),tr('From a message to a website.','De un mensaje a una página.'))}<p>${tr('Drag the slider to compare two ways a customer could find your prices. Both examples use your selected concept.','Desliza para comparar dos formas de consultar precios con tu ejemplo elegido.')}</p>${link('start-here',tr('Switch industry ↑','Cambiar negocio ↑'),'alt')}</div>
-<div><div class="compare" style="--cut:65%;--photo:url(${images[list[i][3]]})"><div style="text-align:right"><b>${tr('BEFORE','ANTES')}</b><br>${tr('How much is it?','¿Cuánto cuesta?')}<br>${tr('Message us for prices.','Pide precios por mensaje.')}<br>···</div><div class="after"><b>${tr('AFTER','DESPUÉS')}</b><h3 class="biz"></h3><span class="service"></span></div></div>
-<label>${tr('Before and after','Antes y después')}<input id="slider" type="range" min="0" max="100" value="65"></label></div></div></details>
+<div class="links"><button class="alt" id="share">${tr('Copy demo link','Copiar enlace')}</button><button class="alt" id="priceSelected">${tr('Estimate my selections','Calcular mi selección')}</button></div><small id="shareStatus" role="status"></small></details></details></div></section>
 <section id="solutions">${section(tr('Services','Servicios'),tr('Get the right site for your business.','Crea el sitio que tu negocio necesita.'))}
 <p>${tr('Start with a mobile website, then add bookings, menus, or forms if you need them. Already use a tool you like? We can link to it.','Empieza con un sitio para celular y añade reservas, menús o formularios si los necesitas. ¿Ya usas una herramienta? Podemos enlazarla.')}</p>
 <details id="service-tools" class="visitor-tool"><summary>${tr('Explore services and free planning tools','Explora servicios y herramientas gratuitas')}</summary>
@@ -117,6 +112,9 @@ root.innerHTML=`<div class="wrap">
 <label>${tr('Hours you could save per week','Horas que podrías ahorrar por semana')} <output id="hoursout"></output><input id="hours" type="range" min="0" max="40" value="${hrs}"></label>
 <label>${tr('Hourly value in USD','Valor por hora en USD')}<input type="number" id="rate" min="0" max="10000" value="${rate}"></label><div id="savings"></div><small>${tr('Illustrative value of time at 52 weeks a year. Actual savings depend on your process and costs.','Ejemplo con 52 semanas al año. El ahorro real depende de tus procesos y gastos.')}</small></div></div>
 <details><summary>${tr('Explore all services','Explora todos los servicios')}</summary>${services.map((s,k)=>`<p><strong>${split(s)} · ${tr('from','desde')} $${serviceRates[k]}</strong><br>${split(info[k])}</p>`).join('')}</details>
+<details id="compare" class="visitor-tool"><summary>${tr('Compare a message with a website','Compara un mensaje con un sitio web')}</summary><div class="grid"><div>${section(tr('Before / After','Antes / Después'),tr('From a message to a website.','De un mensaje a una página.'))}<p>${tr('Drag the slider to compare two ways a customer could find your prices. Both examples use your selected concept.','Desliza para comparar dos formas de consultar precios con tu ejemplo elegido.')}</p>${link('start-here',tr('Switch industry ↑','Cambiar negocio ↑'),'alt')}</div>
+<div><div class="compare" style="--cut:65%;--photo:url(${images[list[i][3]]})"><div style="text-align:right"><b>${tr('BEFORE','ANTES')}</b><br>${tr('How much is it?','¿Cuánto cuesta?')}<br>${tr('Message us for prices.','Pide precios por mensaje.')}<br>···</div><div class="after"><b>${tr('AFTER','DESPUÉS')}</b><h3 class="biz"></h3><span class="service"></span></div></div>
+<label>${tr('Before and after','Antes y después')}<input id="slider" type="range" min="0" max="100" value="65"></label></div></div></details>
 <button class="alt" id="guide" aria-expanded="false">${tr('View service guide ↓','Ver guía de servicios ↓')}</button><div id="guidebox" hidden></div></details></section>
 <section id="pricing">${section(tr('Starting prices','Precios iniciales'),tr('Know where pricing starts.','Conoce los precios iniciales.'))}
 <div class="grid plan">${pricingCards()}</div>
@@ -124,13 +122,15 @@ root.innerHTML=`<div class="wrap">
 <div class="ey">${tr('Local SEO · Standalone or website add-on','SEO local · Por separado o con tu sitio')}</div>
 <h3>${split(seoName)} · ${money(seoPrice)}</h3>
 <p>${tr('One-time setup for one eligible local business location. Already have a website? Keep it.','Configuración única para una ubicación de negocio local elegible. Si ya tienes sitio web, puedes conservarlo.')}</p>
+<p>${tr('Get your business listing, website link and review link set up for local search.','Preparamos tu ficha, el enlace a tu sitio y un enlace de reseñas para búsquedas locales.')}</p>
+<div class="links"><a class="btn" href="#contact" data-quote="seo">${tr('Request Google & Maps setup','Solicitar configuración de Google y Maps')}</a></div>
+<details id="seo-details"><summary>${tr('What’s included?','¿Qué incluye?')}</summary>
 <ul>
 <li>${tr('Set up or improve your Google Business Profile: category, hours, services and your website or booking link.','Configuramos o mejoramos tu Perfil de Empresa en Google: categoría, horario, servicios y enlace a tu sitio o reservas.')}</li>
 <li>${tr('Check whether Google has indexed your site and help set up Search Console if you have site access.','Revisamos si Google ha indexado tu sitio y te ayudamos a configurar Search Console si tienes acceso al sitio.')}</li>
 <li>${tr('Get a review link and a short message to ask customers for honest reviews.','Te damos un enlace y un mensaje breve para pedir reseñas honestas a tus clientes.')}</li>
 </ul>
-<div class="links"><a class="btn" href="#contact" data-quote="seo">${tr('Request Google & Maps setup','Solicitar configuración de Google y Maps')}</a></div>
-<details><summary>${tr('What does Google charge? Will I rank first?','¿Cuánto cobra Google? ¿Apareceré primero?')}</summary>
+
 <p>${tr('Google Business Profile and Search Console are free. The $99 is for our setup work. You keep ownership and may need to complete Google’s verification. Ads, monthly SEO and ranking guarantees are not included.','El Perfil de Empresa en Google y Search Console son gratis. Los $99 cubren nuestro trabajo. Tú conservas la propiedad y es posible que debas completar la verificación de Google. No incluye anuncios, SEO mensual ni garantías de posición.')}</p></details>
 </article>
 <small>${tr('Estimates are non-binding. Hosting, taxes, and third-party fees are separate.','Los estimados no son vinculantes. El alojamiento, impuestos y cargos externos se cobran por separado.')}</small>
@@ -140,26 +140,22 @@ root.innerHTML=`<div class="wrap">
 <label>${tr('Monthly support','Soporte mensual')}<select id="support">${opts(['None|Sin soporte','Maintenance|Mantenimiento','Ongoing improvements|Mejoras continuas'],monthly)}</select></label></div>
 <div class="panel"><div class="ey">${tr('Setup estimate','Estimado inicial')}</div><div id="estimate" aria-live="polite"></div><div id="breakdown"></div><small>${tr('Estimates exclude taxes, hosting and third-party fees. We confirm scope and pricing with you before starting.','Los estimados excluyen impuestos, alojamiento y servicios externos. Confirmamos el precio antes de empezar.')}</small><div class="links"><a class="btn" href="#contact" data-quote="estimate">${tr('Discuss this estimate','Consultar este estimado')}</a><button class="alt" id="save">${tr('Save estimate','Guardar estimado')}</button><div id="saveExport" hidden></div></div></div></div></details></section>
 <section id="contact" class="grid"><div>${section(tr('Free concept / Las Cruces','Diseño gratis / Las Cruces'),tr('Let’s build yours.','Vamos a crearlo.'))}
-<p>${tr('Send your idea and we’ll sketch out a concept before you commit. Have a booking system already? Include the link.','Envía tu idea y te proponemos un diseño antes de que te comprometas. Si ya tienes agenda en línea, incluye el enlace.')}</p>
-<div class="links"><a class="alt" href="tel:+15752949522">(575) 294-9522</a><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram ↗</a></div>
-<small>ssmmy101@gmail.com · Facebook / Sammy Valenzuela</small>
-<details><summary>${tr('What is free?','¿Qué es gratis?')}</summary><p>${tr('The initial concept and assessment are free. A working site and integrations are priced separately.','La propuesta inicial y la evaluación son gratis. El sitio y las integraciones se cotizan por separado.')}</p></details>
-<details><summary>${tr('Can I keep my current tools?','¿Puedo conservar mis herramientas?')}</summary><p>${tr('We can review your booking or payment links and quote any extra integration work before building.','Revisamos tus enlaces de reservas o pagos y cotizamos el trabajo adicional antes de empezar.')}</p></details>
+<p>${tr('Tell us what you need. We’ll review it and confirm the scope and price before you commit.','Cuéntanos qué necesitas. Revisamos tu solicitud y confirmamos el alcance y precio antes de que te comprometas.')}</p>
+<small>${tr('No payment required.','No necesitas pagar.')} · <a href="tel:+15752949522">(575) 294-9522</a></small>
 </div><div class="panel"><h3>${tr('Tell us about your project','Cuéntanos sobre tu proyecto')}</h3><form id="request" class="quote"><label>${tr('Business name','Tu negocio')}<input id="contactName" maxlength="52" value="${safe(name)}"></label>
-<label>${tr('What would you like us to build?','¿Qué te gustaría cambiar?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
+<label>${tr('What can we help you with?','¿En qué podemos ayudarte?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
 <label><input type="checkbox" id="seoInterest" ${seoRequested?"checked":""}>${split(seoName)} · ${money(seoPrice)} ${tr('one time','pago único')}</label>
-<label>${tr('Referred by (optional)','Quién te recomendó (opcional)')}<input id="ref" maxlength="50" value="${safe(ref)}"></label>
 <label id="includeWrap" hidden><input type="checkbox" id="include" ${include?"checked":""}>${tr('Include my selected example or estimate','Incluir mi ejemplo o estimado seleccionado')}</label>
 <label>${tr('Your name','Tu nombre')}<input id="customer" required maxlength="65" autocomplete="name" value="${safe(customer)}"></label>
 <label>${tr('Email for your quote','Correo para la cotización')}<input type="email" id="reply" autocomplete="email" maxlength="140" required placeholder="you@example.com" value="${safe(reply)}"></label>
 <div class="hp" aria-hidden="true"><input tabindex="-1" id="website" autocomplete="off" aria-label="Leave blank"></div>
-<details><summary>${tr('Review my request','Revisar mi solicitud')}</summary><div id="review"></div></details>
+<details id="quote-review"><summary>${tr('Review my request','Revisar mi solicitud')}</summary><div id="review"></div><label>${tr('Referred by (optional)','Quién te recomendó (opcional)')}<input id="ref" maxlength="50" value="${safe(ref)}"></label></details>
 <small>${tr('Send your contact details and request to Aztekk Digital through '+provider+'. No payment or commitment. Please leave out passwords and payment details.','Envía tus datos y solicitud a Aztekk Digital a través de '+provider+'. Sin pago ni compromiso. No incluyas contraseñas ni datos bancarios.')}</small>
 <button id="sendQuote" class="btn" type="submit">${tr('Request my free quote →','Solicitar cotización gratis →')}</button>
 <div id="delivery" role="status" aria-live="polite"></div>
 <button type="button" class="alt" id="newQuote" hidden>${tr('Start a new request','Iniciar otra solicitud')}</button></form>
 <details id="direct-contact"><summary>${tr('Other ways to get in touch','Otras formas de contactarnos')}</summary>
-<div class="links"><a class="alt" id="email">${tr('Email my quote request','Solicitar por correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></details></div></section>
+<div class="links"><a class="alt" id="email">${tr('Email my quote request','Solicitar por correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram ↗</a></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></details></div></section>
 <footer class="row"><span>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</span><button id="seasonSwitch"></button></footer>
 <a class="btn sticky" href="#contact" hidden>${tr('Free concept ↗','Diseño gratis ↗')}</a></div>`;
 intro=false;finishSeason();paint();sync();showTile();observe();
@@ -341,7 +337,7 @@ if(b.hash&&b.getAttribute('href').startsWith('#')){
  if(b.dataset.quote==='estimate'){estimateChosen=true;include=true;sync()}
  if(b.dataset.package!==undefined){plan=+b.dataset.package;estimateChosen=true;$('#plan').value=plan;sync()}
  const target=$(b.hash);
- if(target){if(target.tagName==='DETAILS')target.open=true;target.scrollIntoView({block:'start'});if(fromMobile){target.tabIndex=-1;target.focus({preventScroll:true})}}
+ if(target){if(target.tagName==='DETAILS')target.open=true;target.scrollIntoView({block:'start'});if(b.dataset.quote==='seo'){$('#seoInterest').focus({preventScroll:true})}else if(fromMobile){target.tabIndex=-1;target.focus({preventScroll:true})}}
  return
 }
 let d=b.dataset;
