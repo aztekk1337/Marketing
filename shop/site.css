@@ -178,3 +178,23 @@
   }
   .az-arrive .ping {animation-delay:1.25s}
 }
+#az .mobilemenu{display:none}
+#az .mobilelinks{display:flex;gap:8px;flex-wrap:wrap;padding:14px 0}
+#az .quote{margin-top:14px;border-top:1px solid var(--line);padding-top:5px}
+#az .quote .btn{width:100%;margin:6px 0}
+#az button:disabled{opacity:.58;cursor:wait}
+#az #delivery{white-space:pre-line;overflow-wrap:anywhere;font-size:15px;color:#ffbe99}
+#az #delivery.ok{color:#8ceabb}
+#az .quote summary{font-size:14px}
+#az #review{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;padding:12px;background:#0d0d10;border-radius:6px}
+#az .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+#az .opt{flex-wrap:wrap}
+#az .compare .biz{font-size:22px}
+#az .stage .ping{animation:azPing .42s ease-out both}
+@keyframes azPing{from{opacity:0;transform:translateY(15px)}}
+@media(prefers-reduced-motion:reduce){#az .stage .ping{animation:none}}
+@media(max-width:880px){
+#az .mobilemenu{display:block;font-size:14px;font-weight:bold;min-height:40px}
+#az .sticky{bottom:10px}
+}
+@media(max-width:400px){#az .brand{font-size:14px;gap:6px}#az .nav .lang{font-size:12px;padding:6px}#az .mobilemenu{font-size:13px}}
