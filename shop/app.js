@@ -34,7 +34,7 @@ const link=(to,label,cls='btn')=>'<a class="'+cls+'" href="#'+to+'">'+label+'</a
 const range=([a,b])=>a===b?money(a):money(a)+'–'+money(b);
 let reply='',customer='',pending=false,notice='',success=false,include=true;
 // Public form ID issued by Web3Forms. Empty keeps the verified delivery route.
-const web3Key='';
+const web3Key='cc3f8fc7-ad6a-42f3-ba0e-e122a1519cd4';
 const useWeb3=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(web3Key);
 const provider=useWeb3?'Web3Forms':'FormSubmit';
 const endpoint=useWeb3?'https://api.web3forms.com/submit':'https://formsubmit.co/ajax/ssmmy101@gmail.com';
