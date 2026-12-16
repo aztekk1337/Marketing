@@ -15,13 +15,16 @@ def showroom():
     folder = Path(__file__).resolve().parent / "shop"
     css = (folder / "site.css").read_text(encoding="utf-8")
     script = (folder / "app.js").read_text(encoding="utf-8")
-    # Only an encoded string reaches the trusted template, never raw query input.
     args = {k: st.query_params[k][:50] for k in ("demo", "lang") if k in st.query_params}
-    query = json.dumps(urlencode(args))
-    photos = (folder / "images.json").read_text(encoding="utf-8")
-    script = script.replace("IMAGES_JSON", photos).replace("QUERY_JSON", query)
+    photos = json.loads((folder / "images.json").read_text(encoding="utf-8"))
+    script = script.replace("IMAGES_JSON", "data.images").replace("QUERY_JSON", "data.query")
+    script = script.replace("document.getElementById('az')", "parentElement.querySelector('#az')")
     fallback = '<div id="az"><p>Aztekk Digital · Las Cruces, NM</p><a href="https://aztekk-digital.streamlit.app/?classic=1" target="_top">Open classic site / Ver sitio clásico →</a></div>'
-    st.html(f"<style>{css}</style>{fallback}<script>{script}</script>", unsafe_allow_javascript=True)
+    render = st.components.v2.component(
+        "aztekk_showroom", html=fallback, css=css, isolate_styles=False,
+        js="export default function({parentElement,data}) {\n" + script + "\n}",
+    )
+    render(key="aztekk", data={"images":photos, "query":urlencode(args)})
 
 if st.query_params.get("classic") != "1":
     showroom()
