@@ -24,12 +24,13 @@ const section=(title,heading)=>'<div class="ey">'+title+'</div><h2>'+heading+'</
 const choices=(items,id,n=0)=>'<div class="links">'+items.map((label,k)=>'<button class="pick" data-'+id+'="'+k+'" aria-pressed="'+(n===k)+'">'+label+'</button>').join('')+'</div>';
 const features=['Online booking|Reservas','Menu or catalog|Menú o catálogo','Quote requests|Cotizaciones','Loyalty rewards|Recompensas','English + Spanish|Inglés y español'];
 const packages=['Starter|Inicial','Growth|Crecimiento','Custom software|Software a medida','Features only|Solo funciones'];
-const serviceRates=[149,99,79,149,99,149,299,75];
+const seoName='Google & Maps setup|Configuración de Google y Maps', seoPrice=99;
+const serviceRates=[149,99,79,149,99,149,299,75,seoPrice];
 const prices=[[149,199],[299,499],[499,1000],[0,0]],adds=[[99,249],[79,249],[99,249],[99,249],[75,200],[149,399],[149,399]],support=[[0,0],[19,29],[59,99]];
 let plan=0,extras=[],monthly=0,hrs=5,rate=25,goal=0,idea='',ref='';
-const services=['Website design|Diseño web','Scheduling|Citas','Digital menus|Menús digitales','Automation & AI|Automatización e IA','Loyalty programs|Programas de lealtad','Analytics|Análisis de datos','Custom apps|Aplicaciones','Bilingual sites|Sitios bilingües'];
+const services=['Website design|Diseño web','Scheduling|Citas','Digital menus|Menús digitales','Automation & AI|Automatización e IA','Loyalty programs|Programas de lealtad','Analytics|Análisis de datos','Custom apps|Aplicaciones','Bilingual sites|Sitios bilingües',seoName];
 const needs=['People can’t find my services|No encuentran mis servicios','I book everything by hand|Agendo todo a mano','I keep sending my menu|Siempre envío el menú','I answer the same questions|Repito las mismas respuestas','I want more repeat visits|Quiero que mis clientes vuelvan','I can’t tell what sells|No sé qué se vende más','I need a tool for my team|Necesito una herramienta para mi equipo','I need two languages|Necesito dos idiomas'];
-const info=['Put prices, photos and a clear contact button on one page.|Reúne precios, fotos y contacto en una página.','Connect your booking link so people can choose a time.|Conecta tu agenda para que elijan una hora.','Use one menu link and a QR code you can keep when prices change.|Usa un menú con código QR que funcione aunque cambien los precios.','Start with common questions and route unusual requests to you.|Automatiza las preguntas frecuentes y recibe las especiales.','Try a digital punch card or a referral link.|Prueba una tarjeta digital o un enlace de recomendaciones.','Track which services bring in inquiries.|Mide qué servicios generan consultas.','Plan a portal for your most repetitive workflow.|Diseña un portal para la tarea más repetitiva.','Give visitors a language switch on every page.|Ofrece un selector de idioma en cada página.'];
+const info=['Put prices, photos and a clear contact button on one page.|Reúne precios, fotos y contacto en una página.','Connect your booking link so people can choose a time.|Conecta tu agenda para que elijan una hora.','Use one menu link and a QR code you can keep when prices change.|Usa un menú con código QR que funcione aunque cambien los precios.','Start with common questions and route unusual requests to you.|Automatiza las preguntas frecuentes y recibe las especiales.','Try a digital punch card or a referral link.|Prueba una tarjeta digital o un enlace de recomendaciones.','Track which services bring in inquiries.|Mide qué servicios generan consultas.','Plan a portal for your most repetitive workflow.|Diseña un portal para la tarea más repetitiva.','Give visitors a language switch on every page.|Ofrece un selector de idioma en cada página.','Help nearby customers find your business and take the next step.|Ayuda a que clientes cercanos encuentren tu negocio y puedan contactarte.'];
 const opts=(arr,n)=>arr.map((a,k)=>'<option value="'+k+'" '+(k===n?'selected':'')+'>'+split(a)+'</option>').join('');
 const checks=(arr,cls,values)=>arr.map((x,k)=>'<label><input class="'+cls+'" type="checkbox" value="'+k+'" '+(values.includes(k)?'checked':'')+'>'+split(x)+'</label>').join('');
 const link=(to,label,cls='btn')=>'<a class="'+cls+'" href="#'+to+'">'+label+'</a>';
@@ -40,7 +41,7 @@ const pricingCards=()=>[0,1,2].map(k=>'<article class="plan-card"><h3>'+split(pa
  tr('A custom tool for a specific task in your business.','Una herramienta a medida para una tarea de tu negocio.')
 ][k]+'</p><a class="plan-link" data-package="'+k+'" href="#estimate-tools">'+tr('Estimate this option','Calcular esta opción')+' →</a></article>').join('');
 const range=([a,b])=>a===b?money(a):money(a)+'–'+money(b);
-let reply='',customer='',pending=false,notice='',success=false,include=false,acceptedRef='',unconfirmed=false;
+let reply='',customer='',pending=false,notice='',success=false,include=false,acceptedRef='',unconfirmed=false,seoRequested=false;
 // Public form ID issued by Web3Forms. Empty keeps the verified delivery route.
 const web3Key='cc3f8fc7-ad6a-42f3-ba0e-e122a1519cd4';
 const useWeb3=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(web3Key);
@@ -119,6 +120,19 @@ root.innerHTML=`<div class="wrap">
 <button class="alt" id="guide" aria-expanded="false">${tr('View service guide ↓','Ver guía de servicios ↓')}</button><div id="guidebox" hidden></div></details></section>
 <section id="pricing">${section(tr('Starting prices','Precios iniciales'),tr('Know where pricing starts.','Conoce los precios iniciales.'))}
 <div class="grid plan">${pricingCards()}</div>
+<article id="local-seo" class="panel">
+<div class="ey">${tr('Local SEO · Standalone or website add-on','SEO local · Por separado o con tu sitio')}</div>
+<h3>${split(seoName)} · ${money(seoPrice)}</h3>
+<p>${tr('One-time setup for one eligible local business location. Already have a website? Keep it.','Configuración única para una ubicación de negocio local elegible. Si ya tienes sitio web, puedes conservarlo.')}</p>
+<ul>
+<li>${tr('Set up or improve your Google Business Profile: category, hours, services and your website or booking link.','Configuramos o mejoramos tu Perfil de Empresa en Google: categoría, horario, servicios y enlace a tu sitio o reservas.')}</li>
+<li>${tr('Check whether Google has indexed your site and help set up Search Console if you have site access.','Revisamos si Google ha indexado tu sitio y te ayudamos a configurar Search Console si tienes acceso al sitio.')}</li>
+<li>${tr('Get a review link and a short message to ask customers for honest reviews.','Te damos un enlace y un mensaje breve para pedir reseñas honestas a tus clientes.')}</li>
+</ul>
+<div class="links"><a class="btn" href="#contact" data-quote="seo">${tr('Request Google & Maps setup','Solicitar configuración de Google y Maps')}</a></div>
+<details><summary>${tr('What does Google charge? Will I rank first?','¿Cuánto cobra Google? ¿Apareceré primero?')}</summary>
+<p>${tr('Google Business Profile and Search Console are free. The $99 is for our setup work. You keep ownership and may need to complete Google’s verification. Ads, monthly SEO and ranking guarantees are not included.','El Perfil de Empresa en Google y Search Console son gratis. Los $99 cubren nuestro trabajo. Tú conservas la propiedad y es posible que debas completar la verificación de Google. No incluye anuncios, SEO mensual ni garantías de posición.')}</p></details>
+</article>
 <small>${tr('Estimates are non-binding. Hosting, taxes, and third-party fees are separate.','Los estimados no son vinculantes. El alojamiento, impuestos y cargos externos se cobran por separado.')}</small>
 <details id="estimate-tools" class="visitor-tool"><summary>${tr('Build a detailed estimate','Calcula un estimado detallado')}</summary>
 <div class="grid"><div class="panel"><label>${tr('Starting package','Paquete inicial')}<select id="plan">${opts(packages,plan)}</select></label><p id="scope"></p>
@@ -133,6 +147,7 @@ root.innerHTML=`<div class="wrap">
 <details><summary>${tr('Can I keep my current tools?','¿Puedo conservar mis herramientas?')}</summary><p>${tr('We can review your booking or payment links and quote any extra integration work before building.','Revisamos tus enlaces de reservas o pagos y cotizamos el trabajo adicional antes de empezar.')}</p></details>
 </div><div class="panel"><h3>${tr('Tell us about your project','Cuéntanos sobre tu proyecto')}</h3><form id="request" class="quote"><label>${tr('Business name','Tu negocio')}<input id="contactName" maxlength="52" value="${safe(name)}"></label>
 <label>${tr('What would you like us to build?','¿Qué te gustaría cambiar?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
+<label><input type="checkbox" id="seoInterest" ${seoRequested?"checked":""}>${split(seoName)} · ${money(seoPrice)} ${tr('one time','pago único')}</label>
 <label>${tr('Referred by (optional)','Quién te recomendó (opcional)')}<input id="ref" maxlength="50" value="${safe(ref)}"></label>
 <label id="includeWrap" hidden><input type="checkbox" id="include" ${include?"checked":""}>${tr('Include my selected example or estimate','Incluir mi ejemplo o estimado seleccionado')}</label>
 <label>${tr('Your name','Tu nombre')}<input id="customer" required maxlength="65" autocomplete="name" value="${safe(customer)}"></label>
@@ -189,7 +204,7 @@ function brief(){
   demoChosen?[industry(),name.trim()||tr('Example selected','Ejemplo seleccionado'),custom.trim(),options.length?tr('Requested features','Funciones deseadas')+' — '+options.map(k=>split(features[k])).join(', '):''].filter(Boolean).join(' / '):'',
   estimateChosen&&estimate()[1]?tr('Estimate','Estimado')+' — '+summary():''
  ].filter(Boolean):[];
- return [tr('Hi Aztekk! I’d like a free quote.','¡Hola Aztekk! Quiero una cotización gratis.'),customer,reply,name.trim(),idea.trim(),ref.trim()?tr('Referred by ','Recomendado por ')+ref.trim():'',...chosen].filter(Boolean).join('\n')
+ return [tr('Hi Aztekk! I’d like a free quote.','¡Hola Aztekk! Quiero una cotización gratis.'),customer,reply,name.trim(),idea.trim(),seoRequested?split(seoName)+' · '+money(seoPrice)+' '+tr('one time','pago único'):'',ref.trim()?tr('Referred by ','Recomendado por ')+ref.trim():'',...chosen].filter(Boolean).join('\n')
 }
 function sync(){
 for(const key of ['save','report']){
@@ -209,6 +224,7 @@ $('#estimate').innerHTML='<div class="giant">'+(estimate()[1]?range(estimate()):
 $('#breakdown').innerHTML=extras.map(k=>'<small>+ '+split(addNames[k])+' · '+range(adds[k])+'</small>').join('');
 $('#includeWrap').hidden=!(demoChosen||estimateChosen);
 $('#include').checked=include&&(demoChosen||estimateChosen);
+$('#seoInterest').checked=seoRequested;
 $('#review').textContent=brief();
 delivery();
 $('#email').href='mailto:ssmmy101@gmail.com?subject=Aztekk%20Digital%20-%20SITE&body='+encodeURIComponent(brief());
@@ -234,11 +250,11 @@ if(e.target.id!=='request'||pending||success||unconfirmed||$('#website').value)r
 const input=$('#reply');
 reply=input.value.trim();customer=$('#customer').value.trim();
 name=$('#contactName').value;idea=$('#idea').value;ref=$('#ref').value;
-include=$('#include').checked;
+include=$('#include').checked;seoRequested=$('#seoInterest').checked;
 if(!customer||!/^\S+@[^@\s]+\.[^@\s]+$/.test(reply)){
  notice=tr('Enter your name and a valid email address.','Escribe tu nombre y un correo válido.');delivery();return
 }
-if(!idea.trim()&&!(include&&(demoChosen||(estimateChosen&&estimate()[1])))){
+if(!idea.trim()&&!seoRequested&&!(include&&(demoChosen||(estimateChosen&&estimate()[1])))){
  notice=tr('Add a short project description or include a selected example or estimate.','Describe tu proyecto o incluye un ejemplo o estimado seleccionado.');delivery();$('#idea').focus();return
 }
 const message=brief();
@@ -299,7 +315,7 @@ root.onkeydown=e=>{if(e.key==='Escape'&&!$('#mobilelinks').hidden){$('#mobilelin
 root.oninput=e=>{
 let n=e.target,v=n.value;
 if(n.id==='contactName'||n.id==='business'){ $('#saveExport').hidden=true; $('#reportExport').hidden=true; }
-if(['business','contactName','tone','custom','plan','support','include','customer','reply','idea','ref'].includes(n.id)||n.matches('.addon,.feature')){if(!pending&&!success&&!unconfirmed)notice='';$('#response').textContent=''}
+if(['business','contactName','tone','custom','plan','support','include','seoInterest','customer','reply','idea','ref'].includes(n.id)||n.matches('.addon,.feature')){if(!pending&&!success&&!unconfirmed)notice='';$('#response').textContent=''}
 switch(n.id){
 case 'slider':$('.compare').style.setProperty('--cut',v+'%');return;
 case 'business': case 'contactName':name=v;$('#business').value=$('#contactName').value=v;break;
@@ -307,7 +323,7 @@ case 'tone':tone=v;root.querySelectorAll('.swatch').forEach(x=>x.setAttribute('a
 case 'custom':custom=v;done=false;paint();break;
 case 'goal':goal=+v;break;case 'plan':plan=+v;estimateChosen=true;break;case 'support':monthly=+v;estimateChosen=true;break;
 case 'hours':hrs=+v;break;case 'rate':rate=Math.max(0,Math.min(10000,+v||0));if(v!==''&&+v!==rate)n.value=rate;break;
-case 'include':include=n.checked;break;case 'customer':customer=v;break;case 'reply':reply=v;break;case 'idea':idea=v;break;case 'ref':ref=v;break;
+case 'include':include=n.checked;break;case 'seoInterest':seoRequested=n.checked;break;case 'customer':customer=v;break;case 'reply':reply=v;break;case 'idea':idea=v;break;case 'ref':ref=v;break;
 }
 if(n.classList.contains('feature')){demoChosen=true;options=Array.from(root.querySelectorAll('.feature:checked'),x=>+x.value);n.closest('details').querySelector('summary').textContent=tr('Features I want','Funciones que quiero')+' ('+options.length+')'}
 if(n.classList.contains('addon')){estimateChosen=true;extras=Array.from(root.querySelectorAll('.addon:checked'),x=>+x.value)}
@@ -320,6 +336,7 @@ if(b.hash&&b.getAttribute('href').startsWith('#')){
  e.preventDefault();
  const fromMobile=b.closest('#mobilelinks');
  $('#mobilelinks').hidden=true;$('[data-nav]').setAttribute('aria-expanded','false');
+ if(b.dataset.quote==='seo'){seoRequested=true;sync()}
  if(b.dataset.quote==='demo'){demoChosen=true;include=true;sync()}
  if(b.dataset.quote==='estimate'){estimateChosen=true;include=true;sync()}
  if(b.dataset.package!==undefined){plan=+b.dataset.package;estimateChosen=true;$('#plan').value=plan;sync()}
@@ -339,7 +356,7 @@ if(b.id==='language'){
 }
 if(b.id==='newQuote'){
  if(pending||!success)return;
- success=false;acceptedRef='';notice='';unconfirmed=false;include=false;idea='';ref='';layout();$('#idea').focus();return
+ success=false;acceptedRef='';notice='';unconfirmed=false;include=false;seoRequested=false;idea='';ref='';layout();$('#idea').focus();return
 }
 if('index' in d||'step' in d){switchTo('index'in d?+d.index:i+(+d.step));return}
 if(d.color){$('#tone').value=d.color;$('#tone').dispatchEvent(new Event('input',{bubbles:true}));return}
