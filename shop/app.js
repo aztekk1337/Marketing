@@ -1,0 +1,193 @@
+(()=>{
+const root=document.getElementById('az');
+if(!root||root.dataset.ready)return;
+const images=IMAGES_JSON.map(x=>'data:image/webp;base64,'+x);
+const params=new URLSearchParams(QUERY_JSON);
+const $=s=>root.querySelector(s), safe=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
+const list=[
+['Barber','Barbería','Mesa Barber Co.',0,'#ff6550','Classic cut|Corte clásico|30','Cut + beard|Corte y barba|45','Beard trim|Barba|20'],
+['Car Detailing','Detallado de autos','Apex Auto Spa',1,'#65dfff','Express wash|Lavado rápido|35','Interior detail|Interior|95','Full detail|Servicio completo|180'],
+['Food Truck','Restaurante','Sol Taquería',2,'#ffbc31','Birria trio|Tres tacos de birria|11','Loaded fries|Papas preparadas|9','Agua fresca|Agua fresca|4'],
+['Beauty & Wellness','Salón de uñas','Luna Studio',3,'#ffb4ce','Classic manicure|Manicura clásica|30','Gel manicure|Uñas de gel|45','Full set|Set completo|65'],
+['Home Services','Construcción','Adobe Works',4,'#ddc49d','Patio|Patio|18','Flooring|Piso|9','Interior paint|Pintura interior|3'],
+['Retail','Tienda de ropa','After Hours',5,'#ceb0ff','Hoodie|Sudadera|54','Box tee|Camiseta|25','Overshirt|Sobrecamisa|38'],
+['Creative Studio','Fotografía','Organ Mountain Photo',6,'#ffad76','Portraits|Retratos|100','Event|Evento|250','Business photos|Fotos comerciales|300'],
+['Gym','Gimnasio','Iron District',7,'#ddff52','Open gym|Acceso básico|29','Group classes|Clases en grupo|49','Coaching|Entrenamiento|99'],
+['Other Business','Otro negocio','Cobre Floral',9,'#b7e6a2','Small bouquet|Ramo chico|25','Seasonal bouquet|Ramo de temporada|50','Arrangement|Arreglo|80']
+];
+let es=params.get('lang')==='es',i=Math.max(0,list.findIndex(x=>x[0]===params.get('demo'))),name='',tone='',custom='',options=[],intro=!params.has('demo'),pick=0,slot=0,extra=0,qty={},done=false,area=120;
+const tr=(a,b)=>es?b:a, split=s=>s.split('|')[+es], money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const biz=()=>name.trim()||list[i][2],industry=()=>list[i][+es],color=()=>tone||list[i][4];
+const section=(title,heading)=>'<div class="ey">'+title+'</div><h2>'+heading+'</h2>';
+const choices=(items,id,n=0)=>'<div class="links">'+items.map((label,k)=>'<button class="pick" data-'+id+'="'+k+'" aria-pressed="'+(n===k)+'">'+label+'</button>').join('')+'</div>';
+const features=['Online booking|Reservas','Menu or catalog|Menú o catálogo','Quote requests|Cotizaciones','Loyalty rewards|Recompensas','English + Spanish|Inglés y español'];
+const packages=['Starter|Inicial','Growth|Crecimiento','Custom software|Software a medida','Features only|Solo funciones'];
+const prices=[[149,199],[299,499],[499,1000],[0,0]],adds=[[99,249],[79,249],[99,249],[99,249],[75,200],[149,399],[149,399]],support=[[0,0],[19,29],[59,99]];
+let plan=0,extras=[],monthly=0,hrs=5,rate=25,goal=0,idea='',ref='';
+const services=['Website design|Diseño web','Scheduling|Citas','Digital menus|Menús digitales','Automation & AI|Automatización e IA','Loyalty programs|Programas de lealtad','Analytics|Análisis de datos','Custom apps|Aplicaciones','Bilingual sites|Sitios bilingües'];
+const needs=['People can’t find my services|No encuentran mis servicios','I book everything by hand|Agendo todo a mano','I keep sending my menu|Siempre envío el menú','I answer the same questions|Repito las mismas respuestas','I want more repeat visits|Quiero que mis clientes vuelvan','I can’t tell what sells|No sé qué se vende más','I need a tool for my team|Necesito una herramienta para mi equipo','I need two languages|Necesito dos idiomas'];
+const info=['Put prices, photos and a clear contact button on one page.|Reúne precios, fotos y contacto en una página.','Connect your booking link so people can choose a time.|Conecta tu agenda para que elijan una hora.','Use one menu link and a QR code you can keep when prices change.|Usa un menú con código QR que funcione aunque cambien los precios.','Start with common questions and route unusual requests to you.|Automatiza las preguntas frecuentes y recibe las especiales.','Try a digital punch card or a referral link.|Prueba una tarjeta digital o un enlace de recomendaciones.','Track which services bring in inquiries.|Mide qué servicios generan consultas.','Plan a portal for your most repetitive workflow.|Diseña un portal para la tarea más repetitiva.','Give visitors a language switch on every page.|Ofrece un selector de idioma en cada página.'];
+const opts=(arr,n)=>arr.map((a,k)=>'<option value="'+k+'" '+(k===n?'selected':'')+'>'+split(a)+'</option>').join('');
+const checks=(arr,cls,values)=>arr.map((x,k)=>'<label><input class="'+cls+'" type="checkbox" value="'+k+'" '+(values.includes(k)?'checked':'')+'>'+split(x)+'</label>').join('');
+const link=(to,label,cls='btn')=>'<a class="'+cls+'" href="#'+to+'">'+label+'</a>';
+const range=([a,b])=>a===b?money(a):money(a)+'–'+money(b);
+function layout(){
+root.lang=es?'es':'en';
+root.innerHTML=`<div class="wrap">
+<header class="nav ad-brand ${intro?'az-arrive':''}"><div class="brand"><span class="az-anchor" aria-hidden="true"><span class="az-shade"></span><span class="az-flight"><span class="az-glass"><i></i><i></i><i></i><i></i></span><span class="azmark"></span></span></span>AZTEKK DIGITAL</div>
+<nav class="links"><a href="#start-here">Demos</a><a href="#solutions">${tr('Services','Servicios')}</a><a href="#pricing">${tr('Pricing','Precios')}</a><a href="#contact">${tr('Contact','Contacto')} ↗</a></nav>
+<button class="lang" id="language">${tr('Español','English')}</button></header>
+<div class="hero"><div><div class="ey">${tr('Web design','Diseño web')} &nbsp; / &nbsp; Las Cruces, NM</div>
+<h1>${tr('Still booking<br><span class="red">in DMs?</span>','¿Aún agendas<br><span class="red">por mensaje?</span>')}</h1>
+<p>${tr('Give customers one link to see your prices, place an order or book a time. Try it with your own business name.','Un solo enlace para ver precios, hacer pedidos o reservar una cita. Pruébalo con el nombre de tu negocio.')}</p>
+<div class="links">${link('start-here',tr('Build my preview ↓','Crear mi vista ↓'))}${link('contact',tr('Get a free concept ↗','Diseño gratis ↗'),'alt')}</div>
+<small>${tr('Websites from $149 · No signup needed to try a demo','Sitios desde $149 · Prueba sin registrarte')}</small></div>
+<div class="stage"><div class="phone"><img alt="" src="${images[0]}"><div>MESA<br>BARBER CO.<b>${tr('Book a cut','Reservar corte')} ↗</b></div></div><div class="ping"><i>✓</i><div><strong>${tr('Booking confirmed','Cita confirmada')}</strong><br>${tr('Classic cut · Tomorrow at 10 AM','Corte clásico · Mañana a las 10')}</div></div></div></div>
+<section id="start-here">${section(tr('Interactive showroom / 09','Galería interactiva / 09'),tr('See your business here.','Imagina tu negocio aquí.'))}
+<div class="row"><p>${tr('Pick a sample site. Make it yours, then try it as a customer.','Elige un ejemplo, personalízalo y pruébalo como cliente.')}</p>
+<div class="links"><button class="alt" data-step="-1" aria-label="${tr('Previous','Anterior')}">←</button><button class="alt" data-step="1" aria-label="${tr('Next','Siguiente')}">→</button></div></div>
+<div class="rail">${list.map((a,k)=>`<button class="tile" data-index="${k}" aria-pressed="${k===i}"><img src="${images[a[3]]}" alt=""><span>${a[+es]} <b>${k===i?'✓':'↗'}</b></span></button>`).join('')}</div>
+<div class="build"><div class="panel">
+<h3>${tr('Make it yours','Personalízalo')}</h3>
+<label>${tr('Business name','Nombre del negocio')}<input id="business" maxlength="52" placeholder="${safe(list[i][2])}" value="${safe(name)}"></label>
+<div class="row"><b>${tr('Brand color','Color')}</b><div class="links">${['#ff6550','#ffc456','#78e6c2','#c8abff'].map(x=>`<button class="swatch" data-color="${x}" aria-label="${x}" aria-pressed="${x===color()}" style="background:${x}"></button>`).join('')}<input type="color" id="tone" aria-label="${tr('Custom color','Color personalizado')}" value="${color()}"></div></div>
+<label>${tr('Your featured product or service','Producto o servicio principal')}<input id="custom" maxlength="40" value="${safe(custom)}" placeholder="${split(list[i][5])}"></label>
+<details><summary>${tr('Features I want','Funciones que quiero')} (${options.length})</summary>${checks(features,'feature',options)}</details>
+<small>${tr('Template preview with sample prices. No real orders, payments or appointments.','Plantilla con precios de ejemplo. No se realizan pedidos, pagos ni citas.')}</small>
+<div class="links">${link('contact',tr('I want this site ↗','Quiero este sitio ↗'))}<button class="alt" id="share">${tr('Share demo','Compartir')}</button></div><small id="shareStatus" role="status"></small></div>
+<div id="mock" class="preview"></div></div></section>
+<section class="grid" id="compare"><div>${section(tr('Before / After','Antes / Después'),tr('From a message to a website.','De un mensaje a una página.'))}<p>${tr('Drag the slider to compare two ways a customer could find your prices. Both examples use your selected concept.','Desliza para comparar dos formas de consultar precios con tu ejemplo elegido.')}</p>${link('start-here',tr('Switch industry ↑','Cambiar negocio ↑'),'alt')}</div>
+<div><div class="compare" style="--cut:65%;--photo:url(${images[list[i][3]]})"><div style="text-align:right"><b>${tr('BEFORE','ANTES')}</b><br>${tr('How much is it?','¿Cuánto cuesta?')}<br>${tr('Message us for prices.','Pide precios por mensaje.')}<br>···</div><div class="after"><b>${tr('AFTER','DESPUÉS')}</b><h3 class="biz"></h3><span class="service"></span></div></div>
+<label>${tr('Before and after','Antes y después')}<input id="slider" type="range" min="0" max="100" value="65"></label></div></div></section>
+<section id="solutions">${section(tr('Free assessment','Evaluación gratis'),tr('What slows you down?','¿Qué te quita tiempo?'))}
+<div class="grid"><div class="panel"><label>${tr('My biggest challenge','Mi reto principal')}<select id="goal">${opts(needs,goal)}</select></label><div id="suggest"></div>${link('pricing',tr('Estimate a project ↓','Calcular precio ↓'),'alt')} <button class="alt" id="report">${tr('Save plan','Guardar plan')}</button></div>
+<div class="panel"><h3>${tr('What is your time worth?','¿Cuánto vale tu tiempo?')}</h3>
+<label>${tr('Hours you could save per week','Horas que podrías ahorrar por semana')} <output id="hoursout"></output><input id="hours" type="range" min="0" max="40" value="${hrs}"></label>
+<label>${tr('Hourly value in USD','Valor por hora en USD')}<input type="number" id="rate" min="0" max="10000" value="${rate}"></label><div id="savings"></div><small>${tr('Illustrative value of time at 52 weeks a year. Actual savings depend on your process and costs.','Ejemplo con 52 semanas al año. El ahorro real depende de tus procesos y gastos.')}</small></div></div>
+<details><summary>${tr('Explore all services','Explora todos los servicios')}</summary>${services.map((s,k)=>`<p><strong>${split(s)} · ${tr('from','desde')} $${[149,99,79,149,99,149,299,75][k]}</strong><br>${split(info[k])}</p>`).join('')}</details></section>
+<section id="pricing">${section(tr('Project estimator','Estimador de proyectos'),tr('Build your quote.','Calcula tu proyecto.'))}
+<div class="grid"><div class="panel"><label>${tr('Starting package','Paquete inicial')}<select id="plan">${opts(packages,plan)}</select></label><p id="scope"></p>
+<details><summary>${tr('Add features (extras only)','Añadir funciones adicionales')}</summary>${checks([...features,'Automation or AI|Automatización o IA','Analytics|Análisis'],'addon',extras)}</details>
+<label>${tr('Monthly support','Soporte mensual')}<select id="support">${opts(['None|Sin soporte','Maintenance|Mantenimiento','Ongoing improvements|Mejoras continuas'],monthly)}</select></label></div>
+<div class="panel"><div class="ey">${tr('Setup estimate','Estimado inicial')}</div><div id="estimate" aria-live="polite"></div><small>${tr('Estimates exclude taxes, hosting and third-party fees. We confirm scope and pricing with you before starting.','Los estimados excluyen impuestos, alojamiento y servicios externos. Confirmamos el precio antes de empezar.')}</small><div class="links">${link('contact',tr('Discuss estimate','Consultar precio'))}<button class="alt" id="save">${tr('Save estimate','Guardar estimado')}</button></div></div></div></section>
+<section id="contact" class="grid"><div>${section(tr('Free concept / Las Cruces','Diseño gratis / Las Cruces'),tr('Let’s build yours.','Vamos a crearlo.'))}
+<p>${tr('Send your idea and we’ll sketch out a concept before you commit. Have a booking system already? Include the link.','Envía tu idea y te proponemos un diseño antes de que te comprometas. Si ya tienes agenda en línea, incluye el enlace.')}</p>
+<div class="links"><a class="alt" href="tel:+15752949522">(575) 294-9522</a><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram ↗</a></div>
+<small>ssmmy101@gmail.com · Facebook / Sammy Valenzuela</small>
+<details><summary>${tr('What is free?','¿Qué es gratis?')}</summary><p>${tr('The initial concept and assessment are free. A working site and integrations are priced separately.','La propuesta inicial y la evaluación son gratis. El sitio y las integraciones se cotizan por separado.')}</p></details>
+<details><summary>${tr('Can I keep my current tools?','¿Puedo conservar mis herramientas?')}</summary><p>${tr('We can review your booking or payment links and quote any extra integration work before building.','Revisamos tus enlaces de reservas o pagos y cotizamos el trabajo adicional antes de empezar.')}</p></details>
+</div><div class="panel"><h3>${tr('Your project brief','Tu proyecto')}</h3><label>${tr('Business name','Tu negocio')}<input id="contactName" maxlength="52" value="${safe(name)}"></label>
+<label>${tr('What would you like to change?','¿Qué te gustaría cambiar?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
+<label>${tr('Referred by (optional)','Quién te recomendó (opcional)')}<input id="ref" maxlength="50" value="${safe(ref)}"></label>
+<label><input type="checkbox" id="include" checked>${tr('Include my demo and estimate','Incluir mi ejemplo y estimado')}</label>
+<div class="links"><a class="btn" id="email">${tr('Open email','Abrir correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></div></section>
+<footer>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</footer>
+<a class="btn sticky" href="#contact" hidden>${tr('Free concept ↗','Diseño gratis ↗')}</a></div>`;
+intro=false;paint();sync();showTile();observe();
+}
+const item=k=>(!k&&custom.trim())||split(list[i][5+k]), cost=k=>Number(list[i][5+k].split('|')[2]);
+const cart=()=>[2,5,8].includes(i);
+function paint(){
+const a=list[i],store=cart(),light=[2,3,4,6,8].includes(i);
+const face=[3,4,6,8].includes(i)?'italic 500 clamp(38px,4vw,60px) Georgia':'900 clamp(34px,4vw,58px) Arial';
+const title=store?tr('Build your order','Arma tu pedido'):i===4?tr('Estimate a project','Cotiza tu obra'):i===7?tr('Choose a membership','Elige tu plan'):tr('Pick a service','Elige un servicio');
+const times=i===2?['15 min','30 min','45 min']:i===4?[tr('Call','Llamada'),tr('Email','Correo')]:i===7?['6 AM','12 PM','6 PM']:['10 AM','1 PM','3 PM'];
+const variant=i===5?['S','M','L','XL']:i===0?['Alex','Sam']:i===1?[tr('Sedan','Sedán'),'SUV +$20']:i===3?[tr('Rose','Rosa'),tr('Pearl','Perla'),tr('Red','Rojo')]:i===6?[tr('Studio','Estudio'),tr('Outdoors','Exterior')]:[];
+const sub=i===0?tr('Barber','Barbero'):i===1?tr('Vehicle','Vehículo'):i===3?tr('Nail color','Color'):i===5?tr('Size','Talla'):tr('Location','Lugar');
+const key=k=>k+'-'+(i===5?extra:0);
+let total=cost(pick)+(i===1&&extra?20:0),detail=item(pick);
+if(store){
+total=0;detail=Object.entries(qty).filter(([,v])=>v).map(([key,n])=>{let [k,v]=key.split('-').map(Number);total+=n*cost(k);return n+' × '+item(k)+(i===5?' ('+variant[v]+')':'')}).join(', ');
+}else if(i===4){total*=area;detail+=' · '+area+' ft²'}
+if(!store&&variant.length)detail+=' · '+sub+' / '+variant[extra];
+const when=i===4?tr('Preferred reply','Respuesta'):i===7?tr('Trial class','Clase de prueba'):store?tr('Pickup','Recogida'):tr('Tomorrow','Mañana');
+const summary=(detail||tr('Select an item','Elige algo'))+' · '+money(total)+(i===7?tr('/month','/mes'):'');
+$('#mock').style.cssText='--paper:'+(light?'#fff8ef':'#17171b')+';--ink:'+(light?'#191412':'#fff')+';--face:'+face;
+$('#mock').innerHTML=`<div class="cover"><img src="${images[a[3]]}" alt=""><span class="stamp">${tr('SAMPLE','EJEMPLO')} / ${industry().toUpperCase()}</span><h3 class="biz"></h3></div>
+<div class="inside"><h3>${title}</h3>
+${variant.length?'<b class="fine">'+sub+'</b>'+choices(variant,'variant',extra):''}
+${[0,1,2].map(k=>`<div class="opt"><span>${safe(item(k))} · $${cost(k)}${i===4?'/ft²':i===7?tr('/mo','/mes'):''}</span>
+${store?`<div class="links" style="flex-wrap:nowrap"><button aria-label="${tr('Remove','Quitar')} ${safe(item(k))}" data-minus="${k}">−</button>${qty[key(k)]||0}<button aria-label="${tr('Add','Añadir')} ${safe(item(k))}" data-plus="${k}">+</button></div>`:`<button class="pick" data-pick="${k}" aria-pressed="${pick===k}">${pick===k?'✓':tr('Pick','Elegir')}</button>`}</div>`).join('')}
+${i===4?'<label>'+tr('Area','Área')+' (ft²)'+choices([60,120,250,500], 'area',[60,120,250,500].indexOf(area))+'</label>':''}
+<div style="margin:14px 0 6px">${when}</div>${choices(times,'time',slot)}
+<div class="fine" aria-live="polite">${safe(summary)}</div>
+<button class="btn" id="try" ${!total?'disabled style="opacity:.55;cursor:default"':''}>${store?tr('Preview order','Ver pedido'):i===4?tr('Preview quote','Ver cotización'):tr('Preview booking','Ver reserva')} →</button>
+${done?`<div class="receipt" role="status"><b>✓ ${tr('Customer preview','Vista del cliente')}</b><br>${safe(summary)}<br>${when} · ${times[slot]}<hr><b>${tr('Business inbox preview','Vista del negocio')}</b><br>${tr('New request','Nueva solicitud')} · ${safe(detail)} · ${times[slot]}<div class="fine">${tr('Simulation only. Nothing was sent.','Solo simulación. No se envió nada.')}</div>${link('contact',tr('Build mine ↗','Quiero el mío ↗'))}</div>`:''}</div>`;
+}
+const estimate=()=>extras.reduce((v,k)=>v.map((x,j)=>x+adds[k][j]),prices[plan].slice());
+function summary(){
+return [split(packages[plan]),...extras.map(k=>split([...features,'Automation or AI|Automatización o IA','Analytics|Análisis'][k])),range(estimate()),range(support[monthly])+tr('/mo','/mes')].join(' · ');
+}
+function report(){return [split(needs[goal]),split(services[goal]),split(info[goal])].join('\n')}
+function brief(){return [tr('Hi Aztekk! I’d like a free concept.','¡Hola Aztekk! Quiero un diseño gratis.'),name,idea,ref?tr('Referred by ','Recomendado por ')+ref:'',$('#include').checked?[industry(),color(),custom,...options.map(k=>split(features[k])),summary()].filter(Boolean).join(' / '):''].filter(Boolean).join('\n')}
+function sync(){
+root.querySelectorAll('.biz').forEach(n=>n.textContent=biz());
+$('.service').textContent=item(0)+' · $'+cost(0)+(i===4?'/ft²':'');
+let rgb=color().slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+$('#mock').style.setProperty('--tone',color());
+$('#mock').style.setProperty('--fg',rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.18?'#090909':'#fff');
+$('#suggest').innerHTML='<h3>'+split(services[goal])+'</h3><p>'+split(info[goal])+'</p>';
+$('#hoursout').textContent=hrs;
+$('#savings').innerHTML='<div class="giant">'+money(hrs*rate*52/12)+'</div>'+tr('per month','al mes')+' · '+money(hrs*rate*52)+tr(' per year',' al año');
+$('#scope').textContent=split(['One mobile page, service list, contact links and one revision.|Una página móvil, servicios, contacto y un cambio.','Up to three pages, one booking link, loyalty or inquiry flow and two revisions.|Hasta tres páginas, un flujo de reservas, lealtad o consultas y dos cambios.','A small custom software project. Larger builds quoted separately.|Proyecto pequeño a medida. Proyectos grandes se cotizan aparte.','Add features to an existing site.|Añade funciones a tu sitio.'][plan]);
+$('#estimate').innerHTML='<div class="giant">'+(estimate()[1]?range(estimate()):tr('Pick extras','Elige extras'))+'</div>'+range(support[monthly])+tr(' / month for support',' / mes de soporte');
+$('#email').href='mailto:ssmmy101@gmail.com?subject=Aztekk%20Digital%20-%20SITE&body='+encodeURIComponent(brief());
+$('#text').href='sms:+15752949522'+(/iPhone|iPad/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(brief());
+}
+let observer;
+function observe(){
+if(observer)observer.disconnect();
+const update=()=>$('.sticky').hidden=$('.hero').getBoundingClientRect().bottom>0||$('#contact').getBoundingClientRect().top<innerHeight;
+observer=new IntersectionObserver(update);observer.observe($('.hero'));observer.observe($('#contact'));update()
+}
+function showTile(){const rail=$('.rail'),tile=rail.children[i];rail.scrollLeft+=tile.getBoundingClientRect().left-rail.getBoundingClientRect().left-3}
+function switchTo(n){
+i=(n+list.length)%list.length; pick=slot=extra=0;custom=tone='';qty={};done=false;
+const y=$('.rail').getBoundingClientRect().top;
+layout();const dy=$('.rail').getBoundingClientRect().top-y;if(Math.abs(dy)>1)root.closest('[data-testid="stMain"]')?.scrollBy(0,dy)
+}
+async function copy(value,target){
+try{await navigator.clipboard.writeText(value);$(target).textContent=tr('Copied!','¡Copiado!')}
+catch{const ta=document.createElement('textarea');ta.readOnly=true;ta.value=value;$(target).replaceChildren(ta);ta.select()}
+}
+function download(value){const a=document.createElement('a');a.download='Aztekk-Digital.txt';a.href=URL.createObjectURL(new Blob(['Aztekk Digital · Las Cruces, NM\n'+value+'\nssmmy101@gmail.com'],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+root.oninput=e=>{
+let n=e.target,v=n.value;
+switch(n.id){
+case 'slider':$('.compare').style.setProperty('--cut',v+'%');return;
+case 'business': case 'contactName':name=v;$('#business').value=$('#contactName').value=v;break;
+case 'tone':tone=v;root.querySelectorAll('.swatch').forEach(x=>x.setAttribute('aria-pressed',x.dataset.color===v));break;
+case 'custom':custom=v;done=false;paint();break;
+case 'goal':goal=+v;break;case 'plan':plan=+v;break;case 'support':monthly=+v;break;
+case 'hours':hrs=+v;break;case 'rate':rate=Math.max(0,Math.min(10000,+v||0));break;
+case 'idea':idea=v;break;case 'ref':ref=v;break;
+}
+if(n.classList.contains('feature')){options=Array.from(root.querySelectorAll('.feature:checked'),x=>+x.value);n.closest('details').querySelector('summary').textContent=tr('Features I want','Funciones que quiero')+' ('+options.length+')'}
+if(n.classList.contains('addon'))extras=Array.from(root.querySelectorAll('.addon:checked'),x=>+x.value);
+sync()
+};
+root.onclick=e=>{
+const b=e.target.closest('button,a');if(!b)return;
+if(b.hash&&b.getAttribute('href').startsWith('#')){e.preventDefault();$(b.hash).scrollIntoView({block:'start'});return}
+let d=b.dataset;
+if(b.id==='language'){es=!es;layout();return}
+if('index' in d||'step' in d){switchTo('index'in d?+d.index:i+(+d.step));return}
+if(d.color){$('#tone').value=d.color;$('#tone').dispatchEvent(new Event('input',{bubbles:true}));return}
+if(b.id==='copy')return copy(brief(),'#response');
+if(b.id==='share')return copy('https://aztekk-digital.streamlit.app/?demo='+encodeURIComponent(list[i][0])+'&lang='+(es?'es':'en'),'#shareStatus');
+if(b.id==='save')return download(summary()+'\n'+$('#scope').textContent+'\n'+tr('Illustrative estimate excluding taxes, hosting and third-party fees.','Estimado sin impuestos, alojamiento ni servicios externos.'));
+if(b.id==='report')return download(report());
+if(!b.closest('#mock'))return;
+done=b.id==='try';
+if('pick'in d)pick=+d.pick;
+if('time'in d)slot=+d.time;
+if('variant'in d)extra=+d.variant;
+if('area'in d)area=[60,120,250,500][+d.area];
+if('plus'in d||'minus'in d){const k=(d.plus??d.minus)+'-'+(i===5?extra:0);qty[k]=Math.min(20,Math.max(0,(qty[k]||0)+('plus'in d?1:-1)))}
+paint();sync();
+if(done) $('.receipt').scrollIntoView({block:'nearest'});
+else {let key=Object.keys(d)[0];if(key)$('#mock').querySelector('[data-'+key+'="'+d[key]+'"]')?.focus({preventScroll:true})}
+};
+layout();root.dataset.ready='1';
+if(params.has('demo'))requestAnimationFrame(()=>$('#start-here').scrollIntoView({block:'start'}))
+})();
