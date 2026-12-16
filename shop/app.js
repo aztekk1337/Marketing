@@ -34,12 +34,12 @@ const info=['Put prices, photos and a clear contact button on one page.|Reúne p
 const opts=(arr,n)=>arr.map((a,k)=>'<option value="'+k+'" '+(k===n?'selected':'')+'>'+split(a)+'</option>').join('');
 const checks=(arr,cls,values)=>arr.map((x,k)=>'<label><input class="'+cls+'" type="checkbox" value="'+k+'" '+(values.includes(k)?'checked':'')+'>'+split(x)+'</label>').join('');
 const link=(to,label,cls='btn')=>'<a class="'+cls+'" href="#'+to+'">'+label+'</a>';
-const demoQuote=()=>'<a class="btn" data-quote="demo" href="#contact">'+tr('Request a quote for this example','Cotizar este ejemplo')+' ↗</a>';
+const demoQuote=()=>'<a class="btn" data-quote="demo" href="#contact">'+tr('Request a quote for this example','Cotizar este ejemplo')+'</a>';
 const pricingCards=()=>[0,1,2].map(k=>'<article class="plan-card"><h3>'+split(packages[k])+'</h3><div class="plan-price">'+tr('From','Desde')+' <strong>'+money(prices[k][0])+'</strong></div><p>'+[
  tr('One mobile-friendly page for your services, prices and contact details.','Una página para mostrar servicios, precios y datos de contacto.'),
  tr('Up to three pages and one booking, loyalty or inquiry flow.','Hasta tres páginas y un sistema de reservas, lealtad o consultas.'),
  tr('A custom tool for a specific task in your business.','Una herramienta a medida para una tarea de tu negocio.')
-][k]+'</p><a class="plan-link" data-package="'+k+'" href="#estimate-tools">'+tr('Estimate this option','Calcular esta opción')+' →</a></article>').join('');
+][k]+'</p><a class="plan-link" data-package="'+k+'" href="#estimate-tools">'+tr('Estimate this option','Calcular esta opción')+'</a></article>').join('');
 const range=([a,b])=>a===b?money(a):money(a)+'–'+money(b);
 let reply='',customer='',pending=false,notice='',success=false,include=false,acceptedRef='',unconfirmed=false,seoRequested=false;
 // Public form ID issued by Web3Forms. Empty keeps the verified delivery route.
@@ -82,31 +82,31 @@ function layout(){
 root.lang=es?'es':'en';
 root.innerHTML=`<div class="wrap">
 <header class="nav ad-brand ${intro?'az-arrive':''}"><div class="brand"><span class="az-anchor" aria-hidden="true"><span class="az-shade"></span><span class="az-flight"><span class="az-glass"><i></i><i></i><i></i><i></i></span><span class="azmark"></span></span></span>AZTEKK DIGITAL</div>
-<nav class="links"><a href="#start-here">${tr('Examples','Ejemplos')}</a><a href="#solutions">${tr('Services','Servicios')}</a><a href="#pricing">${tr('Pricing','Precios')}</a><a href="#contact">${tr('Contact','Contacto')} ↗</a></nav>
+<nav class="links"><a href="#start-here">${tr('Examples','Ejemplos')}</a><a href="#solutions">${tr('Services','Servicios')}</a><a href="#pricing">${tr('Pricing','Precios')}</a><a href="#contact">${tr('Contact','Contacto')}</a></nav>
 <button class="mobilemenu" data-nav aria-expanded="false" aria-controls="mobilelinks">${tr('Menu','Menú')} ☰</button><button class="lang" id="language">${tr('Español','English')}</button></header>
 <nav class="mobilelinks" id="mobilelinks" hidden>${link('start-here',tr('Examples','Ejemplos'),'alt')}${link('solutions',tr('Services','Servicios'),'alt')}${link('pricing',tr('Pricing','Precios'),'alt')}${link('contact',tr('Contact','Contacto'),'alt')}</nav>
 <div class="hero"><div><div class="ey">${tr('Web design','Diseño web')} &nbsp; / &nbsp; Las Cruces, NM</div>
 <h1>${tr('Websites that <span class="red">work for you.</span>','Sitios web que <span class="red">trabajan para ti.</span>')}</h1>
 <p>${tr('We build websites where customers can see your work, book a visit or request a quote.','Creamos sitios donde tus clientes pueden ver tu trabajo, reservar o pedir una cotización.')}</p>
-<div class="links hero-actions">${link('start-here',tr('Explore examples ↓','Ver ejemplos ↓'))}${link('contact',tr('Get a free quote ↗','Pedir cotización gratis ↗'),'alt')}</div>
+<div class="links hero-actions">${link('start-here',tr('Explore examples','Ver ejemplos'))}${link('contact',tr('Get a free quote','Pedir cotización gratis'),'alt')}</div>
 <div class="hero-prices"><a href="#pricing">${tr('Websites from $149','Sitios desde $149')}</a><span aria-hidden="true">·</span><a href="#local-seo">${tr('Google & Maps setup $99','Configuración de Google y Maps $99')}</a></div></div>
-<div class="stage">${accents()}<div class="phone"><img alt="" src="${images[0]}"><div>MESA<br>BARBER CO.<b>${tr('Book a cut','Reservar corte')} ↗</b></div></div><div class="ping"><i>✓</i><div><strong>${tr('Example booking','Ejemplo de reserva')}</strong><br>${tr('Classic cut · Tomorrow at 10 AM','Corte clásico · Mañana a las 10')}</div></div></div></div>
+<div class="stage">${accents()}<div class="phone"><img alt="" src="${images[0]}"><div>MESA<br>BARBER CO.<b>${tr('Book a cut','Reservar corte')}</b></div></div><div class="ping"><i>✓</i><div><strong>${tr('Example booking','Ejemplo de reserva')}</strong><br>${tr('Classic cut · Tomorrow at 10 AM','Corte clásico · Mañana a las 10')}</div></div></div></div>
 <section id="solutions">${section(tr('Services','Servicios'),tr('What do you need?','¿Qué necesitas?'))}
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;margin:28px 0">
 ${[['Business websites','Sitios web','Show your work, prices and contact details on a mobile-friendly site.','Muestra tu trabajo, precios y datos de contacto en un sitio para celulares.'],['Bookings & requests','Reservas y solicitudes','Let customers book a visit, browse a menu or ask for a quote.','Tus clientes pueden reservar, ver un menú o pedir una cotización.'],['Google & Maps','Google y Maps','Help nearby customers find your hours, services and directions.','Ayuda a tus clientes a encontrar tus horarios, servicios y ubicación.']].map(t=>`<div><h3>${t[+es]}</h3><p style="margin:8px 0 0">${t[2+Number(es)]}</p></div>`).join('')}
 </div>
 <details><summary>${tr('All services & starting prices','Servicios y precios iniciales')}</summary>${services.map((s,k)=>`<p><strong>${split(s)} · ${tr('from','desde')} ${serviceRates[k]}</strong><br>${split(info[k])}</p>`).join('')}</details>
 <details id="service-tools" class="visitor-tool"><summary>${tr('Help me choose a service','Ayúdame a elegir un servicio')}</summary>
-<div class="panel"><label>${tr('My biggest challenge','Mi reto principal')}<select id="goal">${opts(needs,goal)}</select></label><div id="suggest"></div>${link('pricing',tr('Estimate a project ↓','Calcular precio ↓'),'alt')} <button class="alt" id="report">${tr('Save plan','Guardar plan')}</button><div id="reportExport" hidden></div></div>
+<div class="panel"><label>${tr('My biggest challenge','Mi reto principal')}<select id="goal">${opts(needs,goal)}</select></label><div id="suggest"></div>${link('pricing',tr('Estimate a project','Calcular precio'),'alt')} <button class="alt" id="report">${tr('Save plan','Guardar plan')}</button><div id="reportExport" hidden></div></div>
 
-<details id="compare" class="visitor-tool"><summary>${tr('Compare a message with a website','Compara un mensaje con un sitio web')}</summary><div class="grid"><div>${section(tr('Before / After','Antes / Después'),tr('From a message to a website.','De un mensaje a una página.'))}<p>${tr('Drag the slider to compare two ways a customer could find your prices. Both examples use your selected concept.','Desliza para comparar dos formas de consultar precios con tu ejemplo elegido.')}</p>${link('start-here',tr('Switch industry ↓','Cambiar negocio ↓'),'alt')}</div>
+<details id="compare" class="visitor-tool"><summary>${tr('Compare a message with a website','Compara un mensaje con un sitio web')}</summary><div class="grid"><div>${section(tr('Before / After','Antes / Después'),tr('From a message to a website.','De un mensaje a una página.'))}<p>${tr('Drag the slider to compare two ways a customer could find your prices. Both examples use your selected concept.','Desliza para comparar dos formas de consultar precios con tu ejemplo elegido.')}</p>${link('start-here',tr('Switch industry','Cambiar negocio'),'alt')}</div>
 <div><div class="compare" style="--cut:65%;--photo:url(${images[list[i][3]]})"><div style="text-align:right"><b>${tr('BEFORE','ANTES')}</b><br>${tr('How much is it?','¿Cuánto cuesta?')}<br>${tr('Message us for prices.','Pide precios por mensaje.')}<br>···</div><div class="after"><b>${tr('AFTER','DESPUÉS')}</b><h3 class="biz"></h3><span class="service"></span></div></div>
 <label>${tr('Before and after','Antes y después')}<input id="slider" type="range" min="0" max="100" value="65"></label></div></div></details>
-<button class="alt" id="guide" aria-expanded="false">${tr('View service guide ↓','Ver guía de servicios ↓')}</button><div id="guidebox" hidden></div></details></section>
+<button class="alt" id="guide" aria-expanded="false">${tr('View service guide','Ver guía de servicios')}</button><div id="guidebox" hidden></div></details></section>
 <section id="start-here">${section(tr('Interactive showroom / 09','Galería interactiva / 09'),tr('See your business here.','Imagina tu negocio aquí.'))}
 <div class="row"><p>${tr('Pick a business to try a sample site.','Elige un negocio para probar un sitio de ejemplo.')}</p>
-<div class="links"><button class="alt" data-step="-1" aria-label="${tr('Previous','Anterior')}">←</button><button class="alt" data-step="1" aria-label="${tr('Next','Siguiente')}">→</button></div></div>
-<div class="rail">${list.map((a,k)=>`<button class="tile" data-index="${k}" aria-pressed="${k===i}"><img src="${images[a[3]]}" alt=""><span>${a[+es]} <b>${k===i?'✓':'↗'}</b></span></button>`).join('')}</div>
+<div class="links"><button class="alt" data-step="-1" aria-label="${tr('Previous','Anterior')}">${tr('Previous','Anterior')}</button><button class="alt" data-step="1" aria-label="${tr('Next','Siguiente')}">${tr('Next','Siguiente')}</button></div></div>
+<div class="rail">${list.map((a,k)=>`<button class="tile" data-index="${k}" aria-pressed="${k===i}"><img src="${images[a[3]]}" alt=""><span>${a[+es]} <b>${k===i?'✓':''}</b></span></button>`).join('')}</div>
 <div class="build"><div id="mock" class="preview"></div><details id="demoCustomize" class="panel">
 <summary>${tr('Customize this example','Personaliza este ejemplo')}</summary>
 <label>${tr('Business name','Nombre del negocio')}<input id="business" maxlength="52" placeholder="${safe(list[i][2])}" value="${safe(name)}"></label>
@@ -151,13 +151,13 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <div class="hp" aria-hidden="true"><input tabindex="-1" id="website" autocomplete="off" aria-label="Leave blank"></div>
 <details id="quote-review"><summary>${tr('Review my request','Revisar mi solicitud')}</summary><div id="review"></div><label>${tr('Referred by (optional)','Quién te recomendó (opcional)')}<input id="ref" maxlength="50" value="${safe(ref)}"></label></details>
 <small>${tr('Send your contact details and request to Aztekk Digital through '+provider+'. No payment or commitment. Please leave out passwords and payment details.','Envía tus datos y solicitud a Aztekk Digital a través de '+provider+'. Sin pago ni compromiso. No incluyas contraseñas ni datos bancarios.')}</small>
-<button id="sendQuote" class="btn" type="submit">${tr('Request my free quote →','Solicitar cotización gratis →')}</button>
+<button id="sendQuote" class="btn" type="submit">${tr('Request my free quote','Solicitar cotización gratis')}</button>
 <div id="delivery" role="status" aria-live="polite"></div>
 <button type="button" class="alt" id="newQuote" hidden>${tr('Start a new request','Iniciar otra solicitud')}</button></form>
 <details id="direct-contact"><summary>${tr('Other ways to get in touch','Otras formas de contactarnos')}</summary>
-<div class="links"><a class="alt" id="email">${tr('Email my quote request','Solicitar por correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram ↗</a></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></details></div></section>
+<div class="links"><a class="alt" id="email">${tr('Email my quote request','Solicitar por correo')}</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram</a></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></details></div></section>
 <footer class="row"><span>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</span><button id="seasonSwitch"></button></footer>
-<a class="btn sticky" href="#contact" hidden>${tr('Free concept ↗','Diseño gratis ↗')}</a></div>`;
+<a class="btn sticky" href="#contact" hidden>${tr('Free concept','Diseño gratis')}</a></div>`;
 intro=false;finishSeason();paint();sync();showTile();observe();
 }
 const item=k=>(!k&&custom.trim())||split(list[i][5+k]), cost=k=>Number(list[i][5+k].split('|')[2]);
@@ -186,7 +186,7 @@ ${store?`<div class="links" style="flex-wrap:nowrap"><button aria-label="${tr('R
 ${i===4?'<label>'+tr('Area','Área')+' (ft²)'+choices([60,120,250,500], 'area',[60,120,250,500].indexOf(area))+'</label>':''}
 <div style="margin:14px 0 6px">${when}</div>${choices(times,'time',slot)}
 <div class="fine" aria-live="polite">${safe(summary)}</div>
-<button class="btn" id="try" ${!total?'disabled style="opacity:.55;cursor:default"':''}>${store?tr('Preview order','Ver pedido'):i===4?tr('Preview quote','Ver cotización'):tr('Preview booking','Ver reserva')} →</button>
+<button class="btn" id="try" ${!total?'disabled style="opacity:.55;cursor:default"':''}>${store?tr('Preview order','Ver pedido'):i===4?tr('Preview quote','Ver cotización'):tr('Preview booking','Ver reserva')}</button>
 ${done?`<div class="receipt" role="status"><b>✓ ${tr('Customer preview','Vista del cliente')}</b><br>${safe(summary)}<br>${when} · ${times[slot]}<hr><b>${tr('Business inbox preview','Vista del negocio')}</b><br>${tr('New request','Nueva solicitud')} · ${safe(detail)} · ${times[slot]}<div class="fine">${tr('Simulation only. Nothing was sent.','Solo simulación. No se envió nada.')}</div>${demoQuote()}</div>`:''}</div>`;
 }
 const estimate=()=>extras.reduce((v,k)=>v.map((x,j)=>x+adds[k][j]),prices[plan].slice());
@@ -235,7 +235,7 @@ function delivery(){
 const button=$('#sendQuote');
 button.disabled=pending||success||unconfirmed;
 $('#newQuote').hidden=!success;
-button.textContent=pending?tr('Submitting…','Enviando…'):success?tr('Request submitted ✓','Solicitud enviada ✓'):tr('Request my free quote →','Solicitar cotización gratis →');
+button.textContent=pending?tr('Submitting…','Enviando…'):success?tr('Request submitted ✓','Solicitud enviada ✓'):tr('Request my free quote','Solicitar cotización gratis');
 $('#delivery').textContent=acceptedRef?tr('Your request was accepted. Keep this reference','Solicitud aceptada. Guarda tu referencia')+' · '+acceptedRef:notice;$('#delivery').classList.toggle('ok',success);
 }
 root.onsubmit=async e=>{
@@ -292,7 +292,7 @@ ${services.map((v,j)=>`<article><strong>${tr('From','Desde')} $${serviceRates[j]
 <b><a href="https://aztekk-digital.streamlit.app/?lang=${es?'es':'en'}">${tr('Try the demos','Ver ejemplos')}</a> · <a href="mailto:ssmmy101@gmail.com">ssmmy101@gmail.com</a> · (575) 294-9522</b></html>`;
 const box=$('#guidebox');
 if(!box.hidden){box.hidden=true;$('#guide').setAttribute('aria-expanded','false');return}
-box.innerHTML='<div class="panel"><h3>Aztekk Digital • '+tr('Services','Servicios')+'</h3><p>'+tr('Websites from $149 · Free initial concept','Sitios desde $149 · Primera propuesta gratis')+'</p>'+services.map((v,j)=>'<p><b>'+split(v)+' · '+tr('From','Desde')+' $'+serviceRates[j]+'</b><br>'+split(info[j])+'</p>').join('')+'<a class="btn" download="Aztekk-Digital-'+(es?'Servicios':'Services')+'.html">'+tr('Save HTML guide ↓','Guardar guía HTML ↓')+'</a></div>';
+box.innerHTML='<div class="panel"><h3>Aztekk Digital • '+tr('Services','Servicios')+'</h3><p>'+tr('Websites from $149 · Free initial concept','Sitios desde $149 · Primera propuesta gratis')+'</p>'+services.map((v,j)=>'<p><b>'+split(v)+' · '+tr('From','Desde')+' $'+serviceRates[j]+'</b><br>'+split(info[j])+'</p>').join('')+'<a class="btn" download="Aztekk-Digital-'+(es?'Servicios':'Services')+'.html">'+tr('Save HTML guide','Guardar guía HTML')+'</a></div>';
 box.querySelector('a').href='data:text/html;charset=utf-8,'+encodeURIComponent(page);
 box.querySelector('.panel').insertAdjacentHTML('beforeend',' <button class="alt" id="copyguide">'+tr('Copy guide','Copiar guía')+'</button><small role="status" id="guideStatus"></small>');
 box.hidden=false;$('#guide').setAttribute('aria-expanded','true');$('#guide').scrollIntoView({block:'start'});
