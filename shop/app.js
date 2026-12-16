@@ -33,6 +33,42 @@ const checks=(arr,cls,values)=>arr.map((x,k)=>'<label><input class="'+cls+'" typ
 const link=(to,label,cls='btn')=>'<a class="'+cls+'" href="#'+to+'">'+label+'</a>';
 const range=([a,b])=>a===b?money(a):money(a)+'–'+money(b);
 let reply='',customer='',pending=false,notice='',success=false,include=true;
+// Public form ID issued by Web3Forms. Empty keeps the verified delivery route.
+const web3Key='';
+const useWeb3=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(web3Key);
+const provider=useWeb3?'Web3Forms':'FormSubmit';
+const endpoint=useWeb3?'https://api.web3forms.com/submit':'https://formsubmit.co/ajax/ssmmy101@gmail.com';
+const themes=[
+ ['frost','#a5dcff','M12 1v22M1 12h22M5 5l14 14M5 19L19 5M9 4l3 3 3-3M9 20l3-3 3 3'],
+ ['heart','#ff95b3','M12 21C9 18 2 13 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 5-7 10-10 13Z'],
+ ['sprout','#8ce0ab','M12 23V13C11 7 6 7 2 7c0 6 4 8 10 8M12 12C12 6 16 2 22 2c0 6-3 10-10 10'],
+ ['rain','#94d5ff','M12 2Q5 11 5 15a7 7 0 1 0 14 0q0-4-7-13ZM8 15q0 3 3 4'],
+ ['bloom','#ffadb4','M12 9C4-4 0 11 9 12c-13 8 2 12 3 3 8 13 12-2 3-3 13-8-2-12-3-3ZM10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+ ['sun','#ffcc7b','M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0'],
+ ['burst','#ffae89','M12 2v6m0 8v6M2 12h6m8 0h6M4 4l5 5m6 6 5 5M4 20l5-5m6-6 5-5'],
+ ['desert','#ffc48a','M9 22V5a3 3 0 0 1 6 0v17M9 16H6a4 4 0 0 1-4-4V9a2 2 0 0 1 4 0v3h3M15 13h3a4 4 0 0 0 4-4V6a2 2 0 0 0-4 0v3h-3'],
+ ['harvest','#f3ba6b','M12 23V5M12 8Q6 5 12 1q6 4 0 7M12 13Q5 13 5 7q7 1 7 6M12 19q-7 0-7-6 7 1 7 6M12 13q7 0 7-6-7 1-7 6M12 19q7 0 7-6-7 1-7 6'],
+ ['moon','#ff9c57','M19 18A9 9 0 0 1 9 3a10 10 0 1 0 10 15ZM18 2v7M14.5 5.5h7'],
+ ['leaf','#ffa364','M2 22 16 8M6 18Q0 6 21 3q0 20-15 15ZM10 14h6M12 12V8'],
+ ['snow','#bfe7ff','M12 1v22M2.5 6.5l19 11M2.5 17.5l19-11M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4M18 19l-1-4 4-1M6 19l1-4-4-1M21 10l-4-1 1-4']
+];
+const month=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'America/Denver'}).format(new Date()))-1;
+const [season,accent,path]=themes[month];
+const glyph='<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+let decorated=true;
+try{decorated=localStorage.getItem('az-season')!=='off'}catch{}
+function finishSeason(){
+ root.dataset.season=decorated?season:'plain';
+ root.style.setProperty('--glint',decorated?accent:'#ff5446');
+ const toggle=$('#seasonSwitch');
+ toggle.setAttribute('aria-pressed',String(decorated));
+ toggle.innerHTML=glyph+'<span>'+tr('Seasonal accents','Detalles de temporada')+' · '+(decorated?tr('On','Sí'):tr('Off','No'))+'</span>';
+}
+function accents(){
+ const points=[[13,18,22],[22,36,13],[82,23,16],[91,49,24],[15,79,16],[76,84,19],[9,62,9],[69,9,11]];
+ return '<div class="az-decor" aria-hidden="true">'+points.map(([x,y,w],k)=>'<i style="left:'+x+'%;top:'+y+'%;width:'+w+'px;animation-delay:-'+(k*1.73)+'s;animation-duration:'+(8+k%4)+'s">'+glyph+'</i>').join('')+'</div>';
+}
+
 function layout(){
 root.lang=es?'es':'en';
 root.innerHTML=`<div class="wrap">
@@ -45,7 +81,7 @@ root.innerHTML=`<div class="wrap">
 <p>${tr('Give customers one link to see your prices, place an order or book a time. Try it with your own business name.','Un solo enlace para ver precios, hacer pedidos o reservar una cita. Pruébalo con el nombre de tu negocio.')}</p>
 <div class="links">${link('start-here',tr('Build my preview ↓','Crear mi vista ↓'))}${link('contact',tr('Get a free concept ↗','Diseño gratis ↗'),'alt')}</div>
 <small>${tr('Websites from $149 · No signup needed to try a demo','Sitios desde $149 · Prueba sin registrarte')}</small></div>
-<div class="stage"><div class="phone"><img alt="" src="${images[0]}"><div>MESA<br>BARBER CO.<b>${tr('Book a cut','Reservar corte')} ↗</b></div></div><div class="ping"><i>✓</i><div><strong>${tr('Booking confirmed','Cita confirmada')}</strong><br>${tr('Classic cut · Tomorrow at 10 AM','Corte clásico · Mañana a las 10')}</div></div></div></div>
+<div class="stage">${accents()}<div class="phone"><img alt="" src="${images[0]}"><div>MESA<br>BARBER CO.<b>${tr('Book a cut','Reservar corte')} ↗</b></div></div><div class="ping"><i>✓</i><div><strong>${tr('Booking confirmed','Cita confirmada')}</strong><br>${tr('Classic cut · Tomorrow at 10 AM','Corte clásico · Mañana a las 10')}</div></div></div></div>
 <section id="start-here">${section(tr('Interactive showroom / 09','Galería interactiva / 09'),tr('See your business here.','Imagina tu negocio aquí.'))}
 <div class="row"><p>${tr('Pick a sample site. Make it yours, then try it as a customer.','Elige un ejemplo, personalízalo y pruébalo como cliente.')}</p>
 <div class="links"><button class="alt" data-step="-1" aria-label="${tr('Previous','Anterior')}">←</button><button class="alt" data-step="1" aria-label="${tr('Next','Siguiente')}">→</button></div></div>
@@ -91,14 +127,14 @@ root.innerHTML=`<div class="wrap">
 <label>${tr('Email for your quote','Correo para la cotización')}<input type="email" id="reply" autocomplete="email" maxlength="140" required placeholder="you@example.com" value="${safe(reply)}"></label>
 <div class="hp" aria-hidden="true"><input tabindex="-1" id="website" autocomplete="off" aria-label="Leave blank"></div>
 <details><summary>${tr('Review my request','Revisar mi solicitud')}</summary><div id="review"></div></details>
-<small>${tr('Send your contact details and request to Aztekk Digital through FormSubmit. No payment or commitment. Please leave out passwords and payment details.','Envía tus datos y solicitud a Aztekk Digital a través de FormSubmit. Sin pago ni compromiso. No incluyas contraseñas ni datos bancarios.')}</small>
+<small>${tr('Send your contact details and request to Aztekk Digital through '+provider+'. No payment or commitment. Please leave out passwords and payment details.','Envía tus datos y solicitud a Aztekk Digital a través de '+provider+'. Sin pago ni compromiso. No incluyas contraseñas ni datos bancarios.')}</small>
 <button id="sendQuote" class="btn" type="submit">${tr('Request my free quote →','Solicitar cotización gratis →')}</button>
 <div id="delivery" role="status" aria-live="polite"></div></form>
 <small>${tr('Prefer to contact us directly?','¿Prefieres contactarnos directamente?')}</small>
 <div class="links"><a class="alt" id="email">${tr('Email my quote request','Solicitar por correo')} ↗</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></div></section>
-<footer>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</footer>
+<footer class="row"><span>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</span><button id="seasonSwitch"></button></footer>
 <a class="btn sticky" href="#contact" hidden>${tr('Free concept ↗','Diseño gratis ↗')}</a></div>`;
-intro=false;paint();sync();showTile();observe();
+intro=false;finishSeason();paint();sync();showTile();observe();
 }
 const item=k=>(!k&&custom.trim())||split(list[i][5+k]), cost=k=>Number(list[i][5+k].split('|')[2]);
 const cart=()=>[2,5,8].includes(i);
@@ -181,19 +217,21 @@ if(!name.trim()&&!idea.trim()&&!include){
  notice=tr('Describe the project or include a demo.','Describe el proyecto o incluye un ejemplo.');delivery();$('#idea').focus();return
 }
 const message=brief();
-const payload={name:customer,email:reply,message, _subject:'Aztekk Digital | Quote request',_template:'table',_url:'https://aztekk-digital.streamlit.app/'};
+const refCode='AZ-'+Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+const subject='Aztekk Digital | Quote request';
+const payload=useWeb3?{access_key:web3Key,subject,from_name:'Aztekk Digital',name:customer,email:reply,message,reference:refCode}:{name:customer,email:reply,message,reference:refCode, _subject:'Aztekk Digital | Quote request',_template:'table',_url:'https://aztekk-digital.streamlit.app/'};
 const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),120000);
 const slow=setTimeout(()=>{notice=tr('Waiting for confirmation. Keep this page open and submit only once.','Esperando confirmación. Mantén abierta esta página y envía la solicitud solo una vez.');delivery()},8000);
 pending=true;notice='';delivery();
 try{
-const res=await fetch('https://formsubmit.co/ajax/ssmmy101@gmail.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
+const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
 const answer=await res.json();
-if(/activat|confirm your/i.test(answer.message||'')){
+if(!useWeb3&&/activat|confirm your/i.test(answer.message||'')){
 notice=tr('Email delivery is awaiting activation. Please use the email or text buttons below.','La entrega está pendiente de activación. Usa los botones de correo o mensaje.');return
 }
 if(!res.ok||!(answer.success===true||answer.success==='true'))throw Error('Unconfirmed');
 success=brief()===message;
-notice=tr('Your request was accepted. Watch your email for a reply.','Solicitud aceptada. Revisa tu correo para recibir nuestra respuesta.');
+notice=tr('Your request was accepted. Keep this reference','Solicitud aceptada. Guarda tu referencia')+' · '+refCode;
 }catch{
 notice=tr('We couldn’t confirm delivery yet. Your request may still arrive. Please avoid resubmitting. Text us to check.','No pudimos confirmar el envío todavía. Puede llegar más tarde. Evita reenviarlo. Escríbenos para verificar.');
 }finally{clearTimeout(timer);clearTimeout(slow);pending=false;delivery()}
@@ -255,6 +293,11 @@ const b=e.target.closest('button,a');if(!b)return;
 if(b.hasAttribute('data-nav')){const menu=$('#mobilelinks');menu.hidden=!menu.hidden;b.setAttribute('aria-expanded',!menu.hidden);return}
 if(b.hash&&b.getAttribute('href').startsWith('#')){e.preventDefault();$('#mobilelinks').hidden=true;$('[data-nav]').setAttribute('aria-expanded','false');$(b.hash).scrollIntoView({block:'start'});return}
 let d=b.dataset;
+if(b.id==='seasonSwitch'){
+ decorated=!decorated;finishSeason();
+ try{localStorage.setItem('az-season',decorated?'on':'off')}catch{}
+ return
+}
 if(b.id==='language'){es=!es;layout();$('#language').focus({preventScroll:true});return}
 if('index' in d||'step' in d){switchTo('index'in d?+d.index:i+(+d.step));return}
 if(d.color){$('#tone').value=d.color;$('#tone').dispatchEvent(new Event('input',{bubbles:true}));return}
