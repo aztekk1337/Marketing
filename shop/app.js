@@ -141,7 +141,7 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <div class="panel"><div class="ey">${tr('Setup estimate','Estimado inicial')}</div><div id="estimate" aria-live="polite"></div><div id="breakdown"></div><small>${tr('Estimates exclude taxes, hosting and third-party fees. We confirm scope and pricing with you before starting.','Los estimados excluyen impuestos, alojamiento y servicios externos. Confirmamos el precio antes de empezar.')}</small><div class="links"><a class="btn" href="#contact" data-quote="estimate">${tr('Discuss this estimate','Consultar este estimado')}</a><button class="alt" id="save">${tr('Save estimate','Guardar estimado')}</button><div id="saveExport" hidden></div></div></div></div></details></section>
 <section id="contact" class="grid"><div>${section(tr('Free concept / Las Cruces','Diseño gratis / Las Cruces'),tr('Let’s build yours.','Vamos a crearlo.'))}
 <p>${tr('Tell us what you need. We’ll review it and confirm the scope and price before you commit.','Cuéntanos qué necesitas. Revisamos tu solicitud y confirmamos el alcance y precio antes de que te comprometas.')}</p>
-<small>${tr('No payment required.','No necesitas pagar.')} · <a href="tel:+15752949522">${tr('Call','Llama al')} (575) 294-9522</a></small>
+<small>${tr('No payment required.','No necesitas pagar.')}</small>
 </div><div class="panel"><h3>${tr('Tell us about your project','Cuéntanos sobre tu proyecto')}</h3><form id="request" class="quote"><label>${tr('Business name','Tu negocio')}<input id="contactName" maxlength="52" value="${safe(name)}"></label>
 <label>${tr('What can we help you with?','¿En qué podemos ayudarte?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
 <label><input type="checkbox" id="seoInterest" ${seoRequested?"checked":""}>${split(seoName)} · ${money(seoPrice)} ${tr('one time','pago único')}</label>
@@ -154,8 +154,7 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <button id="sendQuote" class="btn" type="submit">${tr('Request my free quote','Solicitar cotización gratis')}</button>
 <div id="delivery" role="status" aria-live="polite"></div>
 <button type="button" class="alt" id="newQuote" hidden>${tr('Start a new request','Iniciar otra solicitud')}</button></form>
-<details id="direct-contact"><summary>${tr('Other ways to get in touch','Otras formas de contactarnos')}</summary>
-<div class="links"><a class="alt" id="email">${tr('Email this request','Enviar esta solicitud por correo')}</a><a class="alt" href="tel:+15752949522">${tr('Call','Llama al')} (575) 294-9522</a><a class="alt" href="sms:+15752949522">${tr('Text us','Envíanos un mensaje')}</a><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram</a></div><small>${tr('Email opens a draft with your details filled in. Call, text, or DM us for general questions.','El correo abre un borrador con tus datos. Para preguntas generales, llámanos o escríbenos por mensaje o Instagram.')}</small></details></div></section>
+<div id="direct-contact"><div class="links"><a class="alt" id="email">${tr('Email this request','Enviar esta solicitud por correo')}</a></div><small>${tr('Opens a draft with your details filled in.','Abre un borrador con tus datos.')}</small></div></div></section>
 <footer class="row"><span>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</span><button id="seasonSwitch"></button></footer>
 <a class="btn sticky" href="#contact" hidden>${tr('Free concept','Diseño gratis')}</a></div>`;
 intro=false;finishSeason();paint();sync();showTile();observe();
@@ -261,13 +260,13 @@ try{
 const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
 const answer=await res.json();
 if(!useWeb3&&/activat|confirm your/i.test(answer.message||'')){
-notice=tr('Online delivery is unavailable. Use “Email this request” below to send your request without retyping it.','El envío en línea no está disponible. Usa “Enviar esta solicitud por correo” abajo para enviarla sin volver a escribirla.');$('#direct-contact').open=true;return
+notice=tr('Online delivery is unavailable. Use “Email this request” below to send your request without retyping it.','El envío en línea no está disponible. Usa “Enviar esta solicitud por correo” abajo para enviarla sin volver a escribirla.');return
 }
 if(!res.ok||!(answer.success===true||answer.success==='true'))throw Error('Unconfirmed');
 success=true;acceptedRef=refCode;
 }catch{
 unconfirmed=true;
-notice=tr('We couldn’t confirm delivery yet. Your request may still arrive. Please avoid resubmitting. Text us to check.','No pudimos confirmar el envío todavía. Puede llegar más tarde. Evita reenviarlo. Escríbenos para verificar.');$('#direct-contact').open=true;
+notice=tr('We couldn’t confirm delivery yet. Your request may still arrive. Please avoid resubmitting. Email us to check.','No pudimos confirmar el envío todavía. Puede llegar más tarde. Evita reenviarlo. Escríbenos por correo para verificar.');
 }finally{clearTimeout(timer);clearTimeout(slow);pending=false;delivery()}
 };
 function showTile(){const rail=$('.rail'),tile=rail.children[i];rail.scrollLeft+=tile.getBoundingClientRect().left-rail.getBoundingClientRect().left-3}
@@ -288,7 +287,7 @@ const page=`<!doctype html><html lang="${es?'es':'en'}"><meta charset="utf-8"><m
 <nav class="mobilelinks" id="mobilelinks" hidden>${link('start-here',tr('Examples','Ejemplos'),'alt')}${link('solutions',tr('Services','Servicios'),'alt')}${link('pricing',tr('Pricing','Precios'),'alt')}${link('contact',tr('Contact','Contacto'),'alt')}</nav>
 ${services.map((v,j)=>`<article><strong>${tr('From','Desde')} $${serviceRates[j]}</strong><b>${split(v)}</b><p>${split(info[j])}</p></article>`).join('')}
 <aside>${tr('Starting prices in USD for limited scopes. Hosting, tax and third-party fees are separate. Ask for a written quote.','Precios iniciales en USD según el alcance. Alojamiento, impuestos y cargos externos aparte. Solicita una cotización.')}</aside>
-<b><a href="https://aztekk-digital.streamlit.app/?lang=${es?'es':'en'}">${tr('Try the demos','Ver ejemplos')}</a> · <a href="mailto:ssmmy101@gmail.com">ssmmy101@gmail.com</a> · (575) 294-9522</b></html>`;
+<b><a href="https://aztekk-digital.streamlit.app/?lang=${es?'es':'en'}">${tr('Try the demos','Ver ejemplos')}</a> · <a href="mailto:ssmmy101@gmail.com">ssmmy101@gmail.com</a></b></html>`;
 const box=$('#guidebox');
 if(!box.hidden){box.hidden=true;$('#guide').setAttribute('aria-expanded','false');return}
 box.innerHTML='<div class="panel"><h3>Aztekk Digital • '+tr('Services','Servicios')+'</h3><p>'+tr('Websites from $149 · Free initial concept','Sitios desde $149 · Primera propuesta gratis')+'</p>'+services.map((v,j)=>'<p><b>'+split(v)+' · '+tr('From','Desde')+' $'+serviceRates[j]+'</b><br>'+split(info[j])+'</p>').join('')+'<a class="btn" download="Aztekk-Digital-'+(es?'Servicios':'Services')+'.html">'+tr('Save HTML guide','Guardar guía HTML')+'</a></div>';
@@ -353,7 +352,7 @@ if(b.id==='newQuote'){
 if('index' in d||'step' in d){switchTo('index'in d?+d.index:i+(+d.step));return}
 if(d.color){$('#tone').value=d.color;$('#tone').dispatchEvent(new Event('input',{bubbles:true}));return}
 if(b.id==='guide')return guide();
-if(b.id==='copyguide')return copy(['Aztekk Digital · Las Cruces, NM',...services.map((v,k)=>split(v)+' · '+tr('From','Desde')+' $'+serviceRates[k]+' — '+split(info[k])),tr('Estimates exclude taxes, hosting and external fees.','Estimados sin impuestos, alojamiento ni tarifas externas.'),'ssmmy101@gmail.com · (575) 294-9522'].join('\n'),'#guideStatus');
+if(b.id==='copyguide')return copy(['Aztekk Digital · Las Cruces, NM',...services.map((v,k)=>split(v)+' · '+tr('From','Desde')+' $'+serviceRates[k]+' — '+split(info[k])),tr('Estimates exclude taxes, hosting and external fees.','Estimados sin impuestos, alojamiento ni tarifas externas.'),'ssmmy101@gmail.com'].join('\n'),'#guideStatus');
 if(d.export)return copy($('#'+d.export+'Export textarea').value,'#'+d.export+'Status');
 if(b.id==='priceSelected'){
  estimateChosen=true;demoChosen=true;$('#estimate-tools').open=true;
