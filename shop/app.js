@@ -154,7 +154,7 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <button id="sendQuote" class="btn" type="submit">${tr('Request my free quote','Solicitar cotización gratis')}</button>
 <div id="delivery" role="status" aria-live="polite"></div>
 <button type="button" class="alt" id="newQuote" hidden>${tr('Start a new request','Iniciar otra solicitud')}</button></form>
-<div id="direct-contact"><div class="links"><a class="alt" id="email">${tr('Email this request','Enviar esta solicitud por correo')}</a></div><small>${tr('Opens a draft with your details filled in.','Abre un borrador con tus datos.')}</small></div></div></section>
+</div></section>
 <footer class="row"><span>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</span><button id="seasonSwitch"></button></footer>
 <a class="btn sticky" href="#contact" hidden>${tr('Free concept','Diseño gratis')}</a></div>`;
 intro=false;finishSeason();paint();sync();showTile();observe();
@@ -220,7 +220,6 @@ $('#include').checked=include&&(demoChosen||estimateChosen);
 $('#seoInterest').checked=seoRequested;
 $('#review').textContent=brief();
 delivery();
-$('#email').href='mailto:ssmmy101@gmail.com?subject=Aztekk%20Digital%20-%20SITE&body='+encodeURIComponent(brief());
 }
 let observer;
 function observe(){
@@ -260,13 +259,13 @@ try{
 const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
 const answer=await res.json();
 if(!useWeb3&&/activat|confirm your/i.test(answer.message||'')){
-notice=tr('Online delivery is unavailable. Use “Email this request” below to send your request without retyping it.','El envío en línea no está disponible. Usa “Enviar esta solicitud por correo” abajo para enviarla sin volver a escribirla.');return
+notice=tr('The quote form is temporarily unavailable. Please try again later.','El formulario de cotización no está disponible por el momento. Intenta más tarde.');return
 }
 if(!res.ok||!(answer.success===true||answer.success==='true'))throw Error('Unconfirmed');
 success=true;acceptedRef=refCode;
 }catch{
 unconfirmed=true;
-notice=tr('We couldn’t confirm delivery yet. Your request may still arrive. Please avoid resubmitting. Email us to check.','No pudimos confirmar el envío todavía. Puede llegar más tarde. Evita reenviarlo. Escríbenos por correo para verificar.');
+notice=tr('We couldn’t confirm delivery. Your request may still arrive, so please don’t submit it again.','No pudimos confirmar el envío. Tu solicitud aún podría llegar, así que no la envíes de nuevo.');
 }finally{clearTimeout(timer);clearTimeout(slow);pending=false;delivery()}
 };
 function showTile(){const rail=$('.rail'),tile=rail.children[i];rail.scrollLeft+=tile.getBoundingClientRect().left-rail.getBoundingClientRect().left-3}
