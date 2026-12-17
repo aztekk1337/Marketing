@@ -78,7 +78,15 @@ function accents(){
  return '<div class="az-decor" aria-hidden="true">'+points.map(([x,y,w],k)=>'<i style="left:'+x+'%;top:'+y+'%;width:'+w+'px;animation-delay:-'+(k*1.73)+'s;animation-duration:'+(8+k%4)+'s">'+glyph+'</i>').join('')+'</div>';
 }
 
+function updatePageDescription(){
+const doc=root.ownerDocument;
+doc.title=tr('Aztekk Digital | Websites for Las Cruces Businesses','Aztekk Digital | Sitios web para negocios en Las Cruces');
+let meta=doc.head.querySelector('meta[name="description"]');
+if(!meta){meta=doc.createElement('meta');meta.name='description';doc.head.append(meta)}
+meta.content=tr('Aztekk Digital builds mobile-friendly websites for local businesses in Las Cruces, NM. Explore live demos, website pricing, and Google & Maps setup.','Aztekk Digital crea sitios web para negocios locales en Las Cruces, Nuevo México. Explora ejemplos, precios y configuración de Google y Maps.');
+}
 function layout(){
+updatePageDescription();
 root.lang=es?'es':'en';
 root.innerHTML=`<div class="wrap">
 <header class="nav ad-brand ${intro?'az-arrive':''}"><div class="brand"><span class="az-anchor" aria-hidden="true"><span class="az-shade"></span><span class="az-flight"><span class="az-glass"><i></i><i></i><i></i><i></i></span><span class="azmark"></span></span></span>AZTEKK DIGITAL</div>
@@ -150,7 +158,7 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <label>${tr('Email for your quote','Correo para la cotización')}<input type="email" id="reply" autocomplete="email" maxlength="140" required placeholder="you@example.com" value="${safe(reply)}"></label>
 <div class="hp" aria-hidden="true"><input tabindex="-1" id="website" autocomplete="off" aria-label="Leave blank"></div>
 <details id="quote-review"><summary>${tr('Review my request','Revisar mi solicitud')}</summary><div id="review"></div><label>${tr('Referred by (optional)','Quién te recomendó (opcional)')}<input id="ref" maxlength="50" value="${safe(ref)}"></label></details>
-<small>${tr('Send your contact details and request to Aztekk Digital through '+provider+'. No payment or commitment. Please leave out passwords and payment details.','Envía tus datos y solicitud a Aztekk Digital a través de '+provider+'. Sin pago ni compromiso. No incluyas contraseñas ni datos bancarios.')}</small>
+<small>${tr('We use your name, email and project details to review and reply to your request. The form is delivered through '+provider+'. No payment or commitment. Please leave out passwords and payment details.','Usamos tu nombre, correo y detalles del proyecto para revisar y responder a tu solicitud. El formulario se envía a través de '+provider+'. Sin pago ni compromiso. No incluyas contraseñas ni datos bancarios.')}</small>
 <button id="sendQuote" class="btn" type="submit">${tr('Request my free quote','Solicitar cotización gratis')}</button>
 <div id="delivery" role="status" aria-live="polite"></div>
 <button type="button" class="alt" id="newQuote" hidden>${tr('Start a new request','Iniciar otra solicitud')}</button></form>
