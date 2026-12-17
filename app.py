@@ -4,7 +4,7 @@ from urllib.parse import urlencode, quote
 
 import streamlit as st
 
-st.set_page_config(page_title="Aztekk Digital | Local business technology", page_icon="🔺", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Aztekk Digital | Websites for Las Cruces Businesses", page_icon="🔺", layout="wide", initial_sidebar_state="collapsed")
 st.set_option("client.toolbarMode", "minimal")
 
 # Keep the original native controls available for clients with restricted scripts.
