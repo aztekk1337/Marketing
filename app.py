@@ -284,7 +284,7 @@ st.html("""
 
 def invite(label, body):
     query = urlencode({"subject":"Aztekk Digital — free concept", "body":"Hi Aztekk Digital, I'd like a free concept.\n\n" + body}, quote_via=quote)
-    st.html(f'<div class="azmail"><a href="mailto:ssmmy101@gmail.com?{escape(query)}">{escape(label)} ↗</a><a href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener noreferrer">DM “SITE” on Instagram</a></div>')
+    st.html(f'<div class="azmail"><a href="mailto:ssmmy101@gmail.com?{escape(query)}">{escape(label)} ↗</a></div>')
 
 def render_demo():
     with st.container(key="demo-chooser"):
@@ -590,7 +590,7 @@ def render_sales():
     st.html('<section class="sales-section" id="contact"><div class="ad-kicker">FREE WEBSITE CONCEPT</div><h2>See your business here.</h2><p>Tell us what you do and what customers should be able to do on your site. We’ll sketch out a concept before you commit to a build.</p></section>')
     inquiry = st.text_area("Your business and idea", placeholder="I run a food truck in Las Cruces. I want customers to order ahead.", max_chars=500, key="inquiry")
     invite("Start my email", inquiry.strip() or "My business is ... and I’d like customers to ...")
-    st.caption("Email opens a draft for you to review and send. Prefer Instagram? DM SITE with your business name.")
+    st.caption("Email opens a draft for you to review and send.")
     with st.expander("What’s included in the free concept?"):
         st.write("A proposed design and customer flow for your business. Development, hosting and third-party services are separate. We agree on the scope and price before building.")
     with st.expander("Can I keep my current booking system?"):
@@ -600,15 +600,6 @@ def render_sales():
       <a class="contact-card" href="mailto:ssmmy101@gmail.com?subject=Aztekk%20Digital%20-%20Project%20Inquiry">
         <span class="contact-label">EMAIL</span><strong>ssmmy101@gmail.com</strong><span class="contact-action">Send an email ↗</span>
       </a>
-      <a class="contact-card" href="tel:+15752949522">
-        <span class="contact-label">PHONE</span><strong>(575) 294-9522</strong><span class="contact-action">Call me ↗</span>
-      </a>
-      <a class="contact-card" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener noreferrer">
-        <span class="contact-label">INSTAGRAM</span><strong>@sammyvxi</strong><span class="contact-action">Open profile ↗</span>
-      </a>
-      <div class="contact-card">
-        <span class="contact-label">FACEBOOK</span><strong>Sammy Valenzuela</strong><span class="contact-action">Find me by name</span>
-      </div>
     </div>
     """)
     st.html('<footer class="ad-foot"><span>AZTEKK DIGITAL · LAS CRUCES, NEW MEXICO</span><span>INDEPENDENT SOFTWARE & TECHNOLOGY</span></footer>')
