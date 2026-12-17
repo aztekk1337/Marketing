@@ -141,7 +141,7 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <div class="panel"><div class="ey">${tr('Setup estimate','Estimado inicial')}</div><div id="estimate" aria-live="polite"></div><div id="breakdown"></div><small>${tr('Estimates exclude taxes, hosting and third-party fees. We confirm scope and pricing with you before starting.','Los estimados excluyen impuestos, alojamiento y servicios externos. Confirmamos el precio antes de empezar.')}</small><div class="links"><a class="btn" href="#contact" data-quote="estimate">${tr('Discuss this estimate','Consultar este estimado')}</a><button class="alt" id="save">${tr('Save estimate','Guardar estimado')}</button><div id="saveExport" hidden></div></div></div></div></details></section>
 <section id="contact" class="grid"><div>${section(tr('Free concept / Las Cruces','Diseño gratis / Las Cruces'),tr('Let’s build yours.','Vamos a crearlo.'))}
 <p>${tr('Tell us what you need. We’ll review it and confirm the scope and price before you commit.','Cuéntanos qué necesitas. Revisamos tu solicitud y confirmamos el alcance y precio antes de que te comprometas.')}</p>
-<small>${tr('No payment required.','No necesitas pagar.')} · <a href="tel:+15752949522">(575) 294-9522</a></small>
+<small>${tr('No payment required.','No necesitas pagar.')} · <a href="tel:+15752949522">${tr('Call','Llama al')} (575) 294-9522</a></small>
 </div><div class="panel"><h3>${tr('Tell us about your project','Cuéntanos sobre tu proyecto')}</h3><form id="request" class="quote"><label>${tr('Business name','Tu negocio')}<input id="contactName" maxlength="52" value="${safe(name)}"></label>
 <label>${tr('What can we help you with?','¿En qué podemos ayudarte?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
 <label><input type="checkbox" id="seoInterest" ${seoRequested?"checked":""}>${split(seoName)} · ${money(seoPrice)} ${tr('one time','pago único')}</label>
@@ -155,7 +155,7 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <div id="delivery" role="status" aria-live="polite"></div>
 <button type="button" class="alt" id="newQuote" hidden>${tr('Start a new request','Iniciar otra solicitud')}</button></form>
 <details id="direct-contact"><summary>${tr('Other ways to get in touch','Otras formas de contactarnos')}</summary>
-<div class="links"><a class="alt" id="email">${tr('Email my quote request','Solicitar por correo')}</a><a class="alt" id="text">${tr('Text us','Mensaje')}</a><button class="alt" id="copy">${tr('Copy','Copiar')}</button><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram</a></div><small id="response" role="status">${tr('Review the draft and tap send in your app. Or copy it and DM @sammyvxi.','Revisa el borrador y envíalo en tu aplicación o cópialo a Instagram @sammyvxi.')}</small></details></div></section>
+<div class="links"><a class="alt" id="email">${tr('Email this request','Enviar esta solicitud por correo')}</a><a class="alt" href="tel:+15752949522">${tr('Call','Llama al')} (575) 294-9522</a><a class="alt" href="sms:+15752949522">${tr('Text us','Envíanos un mensaje')}</a><a class="alt" href="https://www.instagram.com/sammyvxi/" target="_blank" rel="noopener">Instagram</a></div><small>${tr('Email opens a draft with your details filled in. Call, text, or DM us for general questions.','El correo abre un borrador con tus datos. Para preguntas generales, llámanos o escríbenos por mensaje o Instagram.')}</small></details></div></section>
 <footer class="row"><span>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</span><button id="seasonSwitch"></button></footer>
 <a class="btn sticky" href="#contact" hidden>${tr('Free concept','Diseño gratis')}</a></div>`;
 intro=false;finishSeason();paint();sync();showTile();observe();
@@ -222,7 +222,6 @@ $('#seoInterest').checked=seoRequested;
 $('#review').textContent=brief();
 delivery();
 $('#email').href='mailto:ssmmy101@gmail.com?subject=Aztekk%20Digital%20-%20SITE&body='+encodeURIComponent(brief());
-$('#text').href='sms:+15752949522'+(/iPhone|iPad|iPod/.test(navigator.userAgent)?'':'?body='+encodeURIComponent(brief()));
 }
 let observer;
 function observe(){
@@ -262,13 +261,13 @@ try{
 const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
 const answer=await res.json();
 if(!useWeb3&&/activat|confirm your/i.test(answer.message||'')){
-notice=tr('Email delivery is awaiting activation. Please use the email or text buttons below.','La entrega está pendiente de activación. Usa los botones de correo o mensaje.');return
+notice=tr('Online delivery is unavailable. Use “Email this request” below to send your request without retyping it.','El envío en línea no está disponible. Usa “Enviar esta solicitud por correo” abajo para enviarla sin volver a escribirla.');$('#direct-contact').open=true;return
 }
 if(!res.ok||!(answer.success===true||answer.success==='true'))throw Error('Unconfirmed');
 success=true;acceptedRef=refCode;
 }catch{
 unconfirmed=true;
-notice=tr('We couldn’t confirm delivery yet. Your request may still arrive. Please avoid resubmitting. Text us to check.','No pudimos confirmar el envío todavía. Puede llegar más tarde. Evita reenviarlo. Escríbenos para verificar.');
+notice=tr('We couldn’t confirm delivery yet. Your request may still arrive. Please avoid resubmitting. Text us to check.','No pudimos confirmar el envío todavía. Puede llegar más tarde. Evita reenviarlo. Escríbenos para verificar.');$('#direct-contact').open=true;
 }finally{clearTimeout(timer);clearTimeout(slow);pending=false;delivery()}
 };
 function showTile(){const rail=$('.rail'),tile=rail.children[i];rail.scrollLeft+=tile.getBoundingClientRect().left-rail.getBoundingClientRect().left-3}
@@ -309,7 +308,7 @@ root.onkeydown=e=>{if(e.key==='Escape'&&!$('#mobilelinks').hidden){$('#mobilelin
 root.oninput=e=>{
 let n=e.target,v=n.value;
 if(n.id==='contactName'||n.id==='business'){ $('#saveExport').hidden=true; $('#reportExport').hidden=true; }
-if(['business','contactName','tone','custom','plan','support','include','seoInterest','customer','reply','idea','ref'].includes(n.id)||n.matches('.addon,.feature')){if(!pending&&!success&&!unconfirmed)notice='';$('#response').textContent=''}
+if(['business','contactName','tone','custom','plan','support','include','seoInterest','customer','reply','idea','ref'].includes(n.id)||n.matches('.addon,.feature')){if(!pending&&!success&&!unconfirmed)notice=''}
 switch(n.id){
 case 'slider':$('.compare').style.setProperty('--cut',v+'%');return;
 case 'business': case 'contactName':name=v;$('#business').value=$('#contactName').value=v;break;
@@ -325,7 +324,7 @@ sync()
 root.onclick=e=>{
 const b=e.target.closest('button,a');if(!b)return;
 if(b.hasAttribute('data-nav')){const menu=$('#mobilelinks');menu.hidden=!menu.hidden;b.setAttribute('aria-expanded',!menu.hidden);return}
-if(b.hash&&b.getAttribute('href').startsWith('#')){
+if(b.matches('a[href^="#"]')&&b.hash){
  e.preventDefault();
  const fromMobile=b.closest('#mobilelinks');
  $('#mobilelinks').hidden=true;$('[data-nav]').setAttribute('aria-expanded','false');
@@ -363,7 +362,6 @@ if(b.id==='priceSelected'){
  $('.addon').closest('details').open=!!extras.length;
  sync();$('#pricing').scrollIntoView({block:'start'});return;
 }
-if(b.id==='copy')return copy(brief(),'#response');
 if(b.id==='share')return copy('https://aztekk-digital.streamlit.app/?demo='+encodeURIComponent(list[i][0])+'&lang='+(es?'es':'en'),'#shareStatus');
 if(b.id==='save')return download((name.trim()?name.trim()+'\n':'')+(demoChosen?industry()+'\n':'')+summary()+'\n'+$('#scope').textContent+'\n'+tr('Illustrative estimate excluding taxes, hosting and third-party fees.','Estimado sin impuestos, alojamiento ni servicios externos.'),'save');
 if(b.id==='report')return download((name.trim()?name.trim()+'\n':'')+report(),'report');
