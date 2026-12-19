@@ -17,6 +17,9 @@ def showroom():
     script = (folder / "app.js").read_text(encoding="utf-8")
     args = {k: st.query_params[k][:50] for k in ("demo", "lang") if k in st.query_params}
     photos = json.loads((folder / "images.json").read_text(encoding="utf-8"))
+    # Streamlit-only positioning experiment; shared showroom assets remain unchanged.
+    for original, revised in [["Web design across the U.S.","Independent digital growth agency · Nationwide"],["Diseño web en todo EE. UU.","Agencia de crecimiento digital · Todo EE. UU."],["Websites that <span class=\"red\">work for you.</span>","Your business deserves <span class=\"red\">more than a website.</span>"],["Sitios web que <span class=\"red\">trabajan para ti.</span>","Tu negocio merece <span class=\"red\">más que un sitio web.</span>"],["We build websites where customers can see your work, book a visit or request a quote.","We create custom digital experiences that elevate your brand, build customer trust and make it easier to book or request a quote."],["Creamos sitios donde tus clientes pueden ver tu trabajo, reservar o pedir una cotización.","Creamos experiencias digitales que fortalecen tu marca y facilitan las reservas y cotizaciones."],["Get a free quote","Request a free digital assessment"],["Pedir cotización gratis","Solicitar una evaluación digital gratuita"]]:
+        script = script.replace(original, revised)
     script = script.replace("IMAGES_JSON", "data.images").replace("QUERY_JSON", "data.query")
     script = script.replace("document.getElementById('az')", "parentElement.querySelector('#az')")
     fallback = '<div id="az"><p>Aztekk Digital · Las Cruces, NM</p><a href="https://aztekk-digital.streamlit.app/?classic=1" target="_top">Open classic site / Ver sitio clásico →</a></div>'
