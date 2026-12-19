@@ -86,9 +86,14 @@ html{background:#0a0a0c;color-scheme:dark}body{margin:0}#az .fallback{padding:4r
 #az .build,#az .plan{grid-template-columns:1fr}
 #az .tile{flex-basis:40%}
 #az .hero{grid-template-columns:1fr;padding:36px 0;gap:0}
-#az .stage{min-height:340px}
-#az .phone{position:absolute;transform:scale(.7) rotate(9deg)}
-#az .ping{left:10%;font-size:13px}
+#az .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;min-height:368px;padding:18px 0 10px}
+#az .phone{width:163px;height:290px;flex:none;border-width:5px;border-radius:27px;transform:rotate(7deg)}
+#az .phone img{object-position:50% 43%}
+#az .phone:after{width:49px;left:calc(50% - 24.5px);height:11px;top:8px}
+#az .phone div{padding:39px 10px 13px;font-size:20px}
+#az .phone b{font-size:11px;padding:7px;margin-top:8px}
+#az .ping{position:relative;top:auto;left:auto;transform:none;font-size:12px;padding:9px 12px;gap:8px;max-width:94%}
+#az .ping i{font-size:14px;padding:3px 7px}
 #az .nav .links{display:none}
 }
 @media(max-width:640px){
@@ -103,7 +108,6 @@ html{background:#0a0a0c;color-scheme:dark}body{margin:0}#az .fallback{padding:4r
 #az .inside,#az .cover{padding:17px}
 #az .cover{min-height:195px}
 #az section{padding:38px 0}
-#az .ping{left:2%}
 #az h1{font-size:clamp(41px,11.5vw,61px)}
 #az .sticky{font-size:13px;padding:11px 16px}
 }
