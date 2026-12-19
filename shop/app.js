@@ -79,10 +79,10 @@ function accents(){
 
 function updatePageDescription(){
 const doc=root.ownerDocument;
-doc.title=tr('Aztekk Digital | Websites for Las Cruces Businesses','Aztekk Digital | Sitios web para negocios en Las Cruces');
+doc.title=tr('Aztekk Digital | Websites for Small Businesses','Aztekk Digital | Sitios web para pequeños negocios');
 let meta=doc.head.querySelector('meta[name="description"]');
 if(!meta){meta=doc.createElement('meta');meta.name='description';doc.head.append(meta)}
-meta.content=tr('Aztekk Digital builds mobile-friendly websites for local businesses in Las Cruces, NM. Explore live demos, website pricing, and Google & Maps setup.','Aztekk Digital crea sitios web para negocios locales en Las Cruces, Nuevo México. Explora ejemplos, precios y configuración de Google y Maps.');
+meta.content=tr('Aztekk Digital builds mobile-friendly websites for small businesses across the U.S. Explore interactive demos, website pricing, and Google & Maps setup.','Aztekk Digital crea sitios web para pequeños negocios en todo EE. UU. Explora ejemplos interactivos, precios y configuración de Google y Maps.');
 }
 function layout(){
 updatePageDescription();
@@ -92,7 +92,7 @@ root.innerHTML=`<div class="wrap">
 <nav class="links"><a href="#start-here">${tr('Examples','Ejemplos')}</a><a href="#solutions">${tr('Services','Servicios')}</a><a href="#pricing">${tr('Pricing','Precios')}</a><a href="#contact">${tr('Contact','Contacto')}</a></nav>
 <button class="mobilemenu" data-nav aria-expanded="false" aria-controls="mobilelinks">${tr('Menu','Menú')} ☰</button><button class="lang" id="language">${tr('Español','English')}</button></header>
 <nav class="mobilelinks" id="mobilelinks" hidden>${link('start-here',tr('Examples','Ejemplos'),'alt')}${link('solutions',tr('Services','Servicios'),'alt')}${link('pricing',tr('Pricing','Precios'),'alt')}${link('contact',tr('Contact','Contacto'),'alt')}</nav>
-<div class="hero"><div><div class="ey">${tr('Web design','Diseño web')} &nbsp; / &nbsp; Las Cruces, NM</div>
+<div class="hero"><div><div class="ey">${tr('Web design across the U.S.','Diseño web en todo EE. UU.')}</div>
 <h1>${tr('Websites that <span class="red">work for you.</span>','Sitios web que <span class="red">trabajan para ti.</span>')}</h1>
 <p>${tr('We build websites where customers can see your work, book a visit or request a quote.','Creamos sitios donde tus clientes pueden ver tu trabajo, reservar o pedir una cotización.')}</p>
 <div class="links hero-actions">${link('start-here',tr('Explore examples','Ver ejemplos'))}${link('contact',tr('Get a free quote','Pedir cotización gratis'),'alt')}</div>
@@ -146,8 +146,8 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <details><summary>${tr('Add features (extras only)','Añadir funciones adicionales')}</summary>${checks([...features,'Automation or AI|Automatización o IA','Analytics|Análisis'],'addon',extras)}</details>
 <label>${tr('Monthly support','Soporte mensual')}<select id="support">${opts(['None|Sin soporte','Maintenance|Mantenimiento','Ongoing improvements|Mejoras continuas'],monthly)}</select></label></div>
 <div class="panel"><div class="ey">${tr('Setup estimate','Estimado inicial')}</div><div id="estimate" aria-live="polite"></div><div id="breakdown"></div><small>${tr('Estimates exclude taxes, hosting and third-party fees. We confirm scope and pricing with you before starting.','Los estimados excluyen impuestos, alojamiento y servicios externos. Confirmamos el precio antes de empezar.')}</small><div class="links"><a class="btn" href="#contact" data-quote="estimate">${tr('Discuss this estimate','Consultar este estimado')}</a><button class="alt" id="save">${tr('Save estimate','Guardar estimado')}</button><div id="saveExport" hidden></div></div></div></div></details></section>
-<section id="contact" class="grid"><div>${section(tr('Free concept / Las Cruces','Diseño gratis / Las Cruces'),tr('Let’s build yours.','Vamos a crearlo.'))}
-<p>${tr('Tell us what you need. We’ll review it and confirm the scope and price before you commit.','Cuéntanos qué necesitas. Revisamos tu solicitud y confirmamos el alcance y precio antes de que te comprometas.')}</p>
+<section id="contact" class="grid"><div>${section(tr('Free initial concept','Propuesta inicial gratis'),tr('Let’s build yours.','Vamos a crearlo.'))}
+<p>${tr('Based in Las Cruces, NM, we work remotely with businesses across the U.S. Tell us what you need and we’ll confirm the scope and price before you commit.','Con sede en Las Cruces, Nuevo México, trabajamos a distancia con negocios de todo EE. UU. Cuéntanos qué necesitas y confirmaremos el alcance y el precio antes de que te comprometas.')}</p>
 <small>${tr('No payment required.','No necesitas pagar.')}</small>
 </div><div class="panel"><h3>${tr('Tell us about your project','Cuéntanos sobre tu proyecto')}</h3><form id="request" class="quote"><label>${tr('Business name','Tu negocio')}<input id="contactName" maxlength="52" value="${safe(name)}"></label>
 <label>${tr('What can we help you with?','¿En qué podemos ayudarte?')}<textarea id="idea" rows="3" maxlength="500">${safe(idea)}</textarea></label>
@@ -162,7 +162,7 @@ ${[['Business websites','Sitios web','Show your work, prices and contact details
 <div id="delivery" role="status" aria-live="polite"></div>
 <button type="button" class="alt" id="newQuote" hidden>${tr('Start a new request','Iniciar otra solicitud')}</button></form>
 </div></section>
-<footer class="row"><span>▲ AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</span><button id="seasonSwitch"></button></footer>
+<footer class="row"><span>▲ AZTEKK DIGITAL &nbsp; / &nbsp; ${tr('Based in Las Cruces, NM','Con sede en Las Cruces, NM')}</span><button id="seasonSwitch"></button></footer>
 <a class="btn sticky" href="#contact" hidden>${tr('Free concept','Diseño gratis')}</a></div>`;
 intro=false;finishSeason();paint();sync();showTile();observe();
 }
@@ -286,7 +286,7 @@ catch{const ta=document.createElement('textarea');ta.readOnly=true;ta.value=valu
 function guide(){
 const page=`<!doctype html><html lang="${es?'es':'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aztekk Digital | ${tr('Services','Servicios')}</title>
 <style>*{box-sizing:border-box}body{color:#161619;max-width:900px;margin:0 auto;font:16px/1.45 Arial;padding:5%}header{background:#101012;color:white;border-bottom:6px solid #fa4036;padding:26px}h1{font-size:clamp(34px,5vw,58px);line-height:1;letter-spacing:-.05em;margin:25px 0 8px}em{color:#ff5143;font-style:normal}article{border-bottom:1px solid #ccc;padding:12px 0;break-inside:avoid}p{margin:3px 0}aside{padding:18px 0}a{color:#a7281b}strong{float:right}@media print{body{padding:0;font-size:12px}header{background:white;color:black;padding:12px 0}article{padding:8px 0}}</style>
-<header><b><em>▲</em> AZTEKK DIGITAL &nbsp; / &nbsp; LAS CRUCES, NM</b><h1>${tr('Your website, your way.','Tu sitio a tu manera.')}</h1>${tr('Starter website from $149 · Free initial concept','Sitio inicial desde $149 · Primera propuesta gratis')}</header>
+<header><b><em>▲</em> AZTEKK DIGITAL &nbsp; / &nbsp; ${tr('Web design across the U.S.','Diseño web en todo EE. UU.')}</b><h1>${tr('Your website, your way.','Tu sitio a tu manera.')}</h1>${tr('Starter website from $149 · Free initial concept','Sitio inicial desde $149 · Primera propuesta gratis')}</header>
 <nav class="mobilelinks" id="mobilelinks" hidden>${link('start-here',tr('Examples','Ejemplos'),'alt')}${link('solutions',tr('Services','Servicios'),'alt')}${link('pricing',tr('Pricing','Precios'),'alt')}${link('contact',tr('Contact','Contacto'),'alt')}</nav>
 ${services.map((v,j)=>`<article><strong>${tr('From','Desde')} $${serviceRates[j]}</strong><b>${split(v)}</b><p>${split(info[j])}</p></article>`).join('')}
 <aside>${tr('Starting prices in USD for limited scopes. Hosting, tax and third-party fees are separate. Ask for a written quote.','Precios iniciales en USD según el alcance. Alojamiento, impuestos y cargos externos aparte. Solicita una cotización.')}</aside>

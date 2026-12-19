@@ -4,7 +4,7 @@ from urllib.parse import urlencode, quote
 
 import streamlit as st
 
-st.set_page_config(page_title="Aztekk Digital | Websites for Las Cruces Businesses", page_icon="🔺", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Aztekk Digital | Websites for Small Businesses", page_icon="🔺", layout="wide", initial_sidebar_state="collapsed")
 st.set_option("client.toolbarMode", "minimal")
 
 # Keep the original native controls available for clients with restricted scripts.
@@ -472,9 +472,9 @@ def render_sales():
     </style>
     <section class="pitch">
       <div>
-        <div class="ad-kicker">WEB DESIGN &nbsp; / &nbsp; LAS CRUCES, NM</div>
+        <div class="ad-kicker">WEB DESIGN &nbsp; / &nbsp; AVAILABLE ACROSS THE U.S.</div>
         <h1>Still booking<br><span>in DMs?</span></h1>
-        <p>Give customers one link to see your prices, place an order or book a time. We build custom websites for local businesses.</p>
+        <p>Give customers one link to see your prices, place an order or book a time. Based in Las Cruces, NM, we build custom websites for small businesses across the U.S.</p>
         <div class="azlinks"><a href="#start-here">Try a demo ↓</a><a href="#contact">Get a free concept ↗</a></div>
         <small>Starter sites from $149 · Preview your idea for free</small>
       </div>
@@ -490,7 +490,7 @@ def render_sales():
     )
     with overview:
         st.html("""
-        <section class="sales-section"><div class="ad-kicker">FOUNDING CLIENT PACKAGES</div><h2>Start small. Build what matters.</h2><p>Affordable introductory rates for local businesses. No mandatory monthly plan.</p></section>
+        <section class="sales-section"><div class="ad-kicker">FOUNDING CLIENT PACKAGES</div><h2>Start small. Build what matters.</h2><p>Affordable introductory rates for small businesses. No mandatory monthly plan.</p></section>
         <div class="launch-grid">
           <article class="launch-card"><small>01 / STARTER</small><h3>Online presence</h3><div class="launch-price">$149–$199</div><p>One mobile-friendly page, services, contact links and one revision.</p></article>
           <article class="launch-card featured"><small>02 / GROWTH</small><h3>Business growth</h3><div class="launch-price">From $299</div><p>Up to three pages and one simple booking-link, loyalty or inquiry workflow. Two revisions.</p></article>
