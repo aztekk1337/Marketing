@@ -13,7 +13,7 @@ const fields = new Set(allowedKeys);
 const numberFields = new Set(['quote','deposit','other']);
 const baseline = {
   'Cache-Control':'private, no-store', 'X-Robots-Tag':'noindex, nofollow',
-  'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer'
+  'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'same-origin'
 };
 const json = (data, status=200, extra={}) => Response.json(data,{status,headers:{...baseline,...extra}});
 const cookieName='__Host-aztekk_hq';
