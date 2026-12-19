@@ -283,8 +283,7 @@ st.html("""
 """)
 
 def invite(label, body):
-    query = urlencode({"subject":"Aztekk Digital — free concept", "body":"Hi Aztekk Digital, I'd like a free concept.\n\n" + body}, quote_via=quote)
-    st.html(f'<div class="azmail"><a href="mailto:ssmmy101@gmail.com?{escape(query)}">{escape(label)} ↗</a></div>')
+    st.link_button(label, "https://aztekkdigital.com/#contact")
 
 def render_demo():
     with st.container(key="demo-chooser"):
@@ -588,20 +587,11 @@ def render_sales():
                 st.download_button("Download estimate", estimate_summary, file_name="aztekk-project-estimate.txt", mime="text/plain", type="primary", width="stretch")
 
     st.html('<section class="sales-section" id="contact"><div class="ad-kicker">FREE WEBSITE CONCEPT</div><h2>See your business here.</h2><p>Tell us what you do and what customers should be able to do on your site. We’ll sketch out a concept before you commit to a build.</p></section>')
-    inquiry = st.text_area("Your business and idea", placeholder="I run a food truck in Las Cruces. I want customers to order ahead.", max_chars=500, key="inquiry")
-    invite("Start my email", inquiry.strip() or "My business is ... and I’d like customers to ...")
-    st.caption("Email opens a draft for you to review and send.")
+    st.link_button("Request a free quote", "https://aztekkdigital.com/#contact")
     with st.expander("What’s included in the free concept?"):
         st.write("A proposed design and customer flow for your business. Development, hosting and third-party services are separate. We agree on the scope and price before building.")
     with st.expander("Can I keep my current booking system?"):
         st.write("Send us your existing booking link. We can review how it fits your new site and quote any additional integration work.")
-    st.html("""
-    <div class="contact-grid" aria-label="Contact Aztekk Digital">
-      <a class="contact-card" href="mailto:ssmmy101@gmail.com?subject=Aztekk%20Digital%20-%20Project%20Inquiry">
-        <span class="contact-label">EMAIL</span><strong>ssmmy101@gmail.com</strong><span class="contact-action">Send an email ↗</span>
-      </a>
-    </div>
-    """)
     st.html('<footer class="ad-foot"><span>AZTEKK DIGITAL · LAS CRUCES, NEW MEXICO</span><span>INDEPENDENT SOFTWARE & TECHNOLOGY</span></footer>')
 
 

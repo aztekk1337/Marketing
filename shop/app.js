@@ -42,11 +42,10 @@ const pricingCards=()=>[0,1,2].map(k=>'<article class="plan-card"><h3>'+split(pa
 ][k]+'</p><a class="plan-link" data-package="'+k+'" href="#estimate-tools">'+tr('Estimate this option','Calcular esta opción')+'</a></article>').join('');
 const range=([a,b])=>a===b?money(a):money(a)+'–'+money(b);
 let reply='',customer='',pending=false,notice='',success=false,include=false,acceptedRef='',unconfirmed=false,seoRequested=false;
-// Public form ID issued by Web3Forms. Empty keeps the verified delivery route.
+// Public form ID issued by Web3Forms. The private recipient is configured at the provider.
 const web3Key='cc3f8fc7-ad6a-42f3-ba0e-e122a1519cd4';
-const useWeb3=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(web3Key);
-const provider=useWeb3?'Web3Forms':'FormSubmit';
-const endpoint=useWeb3?'https://api.web3forms.com/submit':'https://formsubmit.co/ajax/ssmmy101@gmail.com';
+const provider='Web3Forms';
+const endpoint='https://api.web3forms.com/submit';
 const themes=[
  ['frost','#a5dcff','M12 1v22M1 12h22M5 5l14 14M5 19L19 5M9 4l3 3 3-3M9 20l3-3 3 3'],
  ['heart','#ff95b3','M12 21C9 18 2 13 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 5-7 10-10 13Z'],
@@ -259,16 +258,13 @@ if(!idea.trim()&&!seoRequested&&!(include&&(demoChosen||(estimateChosen&&estimat
 const message=brief();
 const refCode='AZ-'+Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
 const subject='Aztekk Digital | Quote request';
-const payload=useWeb3?{access_key:web3Key,subject,from_name:'Aztekk Digital',name:customer,email:reply,message,reference:refCode}:{name:customer,email:reply,message,reference:refCode, _subject:'Aztekk Digital | Quote request',_template:'table',_url:'https://aztekk-digital.streamlit.app/'};
+const payload={access_key:web3Key,subject,from_name:'Aztekk Digital',name:customer,email:reply,message,reference:refCode};
 const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),120000);
 const slow=setTimeout(()=>{notice=tr('Waiting for confirmation. Keep this page open and submit only once.','Esperando confirmación. Mantén abierta esta página y envía la solicitud solo una vez.');delivery()},8000);
 pending=true;notice='';delivery();
 try{
 const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:ac.signal});
 const answer=await res.json();
-if(!useWeb3&&/activat|confirm your/i.test(answer.message||'')){
-notice=tr('The quote form is temporarily unavailable. Please try again later.','El formulario de cotización no está disponible por el momento. Intenta más tarde.');return
-}
 if(!res.ok||!(answer.success===true||answer.success==='true'))throw Error('Unconfirmed');
 success=true;acceptedRef=refCode;
 }catch{
@@ -294,7 +290,7 @@ const page=`<!doctype html><html lang="${es?'es':'en'}"><meta charset="utf-8"><m
 <nav class="mobilelinks" id="mobilelinks" hidden>${link('start-here',tr('Examples','Ejemplos'),'alt')}${link('solutions',tr('Services','Servicios'),'alt')}${link('pricing',tr('Pricing','Precios'),'alt')}${link('contact',tr('Contact','Contacto'),'alt')}</nav>
 ${services.map((v,j)=>`<article><strong>${tr('From','Desde')} $${serviceRates[j]}</strong><b>${split(v)}</b><p>${split(info[j])}</p></article>`).join('')}
 <aside>${tr('Starting prices in USD for limited scopes. Hosting, tax and third-party fees are separate. Ask for a written quote.','Precios iniciales en USD según el alcance. Alojamiento, impuestos y cargos externos aparte. Solicita una cotización.')}</aside>
-<b><a href="https://aztekk-digital.streamlit.app/?lang=${es?'es':'en'}">${tr('Try the demos','Ver ejemplos')}</a> · <a href="mailto:ssmmy101@gmail.com">ssmmy101@gmail.com</a></b></html>`;
+<b><a href="https://aztekk-digital.streamlit.app/?lang=${es?'es':'en'}">${tr('Try the demos','Ver ejemplos')}</a></b></html>`;
 const box=$('#guidebox');
 if(!box.hidden){box.hidden=true;$('#guide').setAttribute('aria-expanded','false');return}
 box.innerHTML='<div class="panel"><h3>Aztekk Digital • '+tr('Services','Servicios')+'</h3><p>'+tr('Websites from $149 · Free initial concept','Sitios desde $149 · Primera propuesta gratis')+'</p>'+services.map((v,j)=>'<p><b>'+split(v)+' · '+tr('From','Desde')+' $'+serviceRates[j]+'</b><br>'+split(info[j])+'</p>').join('')+'<a class="btn" download="Aztekk-Digital-'+(es?'Servicios':'Services')+'.html">'+tr('Save HTML guide','Guardar guía HTML')+'</a></div>';
@@ -303,7 +299,7 @@ box.querySelector('.panel').insertAdjacentHTML('beforeend',' <button class="alt"
 box.hidden=false;$('#guide').setAttribute('aria-expanded','true');$('#guide').scrollIntoView({block:'start'});
 }
 function download(value,key){
-const box=$('#'+key+'Export'),text='Aztekk Digital · Las Cruces, NM\n'+value+'\nssmmy101@gmail.com';
+const box=$('#'+key+'Export'),text='Aztekk Digital · Las Cruces, NM\n'+value+'\nhttps://aztekkdigital.com/';
 box.hidden=false;box.style.width='100%';
 box.innerHTML='<label>'+tr('Your summary','Tu resumen')+'<textarea rows="5" readonly></textarea></label><div class="links"><button class="btn" data-export="'+key+'">'+tr('Copy summary','Copiar resumen')+'</button><a class="alt" download="Aztekk-'+key+'.txt">'+tr('Download TXT','Descargar TXT')+'</a></div><small role="status" id="'+key+'Status"></small>';
 box.querySelector('textarea').value=text;
@@ -359,7 +355,7 @@ if(b.id==='newQuote'){
 if('index' in d||'step' in d){switchTo('index'in d?+d.index:i+(+d.step));return}
 if(d.color){$('#tone').value=d.color;$('#tone').dispatchEvent(new Event('input',{bubbles:true}));return}
 if(b.id==='guide')return guide();
-if(b.id==='copyguide')return copy(['Aztekk Digital · Las Cruces, NM',...services.map((v,k)=>split(v)+' · '+tr('From','Desde')+' $'+serviceRates[k]+' — '+split(info[k])),tr('Estimates exclude taxes, hosting and external fees.','Estimados sin impuestos, alojamiento ni tarifas externas.'),'ssmmy101@gmail.com'].join('\n'),'#guideStatus');
+if(b.id==='copyguide')return copy(['Aztekk Digital · Las Cruces, NM',...services.map((v,k)=>split(v)+' · '+tr('From','Desde')+' $'+serviceRates[k]+' — '+split(info[k])),tr('Estimates exclude taxes, hosting and external fees.','Estimados sin impuestos, alojamiento ni tarifas externas.'),'https://aztekkdigital.com/'].join('\n'),'#guideStatus');
 if(d.export)return copy($('#'+d.export+'Export textarea').value,'#'+d.export+'Status');
 if(b.id==='priceSelected'){
  estimateChosen=true;demoChosen=true;$('#estimate-tools').open=true;
