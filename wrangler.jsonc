@@ -1,9 +1,27 @@
 {
   "name": "aztekkdigital",
   "compatibility_date": "2026-12-18",
+  "main": "./hq/worker.mjs",
   "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./static-site",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/admin",
+      "/admin/*"
+    ]
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "keep_vars": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aztekk-hq",
+      "database_id": "8db0bf01-4ea4-4a79-b247-6617f4c26e7e"
+    }
+  ]
 }
