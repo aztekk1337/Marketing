@@ -1,0 +1,10 @@
+# Aztekk Digital HQ — Cloudflare Worker integration
+Private client dashboard adapted from the supplied starter. The public site in static-site/ is unchanged. Do not merge this branch into cloudflare-static until all steps below are verified. The HTML is part of the Worker bundle, not available as a static asset.
+
+1. Enable Cloudflare Zero Trust Access only on an authorized plan. Create one self-hosted app for the exact /admin path and its child paths plus /api/admin and its child paths on aztekkdigital.com, all sharing one application audience. Policy: only the verified owner email, no bypass rules. Use email one-time PIN (no public registration). Do not protect the homepage or quote form.
+2. Create a dedicated D1 database in the same account, apply hq/schema.sql and configure the D1 binding DB in Wrangler with the real database identifier. This branch includes no live database ID.
+3. Set the Worker runtime variables ACCESS_TEAM, ACCESS_AUD and ADMIN_EMAIL in Cloudflare, not in this public repository. Keep workers.dev and preview URLs disabled for the release. The Worker separately validates the signed Access assertion and rejects alternate hosts. It never serves HQ if configuration is missing.
+4. Review using a separately protected test deployment and a test DB (change the allowed hostname there to the exact test host before deploying). Verify signed-out behavior for the UI and API, owner login, mobile screens, create/edit/reload/export, printing and logout. Confirm / and the checkout-free quote request are still public. Do not submit a production quote as a test without authorization.
+5. After those checks, merge the reviewed branch. Repeat a signed-out check and have the owner verify sign-in before entering real client information.
+
+Local verification: node --test hq/worker.test.mjs. Tests use synthetic identity and client data. The first release tracks records manually; it does not change public quote delivery or import customer data. Printable receipts and invoices are drafts for manual review; payments are not processed here.
