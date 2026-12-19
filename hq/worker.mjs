@@ -32,6 +32,11 @@ const loginPage=(status=200,msg='')=>new Response(`<!doctype html><html lang="en
 }});
 const nowSeconds=()=>Math.floor(Date.now()/1000);
 function sameOrigin(request,url){return request.headers.get('Origin')===url.origin;}
+function sameOriginApi(request,url) {
+  if (request.headers.has('Origin')) return sameOrigin(request,url);
+  if (request.headers.get('Sec-Fetch-Site')!=='same-origin') return false;
+  try { return new URL(request.headers.get('Referer')).origin===url.origin; } catch { return false; }
+}
 async function allowedAttempt(env,now){
   const window=Math.floor(now/60);
   const row=await env.DB.prepare('INSERT INTO hq_login_limit (id,window,attempts) VALUES (1,?,1) ON CONFLICT(id) DO UPDATE SET window=excluded.window,attempts=CASE WHEN hq_login_limit.window=excluded.window THEN hq_login_limit.attempts+1 ELSE 1 END WHERE hq_login_limit.window<>excluded.window OR hq_login_limit.attempts<30 RETURNING attempts').bind(window).first();
@@ -112,7 +117,7 @@ export async function handle(request,env){
       return json(results.map(r=>JSON.parse(r.data)));
     }
     if(request.method!=='POST')return json({error:'Method not allowed'},405,{Allow:'GET, POST'});
-    if(request.headers.get('Origin')!==url.origin||request.headers.get('X-Aztekk-Admin')!=='1')
+    if(!sameOriginApi(request,url)||request.headers.get('X-Aztekk-Admin')!=='1')
       return json({error:'Invalid origin'},403);
     if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')??''))return json({error:'Unsupported media'},415);
     const raw=await readBody(request);
