@@ -17,12 +17,75 @@ def showroom():
     script = (folder / "app.js").read_text(encoding="utf-8")
     args = {k: st.query_params[k][:50] for k in ("demo", "lang") if k in st.query_params}
     photos = json.loads((folder / "images.json").read_text(encoding="utf-8"))
-    # Streamlit-only positioning experiment; shared showroom assets remain unchanged.
-    for original, revised in [["Web design across the U.S.","Independent digital growth agency · Nationwide"],["Diseño web en todo EE. UU.","Agencia de crecimiento digital · Todo EE. UU."],["Websites that <span class=\"red\">work for you.</span>","Your business deserves <span class=\"red\">more than a website.</span>"],["Sitios web que <span class=\"red\">trabajan para ti.</span>","Tu negocio merece <span class=\"red\">más que un sitio web.</span>"],["We build websites where customers can see your work, book a visit or request a quote.","We create custom digital experiences that elevate your brand, build customer trust and make it easier to book or request a quote."],["Creamos sitios donde tus clientes pueden ver tu trabajo, reservar o pedir una cotización.","Creamos experiencias digitales que fortalecen tu marca y facilitan las reservas y cotizaciones."],["Get a free quote","Request a free digital assessment"],["Pedir cotización gratis","Solicitar una evaluación digital gratuita"]]:
-        script = script.replace(original, revised)
-    # Concept portfolio experiment, scoped to Streamlit.
-    for original, revised in [["Apex Auto Spa","Blackline Auto Studio"],["Adobe Works","Ironwood Outdoor Co."],["Interactive showroom / 09","Selected work / 09 concept projects"],["Galería interactiva / 09","Galería / 09 proyectos conceptuales"],["See your business here.","Explore what your business could become."],["Pick a business to try a sample site.","Explore fictional brand concepts. Try a booking, order or quote without sending a real request."],["Elige un negocio para probar un sitio de ejemplo.","Explora marcas ficticias y prueba reservas, pedidos o cotizaciones."],["tr('SAMPLE','EJEMPLO')","tr('DESIGN CONCEPT','CONCEPTO DE DISEÑO')"],["<div class=\"cover\"><img src=\"${images[a[3]]}\" alt=\"\"><span class=\"stamp\">","<div class=\"cover concept-cover concept-${i}\"><img src=\"${images[a[3]]}\" alt=\"\"><span class=\"stamp\">"]]:
-        script = script.replace(original, revised)
+    # Streamlit preview only. Keep the shared Cloudflare template intact.
+    script = script.replace("Apex Auto Spa", "Blackline Auto Studio").replace("Adobe Works", "Ironwood Outdoor Co.")
+    script = script.replace('class="cover"><img src="${images[a[3]]}"', 'class="cover concept-cover concept-${i}"><img src="${images[a[3]]}"')
+    for old, new in [
+        ("Web design across the U.S.", "Las Cruces, NM · Serving the U.S."),
+        ("Diseño web en todo EE. UU.", "Las Cruces, NM · Todo EE. UU."),
+        ("Websites that <span class=\"red\">work for you.", "Give them a reason <span class=\"red\">to book."),
+        ("Sitios web que <span class=\"red\">trabajan para ti.", "Dales un motivo <span class=\"red\">para reservar."),
+        ("We build websites where customers can see your work, book a visit or request a quote.", "We build small business websites that show your work and make it easy to book, call or get a quote."),
+        ("Interactive showroom / 09", "01 / Interactive demos"),
+        ("Galería interactiva / 09", "01 / Demos interactivas"),
+        ("See your business here.", "Try it as a customer."),
+        ("Imagina tu negocio aquí.", "Prueba el sitio como cliente."),
+        ("Pick a business to try a sample site.", "Choose a fictional business and try a booking, order or quote. Nothing gets sent."),
+        ("Elige un negocio para probar un sitio de ejemplo.", "Elige un negocio ficticio y prueba una reserva, un pedido o una cotización. No se envía nada."),
+        ("section(tr('Services','Servicios')", "section(tr('02 / Services','02 / Servicios')"),
+        ("Starting prices','Precios iniciales", "04 / Pricing','04 / Precios"),
+        ("Know where pricing starts.", "Compare starting prices."),
+        ("Free initial concept','Propuesta inicial gratis", "06 / Free initial concept','06 / Propuesta inicial gratis"),
+    ]:
+        script = script.replace(old, new)
+    if '<section id="solutions">' in script and '<section id="start-here">' in script and '<section id="pricing">' in script:
+        first, rest = script.split('<section id="solutions">', 1)
+        services, rest = rest.split('<section id="start-here">', 1)
+        demos, rest = rest.split('<section id="pricing">', 1)
+        script = first + '<section id="start-here">' + demos + '<section id="solutions">' + services + """
+<section id="process">
+${section(tr('03 / Process','03 / Proceso'),tr('From your photos to launch.','De tus fotos al lanzamiento.'))}
+<div class="steps">
+<article><h3>${tr('Share your work','Comparte tu trabajo')}</h3><p>${tr('Send your photos, services and the link you use for bookings.','Envíanos tus fotos, servicios y enlace de reservas.')}</p></article>
+<article><h3>${tr('Review the design','Revisa el diseño')}</h3><p>${tr('Open the preview on your phone and tell us what to change.','Abre la vista previa en tu celular y dinos qué cambiar.')}</p></article>
+<article><h3>${tr('Go live','Publica tu sitio')}</h3><p>${tr('Once you approve, we connect your domain and check the links and forms.','Con tu aprobación, conectamos tu dominio y probamos los enlaces y formularios.')}</p></article>
+</div></section>
+<section id="pricing">""" + rest
+        script = script.replace('<section id="contact"', """
+<section id="faq">
+${section(tr('05 / FAQ','05 / Preguntas frecuentes'),tr('Before you start.','Antes de empezar.'))}
+<details><summary>${tr('Can I keep my booking system?','¿Puedo conservar mi sistema de reservas?')}</summary><p>${tr('Yes. We can link your site to your existing booking page, including Square.','Sí. Podemos enlazar tu sitio con tu página de reservas actual, incluso si usas Square.')}</p></details>
+<details><summary>${tr('Do I have to be in New Mexico?','¿Tengo que estar en Nuevo México?')}</summary><p>${tr('We work remotely with businesses across the U.S.','Trabajamos a distancia con negocios de todo Estados Unidos.')}</p></details>
+<details><summary>${tr('What could cost extra?','¿Qué puede costar más?')}</summary><p>${tr('Hosting, third-party fees and optional features can change the total. We confirm the price with you before work begins.','El alojamiento, los servicios externos y las funciones opcionales pueden cambiar el total. Confirmamos el precio contigo antes de empezar.')}</p></details>
+</section>
+<section id="contact" """.rstrip(), 1)
+    css += """
+#az .hero{padding-block:clamp(42px,6vw,92px);gap:32px}
+#az .hero>div{min-width:0}
+#az .hero h1{line-height:1.02;text-wrap:balance}
+#az .hero h1 .red{display:block;font-family:Georgia,serif;font-style:italic;letter-spacing:-.045em}
+#az .wrap>section{padding-block:clamp(64px,8vw,120px);position:relative}
+#az :is(#start-here,#process,#faq){background:#141418;box-shadow:0 0 0 100vmax #141418;clip-path:inset(0 -100vmax)}
+#az section>.ey::before{content:"";display:inline-block;width:32px;height:2px;background:var(--r);vertical-align:middle;margin-right:12px}
+#az section>h2{margin:16px 0 32px;text-wrap:balance;line-height:1.08}
+#az .rail{margin-top:20px}
+#az .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+#az .steps article{padding-top:24px;border-top:2px solid #87332f}
+#az .steps h3{font-size:24px;margin:0 0 12px}
+#az #faq details{border-bottom:1px solid #39393f;padding:20px 0;margin:0}
+#az #faq summary{font-size:18px;cursor:pointer}
+#az #faq p{max-width:65ch}
+#az #local-seo,#az #estimate-tools{margin-top:32px}
+@media(max-width:760px){
+#az .steps{grid-template-columns:1fr;gap:20px}
+#az .hero-actions{display:grid;grid-template-columns:1fr;gap:12px}
+#az .hero-actions a{justify-content:center;text-align:center}
+#az .hero{grid-template-columns:minmax(0,1fr);gap:20px}
+#az .wrap>section{padding-block:56px}
+#az section>h2{font-size:clamp(32px,9vw,44px);margin-bottom:24px}
+#az #contact{gap:32px}
+}
+"""
     css += "\n#az .concept-cover.concept-1{min-height:300px;background:#101216;border-bottom:4px solid #65dfff} #az .concept-cover.concept-1 img{filter:brightness(.65) contrast(1.15)} #az .concept-cover.concept-1 h3{font-style:italic;text-transform:uppercase;letter-spacing:-.06em} #az .concept-cover.concept-4{min-height:290px;background:#29392b;border-bottom:6px solid #ddc49d} #az .concept-cover.concept-4 h3{font-family:Georgia,serif;letter-spacing:-.04em} #az .concept-cover.concept-3{border-bottom:5px solid #ffb4ce} #az .concept-cover.concept-6{border-bottom:5px solid #ffad76} @media(max-width:600px){#az .concept-cover.concept-1,#az .concept-cover.concept-4{min-height:220px}}\n"
     script = script.replace("IMAGES_JSON", "data.images").replace("QUERY_JSON", "data.query")
     script = script.replace("document.getElementById('az')", "parentElement.querySelector('#az')")
