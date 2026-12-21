@@ -23,11 +23,27 @@ export function sanitizeAtlas(data,asset,now=Date.now()){
     .map(({time_ms,value})=>({time_ms,value})).sort((a,b)=>a.time_ms-b.time_ms);
   const live=index.status==='fresh'&&fresh(index.source_ms)&&index.source_ms<=now&&now-index.source_ms<=3000&&
     fresh(index.value)&&index.value>0&&series.at(-1)?.time_ms===index.source_ms&&series.at(-1)?.value===index.value;
+  const close=Date.parse(market.close),open=Date.parse(market.open);
+  if(!(open<=now&&now<close&&close-open===900000))return null;
   const raw=experimental?.yes;
-  return {mode:'live',asset,target,series,status:live?'fresh':'waiting',ticker:market.ticker,
+  const yes=live&&fresh(raw)&&raw>=0&&raw<=1?raw:null;
+  const b=data.book,book={};
+  const recent=t=>fresh(t)&&t<=now&&t>=now-3000;
+  if(live&&recent(b?.time)){
+    book.ttl=3000-(now-b.time);
+    for(const key of ['yes_bid','no_bid','yes_ask','no_ask'])
+      if(fresh(b[key])&&b[key]>=0&&b[key]<=1)book[key]=b[key];
+    if(recent(b.volume_time)&&fresh(b.volume)&&b.volume>=0){
+      book.volume=b.volume;book.ttl=Math.min(book.ttl,3000-(now-b.volume_time));
+    }
+  }
+  const lean=yes!==null&&['YES','NO','NEUTRAL','WEAK YES','WEAK NO'].includes(experimental.lean)?experimental.lean:null;
+  const reversal=yes!==null&&data.transport!=='rest'&&typeof experimental.reversal==='string'&&/^[a-zA-Z -]{1,60}$/.test(experimental.reversal)?experimental.reversal:null;
+  return {mode:'live',asset,target,series,book,lean,reversal,remaining:close-now,
+    warmup:Number.isInteger(experimental?.warmup)?experimental.warmup:null,status:live?'fresh':'waiting',ticker:market.ticker,
     observed_at_ms:data.observed_at_ms,source_ms:live?index.source_ms:null,
-    valid_for_ms:live?Math.max(0,3000-(now-index.source_ms)):0,
-    value:live?index.value:null,yes:live&&fresh(raw)&&raw>=0&&raw<=1?raw:null,
+    valid_for_ms:live?Math.max(0,Math.min(close-now,3000-(now-index.source_ms))):0,
+    value:live?index.value:null,yes,
     transport:data.transport==='rest'?'rest':'websocket'};
 }
 async function readJson(response){
