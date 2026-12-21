@@ -126,6 +126,7 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  const js=await (await req('/admin/atlas/atlas.js')).text();
  assert.doesNotThrow(()=>new Script(js));
  assert.doesNotMatch(js,/streamlit\.app|createElement\('iframe'\)/);
+ assert.ok(js.includes("by('diagnostics').hidden=!live||spot;"));
  assert.match(js,/watchAssets=\{BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'\}/);
  assert.match(js,/fetch\('\/admin\/atlas\/live\?asset='\+asset/);
 });
