@@ -10,6 +10,27 @@ export function atlasHost(env){
     return {origin:url.origin,key};
   }catch{return null;}
 }
+const leviExchanges=new Set(['Kalshi','Coinbase','Kraken']);
+export function sanitizeLeviathan(shadow,now){
+ if(shadow?.mode!=='shadow'||shadow.forecast_weight!==0||!Array.isArray(shadow.sources))return null;
+ const names=new Set();
+ const sources=[];
+ for(const r of shadow.sources.slice(0,3)){
+  if(!leviExchanges.has(r?.exchange)||names.has(r.exchange))continue;
+  names.add(r.exchange);
+  const left=Math.min(finite(r.valid_for_ms)??0,3000-(now-r.source_ms));
+  if(r.status!=='fresh'||!fresh(r.source_ms)||r.source_ms>now||!(left>0)){
+   sources.push({exchange:r.exchange,status:'waiting',valid_for_ms:0});continue;
+  }
+  const five=r.windows?.['5'];
+  const identity=['Possible seller absorption','Possible buyer absorption'];
+  sources.push({exchange:r.exchange,status:'fresh',source_ms:r.source_ms,valid_for_ms:left,
+   unit:r.exchange==='Kalshi'?'contracts':'USD notional',
+   delta:finite(five?.delta),buy:finite(five?.buy),sell:finite(five?.sell),large_count:finite(r.large_count),
+   absorption:identity.includes(r.absorption)?r.absorption:null,exhaustion:short(r.exhaustion,80),divergence:r.divergence===true});
+ }
+ return {mode:'shadow',forecast_weight:0,sources};
+}
 function fresh(value){return typeof value==='number'&&Number.isFinite(value);}
 export function sanitizeAtlas(data,asset,now=Date.now()){
   const {index,experimental,market}=data??{};
@@ -43,7 +64,7 @@ export function sanitizeAtlas(data,asset,now=Date.now()){
     warmup:Number.isInteger(experimental?.warmup)?experimental.warmup:null,status:live?'fresh':'waiting',ticker:market.ticker,
     observed_at_ms:data.observed_at_ms,source_ms:live?index.source_ms:null,
     valid_for_ms:live?Math.max(0,Math.min(close-now,3000-(now-index.source_ms))):0,
-    value:live?index.value:null,yes,
+    value:live?index.value:null,yes,leviathan:sanitizeLeviathan(data.leviathan,now),
     transport:data.transport==='rest'?'rest':'websocket'};
 }
 async function readJson(response){
