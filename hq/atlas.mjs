@@ -4,13 +4,20 @@ export const atlasPages = new Set(['/admin/atlas', root, root+'index.html']);
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/atlas.js" defer></script></head>
-<body><main>
+<body><div class="atlas-atmosphere" aria-hidden="true"><img id="themeImage" alt="" hidden></div><main>
 <nav aria-label="Workspace"><a href="/admin/">← Aztekk HQ</a><span>OWNER WORKSPACE</span></nav>
 <div class="modes"><button id="quick" aria-pressed="true">Quick chart</button><button id="full" aria-pressed="false">Full Atlas</button></div>
 <section id="workspace" hidden aria-label="Atlas terminal"><header><div><p class="eyebrow">CRIMSON PROTOCOL</p><h1>Atlas <em>Terminal</em></h1><p class="intro">Native market scanner</p></div><span class="tag">PRIVATE HQ</span></header>
-<aside>Official Oracle index prices. A delayed quote stays visible with its timestamp, but never generates a live estimate.</aside>
+<aside id="terminalNote">Official Oracle index prices. Delayed prices never generate live estimates.</aside>
+<div class="modes" aria-label="Terminal view"><button id="oracleTab" type="button" aria-pressed="true">Oracle scanner</button><button id="financeTab" type="button" aria-pressed="false">Finance 15m</button><button id="fomoTab" type="button" aria-pressed="false">FOMO Radar</button></div>
 <div id="scanner" class="scan-grid" aria-label="Oracle markets"></div>
-<section class="card parity"><h2>Still in the old Atlas</h2><p class="intro">Finance 15m, FOMO Radar, paper positions, and saved history have not moved here yet. Their existing data is unchanged.</p>
+<section id="finance" hidden aria-label="Finance 15m">
+<div class="controls"><label>Financial series<select id="financeSeries" disabled><option>Loading markets…</option></select></label><label>View<select id="financeMode"><option value="contracts">Active contracts</option><option value="results">Recent results</option></select></label></div>
+<p id="financeState" class="intro" role="status"></p><div id="financeRows" class="scan-grid"></div></section>
+<section id="fomo" hidden aria-label="FOMO Radar">
+<div class="controls"><label>Pool filter<select id="fomoFilter"><option value="all">All Solana pools</option><option value="pump">Pump-related pools</option><option value="candidate">Screen matches</option></select></label></div>
+<p id="fomoState" class="intro" role="status"></p><div id="fomoRows" class="scan-grid"></div></section>
+<section class="card parity"><h2>Still in the old Atlas</h2><p class="intro">Paper positions, saved history and model research tools have not moved here yet. Their existing data is unchanged.</p>
 <p><a href="https://projecy-atlas-vxdappvgjypyhjhqr8pl4t5.streamlit.app/" target="_blank" rel="noopener noreferrer">Open old Atlas separately ↗</a></p></section>
 <footer>Atlas HQ · Read-only · No trade execution</footer></section>
 <div id="quickView"><header><div><p class="eyebrow"><span class="signal"></span> CRIMSON PROTOCOL</p><h1>Project <em>Atlas</em></h1><p class="intro">Kalshi market forecasts</p></div><span class="tag">PRIVATE HQ</span></header>
@@ -32,11 +39,13 @@ const html = `<!doctype html>
 <article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book">—</p></article>
 </section>
 <footer>Atlas HQ · Read-only · No trade execution</footer></div>
+<details class="appearance"><summary>Atlas appearance</summary><label>Private background <input id="themeFile" type="file" accept="image/png,image/gif,image/webp"></label><p id="themeStatus" class="intro" role="status">PNG, GIF or WebP, up to 750 KB. Saved only in this private dashboard.</p></details>
 </main></body></html>`;
 
 const css = `
-[hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}.scan-price{font:700 1.25rem ui-monospace,monospace}.scan-grid p{font-size:.81rem}.scan-grid button{min-height:42px;border-radius:10px;border:1px solid #633247;background:#2d1723;color:#ffe5ee;padding:8px 12px;cursor:pointer}.scan-grid button:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.parity{margin-top:12px}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
+[hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}.scan-price{font:700 1.25rem ui-monospace,monospace}.scan-grid p{font-size:.81rem}.scan-grid button{min-height:42px;border-radius:10px;border:1px solid #633247;background:#2d1723;color:#ffe5ee;padding:8px 12px;cursor:pointer}.scan-grid button:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.parity{margin-top:12px}.scan-grid p{overflow-wrap:anywhere}.scan-grid details summary{cursor:pointer}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
 
+.atlas-atmosphere{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 8% 70%,#240b27 0%,transparent 56%),radial-gradient(ellipse at 90% 0%,#3e0c23 0%,transparent 48%),#09070b;pointer-events:none;overflow:hidden}.atlas-atmosphere img{width:100%;height:100%;object-fit:cover;object-position:37% 48%;opacity:.29;filter:sepia(.28) saturate(.76) contrast(1.15);animation:atlas-drift 19s ease-in-out infinite alternate}.atlas-atmosphere:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0e0711a0,#08070bbb 58%,#101929c9),repeating-linear-gradient(0deg,transparent 0 5px,#4ef0ff10 6px 7px);box-shadow:inset 0 0 180px #040307}main{position:relative;z-index:1}.appearance{margin:18px 0;color:#f1bdcc;font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance summary{cursor:pointer}.appearance input{font:inherit;max-width:100%}@keyframes atlas-drift{from{transform:scale(1.01) translate3d(0,0,0)}to{transform:scale(1.08) translate3d(1%,1%,0)}}@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.atlas-atmosphere img[data-animated=true]{visibility:hidden}}
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#09070b;color:#f8ecf0;--muted:#b9a5b2;--line:#3c2733;--red:#ff647f;--green:#5ce0c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 89% 0%,#360b20,transparent 45%),#09070b;min-height:100vh}main{max-width:1010px;margin:auto;padding:18px clamp(15px,4vw,44px)}nav,header,.chart-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{padding:12px 0 21px;border-bottom:1px solid var(--line);font-size:.82rem;color:var(--muted);letter-spacing:.04em}a{color:#ff8ca1;text-underline-offset:4px}header{margin:27px 0 20px}h1{font-size:clamp(2.45rem,8vw,4.5rem);line-height:1;margin:.2rem 0;letter-spacing:-.06em}em{font-style:normal;color:var(--red)}.eyebrow,.tag{font:700 .72rem ui-monospace,monospace;letter-spacing:.12em;color:#ff93a5;margin:0}.signal{display:inline-block;width:7px;height:7px;background:var(--red);border-radius:50%;box-shadow:0 0 12px #eb446c}.tag{display:inline-block;background:#34212d;border:1px solid #71394d;padding:8px 10px;border-radius:999px;white-space:nowrap}.intro,.feed p,article p,footer{color:var(--muted)}.intro{margin:.45rem 0 0}aside{background:#21121a;border:1px solid #633247;border-left:3px solid var(--red);border-radius:11px;padding:13px 14px;color:#f1c4d0;line-height:1.5}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.controls label{display:grid;gap:6px;flex:1 1 145px;font-size:.82rem;color:var(--muted)}select{width:100%;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#1b121b;font:inherit;color:#fff}a:focus-visible,select:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.card,article{border:1px solid var(--line);border-radius:16px;background:#130d15;padding:clamp(13px,3vw,24px);min-width:0}h2{font-size:1.3rem;margin:.25rem 0}.price{font:700 clamp(1.8rem,7vw,2.7rem) ui-monospace,monospace}.feed p{font-size:.8rem;margin:8px 0}.feed [data-tone=good]{color:var(--green);background:#15332e;border-color:#315f53}.feed [data-tone=warn]{color:#ffd6a0;background:#38251b;border-color:#634c2b}#chart{min-height:165px;margin-top:16px}#chart svg{display:block;width:100%;height:auto;overflow:visible}.grid{stroke:#3b2b36;stroke-width:1}.target{stroke:var(--red);stroke-dasharray:5 6;stroke-width:1.5}.line{fill:none;stroke:var(--green);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.fill{fill:url(#shade)}.point{fill:var(--green)}.axis{fill:#c9b0be;font:12px ui-monospace,monospace}.legend{display:flex;gap:16px;flex-wrap:wrap;margin:11px 0;color:var(--muted);font-size:.75rem}.legend i{display:inline-block;width:11px;height:3px;background:var(--green);vertical-align:middle;margin-right:4px}.legend span+span i{background:var(--red)}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.metrics h3{margin:.55rem 0}.metrics p:not(.eyebrow){font-size:.86rem;line-height:1.5;margin:.6rem 0 0}.meter{height:6px;background:#3c2534;border-radius:5px;overflow:hidden}.meter>div{height:100%;background:var(--green);width:0}footer{font-size:.75rem;padding:12px 0 24px}@media(max-width:520px){.metrics{grid-template-columns:1fr}.card{padding:12px}.chart-header{align-items:flex-start}.feed{margin-bottom:4px}h1{margin:.45rem 0}}
 `;
 
@@ -258,18 +267,109 @@ async function runScanner(){
  clearTimeout(deadline);
  if(scanController===ctl&&full&&!document.hidden)scanTimer=setTimeout(runScanner,2200);
 }
+let terminalView='oracle',financeCtl=null,financeTimer=null,financeCatalog=false;
+function nodeText(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
+function stopFinance(){clearTimeout(financeTimer);financeCtl?.abort();financeCtl=null;}
+function setTerminal(view){
+ terminalView=view;
+ for(const k of ['oracle','finance','fomo'])by(k+'Tab').setAttribute('aria-pressed',String(k===view));
+ by('scanner').hidden=view!=='oracle';by('finance').hidden=view!=='finance';by('fomo').hidden=view!=='fomo';
+ by('terminalNote').textContent=view==='finance'?'Kalshi Financials · Read-only quotes and finalized results. No forecast without a verified settlement reference.':view==='fomo'?'Solana discovery, not buy signals. This view never submits orders.':'Official Oracle index prices. Delayed prices never generate live estimates.';
+ stopScanner();stopFinance();stopFomo();
+ if(view==='finance')runFinance();else if(view==='fomo')runFomo();else runScanner();
+}
+function financeDate(s){return Number.isFinite(Date.parse(s))?new Date(s).toLocaleString():'—';}
+function money(v){return Number.isFinite(v)?(v*100).toFixed(1)+'¢':'—';}
+async function runFinance(clear=false){
+ if(!full||document.hidden||terminalView!=='finance')return;
+ stopFinance();const ctl=new AbortController();financeCtl=ctl;
+ if(clear)by('financeRows').replaceChildren();
+ async function read(q=''){
+  const r=await fetch('/admin/atlas/finance'+q,{signal:ctl.signal,cache:'no-store',credentials:'same-origin'});
+  if(r.status===401){location.assign('/admin/');throw Error();}
+  if(!r.ok)throw Error();
+  return r.json();
+ }
+ const timeout=setTimeout(()=>ctl.abort(),24000);
+ try{
+  const selector=by('financeSeries');
+  if(!financeCatalog){
+   by('financeState').textContent='Loading Kalshi Financials…';
+   const data=await read();if(financeCtl!==ctl)return;
+   const options=data.series.map(r=>{const e=nodeText('option',r.title+' · '+r.group);e.value=r.ticker;return e;});
+   if(!options.length){by('financeState').textContent='No 15-minute financial series available.';return;}
+   selector.replaceChildren(...options);selector.disabled=false;financeCatalog=true;
+  }
+  const series=selector.value, mode=by('financeMode').value;
+  if(!series)return;
+  const data=await read('?series='+encodeURIComponent(series)+'&view='+mode);if(financeCtl!==ctl)return;
+  const rows=data[mode]||[];
+  by('financeState').textContent=rows.length?'Source: Kalshi · '+(mode==='results'?'Finalized results':'REST snapshot, not a live stream'):'No '+(mode==='results'?'finalized results':'active 15-minute contracts')+' for this series.';
+  by('financeRows').replaceChildren(...rows.map(r=>{
+   const card=nodeText('article','');card.append(nodeText('h2',r.title||r.ticker));
+   if(mode==='results')card.append(nodeText('p','Outcome: '+(r.outcome||'—')),nodeText('p','Finalized: '+financeDate(r.finalized)),nodeText('p','Official value: '+(r.official_value||'—')));
+   else{
+    card.append(nodeText('p',r.status+' · '+financeDate(r.observed)),nodeText('p','YES '+money(r.yes_bid)+' / '+money(r.yes_ask)+' · NO '+money(r.no_bid)+' / '+money(r.no_ask)),nodeText('p','Closes: '+financeDate(r.close)));
+    if(r.method||r.rules){const more=nodeText('details','');more.append(nodeText('summary','Settlement rules'),nodeText('p',r.method),nodeText('p',r.reference),nodeText('p',r.rules),nodeText('p',r.secondary_rules));card.append(more);}
+   }
+   return card;
+  }));
+ }catch{if(financeCtl===ctl){by('financeRows').replaceChildren();by('financeState').textContent='Finance data unavailable. Retrying…';}}
+ finally{clearTimeout(timeout);if(financeCtl===ctl&&full&&!document.hidden)financeTimer=setTimeout(runFinance,15000);}
+}
+by('oracleTab').onclick=()=>setTerminal('oracle');by('financeTab').onclick=()=>setTerminal('finance');
+by('financeSeries').onchange=()=>runFinance(true);by('financeMode').onchange=()=>runFinance(true);
+let fomoCtl=null,fomoTimer=null,fomoExpire=null;
+function stopFomo(){clearTimeout(fomoTimer);clearTimeout(fomoExpire);fomoCtl?.abort();fomoCtl=null;by('fomoRows').replaceChildren();}
+async function runFomo(){
+ if(!full||document.hidden||terminalView!=='fomo')return;
+ stopFomo();const ctl=new AbortController();fomoCtl=ctl;const timeout=setTimeout(()=>ctl.abort(),14000);
+ by('fomoState').textContent='Discovering Solana pools…';
+ try{
+  const res=await fetch('/admin/atlas/fomo?filter='+encodeURIComponent(by('fomoFilter').value),{signal:ctl.signal,cache:'no-store',credentials:'same-origin'});
+  if(res.status===401){location.assign('/admin/');return;}
+  if(!res.ok)throw Error();
+  const data=await res.json();if(fomoCtl!==ctl)return;
+  by('fomoState').textContent=(data.status==='partial'?'Partial feed · ':'')+data.pools.length+' shown · '+data.counts.candidate+' screen matches · '+financeDate(data.as_of);
+  by('fomoRows').replaceChildren(...data.pools.map(r=>{
+   const card=nodeText('article','');const number=(v,s)=>Number.isFinite(v)?new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format(v)+s:'—';
+   card.append(nodeText('h2',r.name||'Solana pool'),nodeText('p',r.reason+' · '+r.source),nodeText('p','5m move: '+number(r.move,'%')+' · Liquidity: '+number(r.liquidity,' USD')),nodeText('p','Pool: '+r.address));
+   return card;
+  }));
+  fomoExpire=setTimeout(()=>{if(fomoCtl===ctl){by('fomoRows').replaceChildren();by('fomoState').textContent='Radar snapshot expired. Waiting for fresh results.';}},Math.max(0,90000-(Date.now()-Date.parse(data.as_of))));
+ }catch{if(fomoCtl===ctl)by('fomoState').textContent='No current Radar data. Retrying…';}
+ finally{clearTimeout(timeout);if(fomoCtl===ctl&&full&&!document.hidden)fomoTimer=setTimeout(runFomo,60000);}
+}
+by('fomoTab').onclick=()=>setTerminal('fomo');by('fomoFilter').onchange=()=>runFomo();
 function toggle(next){
  if(full===next)return;
  full=next;
  by('quickView').hidden=full;by('workspace').hidden=!full;
  by('quick').setAttribute('aria-pressed',String(!full));by('full').setAttribute('aria-pressed',String(full));
- if(full){pause('Paused');refresh();runScanner();}
- else{stopScanner();refresh();}
+ if(full){pause('Paused');refresh();setTerminal(terminalView);}
+ else{stopFomo();stopFinance();stopScanner();refresh();}
 }
 by('quick').onclick=()=>toggle(false);by('full').onclick=()=>toggle(true);
 by('scenario').addEventListener('change',refresh);
 by('range').addEventListener('change',refresh);
-document.addEventListener('visibilitychange',()=>{if(!full)refresh();else if(document.hidden)stopScanner();else runScanner();});
+document.addEventListener('visibilitychange',()=>{if(!full)refresh();else if(document.hidden){stopScanner();stopFinance();stopFomo();}else setTerminal(terminalView);});
+const themeImg=by('themeImage'),themeStatus=by('themeStatus');
+themeImg.onload=()=>{themeImg.hidden=false;};
+themeImg.onerror=()=>{themeImg.hidden=true;};
+themeImg.src='/admin/atlas/background';
+by('themeFile').onchange=async()=>{
+ const choice=by('themeFile').files?.[0];if(!choice)return;
+ if(choice.size>768000){themeStatus.textContent='Choose an image under 750 KB.';return;}
+ themeStatus.textContent='Saving the private background…';
+ try{
+  const r=await fetch('/admin/atlas/background',{method:'PUT',signal:AbortSignal.timeout(12000),credentials:'same-origin',headers:{'Content-Type':choice.type},body:choice});
+  if(r.status===401){location.assign('/admin/');return;}
+  if(!r.ok){const info=await r.json().catch(()=>null);throw Error(info?.error||'Background could not be saved.');}
+  const imgType=(await r.json()).type;themeImg.dataset.animated=String(imgType!=='image/png');themeImg.src='/admin/atlas/background?updated='+Date.now();themeStatus.textContent='Background saved to private Atlas HQ.';
+ }catch(e){themeStatus.textContent=e?.message||'Background could not be saved.';}
+};
+const media=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');
+if(media?.matches){themeImg.dataset.animated='true';}
 refresh();
 `;
 
@@ -288,7 +388,7 @@ function sample(key){
 
 export function serveAtlas(request,url,baseline,liveEnabled=false){
   const headers={...baseline,'X-Frame-Options':'DENY',
-    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
+    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return Response.json({error:'Method not allowed'},{status:405,headers:{...headers,Allow:'GET, HEAD'}});
   const deliver=(content,type,status=200)=>new Response(request.method==='HEAD'?null:content,{status,headers:{...headers,'Content-Type':type}});
   const path=url.pathname;

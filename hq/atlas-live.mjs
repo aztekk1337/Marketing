@@ -83,3 +83,69 @@ export async function serveAtlasLive(request,url,env,headers,fetcher=(address, i
   }catch{return json({error:controller.signal.aborted?'Live backend request timed out':'Could not reach live backend'},503);}
   finally{clearTimeout(deadline);}
 }
+
+const short=(v,n=180)=>typeof v==='string'?v.slice(0,n):'';
+const seriesId=/^KX[A-Z0-9]{1,40}15M$/;
+const contractId=/^KX[A-Z0-9-]{4,90}$/;
+const finite=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+const quote=v=>finite(v)===null||v<0||v>1?null:v;
+function seriesInfo(v){
+ if(!v||!seriesId.test(v.ticker??''))return null;
+ return {ticker:v.ticker,title:short(v.title),group:short(v.group),sources:Array.isArray(v.sources)?v.sources.slice(0,8).map(x=>short(x,100)):[]};
+}
+export function sanitizeFinance(data,now=Date.now()){
+ if(data?.schema!==1||data.mode!=='read-only'||!(data.updated_at_ms<=now+2000&&data.updated_at_ms>=now-20000))return null;
+ if(Array.isArray(data.series))return {series:data.series.slice(0,120).map(seriesInfo).filter(Boolean)};
+ const series=seriesInfo(data.series);if(!series)return null;
+ if(Array.isArray(data.contracts))return {series,contracts:data.contracts.slice(0,20).filter(r=>contractId.test(r?.ticker??'')&&Date.parse(r.open)<=now&&Date.parse(r.close)>now&&Date.parse(r.close)-Date.parse(r.open)===900000).map(r=>{
+   const useQuote=r.status==='REST snapshot'&&Date.parse(r.observed)>=now-15000&&Date.parse(r.observed)<=now+1000;
+   return {ticker:r.ticker,title:short(r.title),open:r.open,close:r.close,observed:short(r.observed,50),status:useQuote?'REST snapshot':'Quote unavailable',
+    yes_bid:useQuote?quote(r.yes_bid):null,yes_ask:useQuote?quote(r.yes_ask):null,no_bid:useQuote?quote(r.no_bid):null,no_ask:useQuote?quote(r.no_ask):null,
+    method:short(r.method,450),reference:short(r.reference,450),rules:short(r.rules,1800),secondary_rules:short(r.secondary_rules,1200)};
+ })};
+ if(Array.isArray(data.results))return {series,results:data.results.slice(0,12).filter(r=>contractId.test(r?.ticker??'')).map(r=>({ticker:r.ticker,outcome:short(r.outcome,35),closed:short(r.closed,50),finalized:short(r.finalized,50),official_value:short(r.official_value,120)}))};
+ if(data.book&&contractId.test(data.contract??'')){
+   const b=data.book, current=Date.parse(data.observed)>=now-15000&&Date.parse(data.observed)<=now+1000;
+   return {series,contract:data.contract,observed:short(data.observed,50),book:current?Object.fromEntries(['yes_bid','yes_ask','no_bid','no_ask'].map(k=>[k,quote(b[k])])):null};
+ }
+ return null;
+}
+export async function serveAtlasFinance(request,url,env,headers,fetcher=fetch){
+ const out=(data,status)=>Response.json(data,{status,headers});
+ if(request.method!=='GET')return out({error:'Read-only endpoint'},405);
+ const entries=[...url.searchParams], opts=new URLSearchParams(entries);
+ if(entries.length!==new Set(entries.map(([k])=>k)).size||entries.some(([k,v])=>!({series:seriesId,view:/^(contracts|results|book)$/,contract:contractId})[k]?.test?.(v))||
+   (entries.length&&!opts.has('series'))||(opts.has('contract')!==(opts.get('view')==='book')))return out({error:'Invalid finance request'},400);
+ const target=atlasHost(env);if(!target)return out({error:'Live backend not configured'},503);
+ const ctl=new AbortController(), deadline=setTimeout(()=>ctl.abort(),15000);
+ try{
+  const r=await fetcher(target.origin+'/v1/finance'+(entries.length?'?'+opts:''),{redirect:'manual',signal:ctl.signal,headers:{'X-Atlas-HQ-Service-Token':target.key,Accept:'application/json','Cache-Control':'no-store'}});
+  if(r.status===401||r.status===403)return out({error:'Backend authorization unavailable'},503);
+  if(!r.ok)return out({error:r.status===404?'No matching finance market':'Finance data unavailable'},r.status===404?404:503);
+  const data=sanitizeFinance(await readJson(r));
+  return data?out(data,200):out({error:'Finance data unavailable'},503);
+ }catch{return out({error:'Finance data unavailable'},503);}
+ finally{clearTimeout(deadline);}
+}
+
+export function sanitizeFomo(data,filter,now=Date.now()){
+ const age=now-Date.parse(data?.as_of);
+ if(!['ready','partial'].includes(data?.status)||data.filter!==filter||!(age>=-2000&&age<=90000)||!Array.isArray(data.pools))return null;
+ const counts={};for(const k of ['all','pump','candidate'])counts[k]=Number.isInteger(data.counts?.[k])&&data.counts[k]>=0?data.counts[k]:0;
+ const addr=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+ return {status:data.status,as_of:data.as_of,counts,pools:data.pools.slice(0,40).filter(v=>addr.test(v?.address??'')).map(v=>({name:short(v.name),address:v.address,source:short(v.source,40),reason:short(v.reason,65),move:finite(v.move),liquidity:finite(v.liquidity)}))};
+}
+export async function serveAtlasFomo(request,url,env,headers,fetcher=fetch){
+ const out=(data,status)=>Response.json(data,{status,headers});
+ if(request.method!=='GET')return out({error:'Read-only endpoint'},405);
+ const params=[...url.searchParams],filter=url.searchParams.get('filter')??'all';
+ if(params.length>1||params.some(([k])=>k!=='filter')||!['all','pump','candidate'].includes(filter))return out({error:'Invalid Radar filter'},400);
+ const target=atlasHost(env);if(!target)return out({error:'Live backend not configured'},503);
+ const ctl=new AbortController(),deadline=setTimeout(()=>ctl.abort(),9000);
+ try{
+  const r=await fetcher(target.origin+'/v1/fomo?filter='+filter,{redirect:'manual',signal:ctl.signal,headers:{'X-Atlas-HQ-Service-Token':target.key,Accept:'application/json','Cache-Control':'no-store'}});
+  if(!r.ok)return out({error:'No current Radar data'},503);
+  const data=sanitizeFomo(await readJson(r),filter);return data?out(data,200):out({error:'No current Radar data'},503);
+ }catch{return out({error:'No current Radar data'},503);}
+ finally{clearTimeout(deadline);}
+}
