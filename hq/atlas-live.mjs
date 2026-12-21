@@ -50,7 +50,7 @@ export async function serveAtlasLive(request,url,env,headers,fetcher=(address, i
     // Older Workers compatibility dates support manual redirect handling only.
     // Reject any redirect at the pinned origin rather than forwarding the token.
     const response=await fetcher(target.origin+'/v1/oracle?asset='+asset,{
-      headers:{Authorization:'Bearer '+target.key,Accept:'application/json','Cache-Control':'no-store'},
+      headers:{'X-Atlas-HQ-Service-Token':target.key,Accept:'application/json','Cache-Control':'no-store'},
       redirect:'manual',signal:controller.signal
     });
     if(response.status>=300&&response.status<400)
