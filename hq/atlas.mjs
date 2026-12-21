@@ -2,6 +2,30 @@ const root = '/admin/atlas/';
 export const atlasPaths = new Set(['/admin/atlas', root, root+'index.html', root+'atlas.css', root+'atlas.js', root+'spot', root+'snapshot']);
 export const atlasPages = new Set(['/admin/atlas', root, root+'index.html']);
 
+// Visualization only: 5s buckets of observed index ticks, not exchange OHLC bars.
+export function chartPivots(samples){
+  const buckets=new Map();
+  for(const {time_ms,value} of samples){
+    if(!Number.isFinite(time_ms)||!Number.isFinite(value)||value<=0)continue;
+    const t=Math.floor(time_ms/5000);
+    const b=buckets.get(t);
+    if(b){b.high=Math.max(b.high,value);b.low=Math.min(b.low,value);}
+    else buckets.set(t,{high:value,low:value});
+  }
+  const last=samples.at(-1);
+  let support=null,resistance=null;
+  if(!last||!Number.isFinite(last.time_ms)||!Number.isFinite(last.value))return {support,resistance};
+  const newest=Math.floor(last.time_ms/5000);
+  for(const [t,b] of buckets){
+    if(t+1>=newest)continue; // Do not confirm against an unfinished right-hand bucket.
+    const left=buckets.get(t-1),right=buckets.get(t+1);
+    if(!left||!right)continue; // Never bridge a missing bucket.
+    if(b.low<=last.value&&b.low<left.low&&b.low<right.low&&(support===null||b.low>support))support=b.low;
+    if(b.high>=last.value&&b.high>left.high&&b.high>right.high&&(resistance===null||b.high<resistance))resistance=b.high;
+  }
+  return {support,resistance};
+}
+
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/atlas.js" defer></script></head>
 <body><div class="atlas-atmosphere" aria-hidden="true"><img id="themeImage" alt="" hidden></div><main>
@@ -30,6 +54,7 @@ const html = `<!doctype html>
 <div class="chart-header"><div><p class="eyebrow"><span id="pair">BTC / USD</span></p><h2 id="chartHeading">Kalshi · 15m</h2><strong id="price" class="price">—</strong><div id="age"></div></div><div class="feed"><span id="status" class="tag">LOADING</span><p id="source">Preview data</p></div></div>
 <div id="chart" role="img" aria-label="Sample BTC index chart"></div>
 <div id="legend" class="legend"><span><i></i> Sample index</span><span><i></i> Example target</span></div>
+<div id="levelTools" class="level-tools" hidden><label><input type="checkbox" id="levels" checked> Pivot levels</label><div id="levelLegend"></div><p class="intro">Chart only · Swing highs and lows from observed official index ticks in 5-second buckets. Not forecast inputs.</p></div>
 <p id="movement" class="intro"></p>
 </section>
 <section class="metrics" aria-label="Oracle outputs">
@@ -45,6 +70,7 @@ const html = `<!doctype html>
 </main></body></html>`;
 
 const css = `
+.level-tools{margin-top:10px}.level-tools label{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#f8ecf0}.level-tools input{width:18px;height:18px}.level-tools p{margin:6px 0}.level-tools #levelLegend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.9rem}.pivot-support,.pivot-resistance{fill:none;stroke-width:1.8;vector-effect:non-scaling-stroke}.pivot-support{stroke:#75baff;stroke-dasharray:7 4}.pivot-resistance{stroke:#f6c46b;stroke-dasharray:2 4}.level-support{color:#9bcbff}.level-resistance{color:#ffd898}
 [hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}.scan-price{font:700 1.25rem ui-monospace,monospace}.scan-grid p{font-size:.81rem}.scan-grid button{min-height:42px;border-radius:10px;border:1px solid #633247;background:#2d1723;color:#ffe5ee;padding:8px 12px;cursor:pointer}.scan-grid button:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.parity{margin-top:12px}.scan-grid p{overflow-wrap:anywhere}.scan-grid details summary{cursor:pointer}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
 
 .atlas-atmosphere{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 8% 70%,#240b27 0%,transparent 56%),radial-gradient(ellipse at 90% 0%,#3e0c23 0%,transparent 48%),#09070b;pointer-events:none;overflow:hidden}.atlas-atmosphere img{width:100%;height:100%;object-fit:cover;object-position:37% 48%;opacity:.29;filter:sepia(.28) saturate(.76) contrast(1.15);animation:atlas-drift 19s ease-in-out infinite alternate}.atlas-atmosphere:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0e0711a0,#08070bbb 58%,#101929c9),repeating-linear-gradient(0deg,transparent 0 5px,#4ef0ff10 6px 7px);box-shadow:inset 0 0 180px #040307}main{position:relative;z-index:1}.appearance{margin:18px 0;color:#f1bdcc;font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance summary{cursor:pointer}.appearance input{font:inherit;max-width:100%}@keyframes atlas-drift{from{transform:scale(1.01) translate3d(0,0,0)}to{transform:scale(1.08) translate3d(1%,1%,0)}}@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.atlas-atmosphere img[data-animated=true]{visibility:hidden}}
@@ -52,6 +78,7 @@ const css = `
 `;
 
 const js = `
+${chartPivots.toString()}
 const by=id=>document.getElementById(id);
 const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2});
 const ns='http://www.w3.org/2000/svg';
@@ -62,10 +89,24 @@ function node(name,attrs={},label){
   if(label!==undefined)el.textContent=label;
   return el;
 }
-let historyPoints=new Map();
+let historyPoints=new Map(), lastChart=null;
 function draw(s){
-  const values=s.series.filter(p=>Number.isFinite(p.value)).slice(-Number(by('range').value));
-  const timed=s.mode==='live'&&values.length&&values.every(p=>Number.isFinite(p.time_ms));
+  lastChart=s;
+  const windowSeconds=Number(by('range').value);
+  const series=s.series.filter(p=>Number.isFinite(p.value));
+  const timed=s.mode==='live'&&series.length&&series.every(p=>Number.isFinite(p.time_ms));
+  const end=timed?series.at(-1).time_ms:s.spot?series.at(-1)?.time:null;
+  const values=timed||s.spot?series.filter(p=>end-(timed?p.time_ms:p.time)<windowSeconds*1000):series.slice(-windowSeconds);
+  const levelsVisible=!!timed&&by('levels').checked;
+  const {support,resistance}=levelsVisible?chartPivots(values):{support:null,resistance:null};
+  by('levelTools').hidden=s.mode!=='live'||!!s.spot;
+  const legend=by('levelLegend');
+  legend.hidden=!by('levels').checked;
+  legend.replaceChildren();
+  for(const [label,v,color] of [['Support',support,'support'],['Resistance',resistance,'resistance']]){
+    if(v!==null){const el=document.createElement('span');el.className='level-'+color;el.textContent=label+' '+dollars.format(v);legend.append(el);}
+  }
+  if(levelsVisible&&support===null&&resistance===null)legend.textContent='No confirmed pivots in this window.';
   const lo=Math.min(s.target,...values.map(p=>p.value))-7, hi=Math.max(s.target,...values.map(p=>p.value))+7;
   const x=i=>timed?446-434*(values.at(-1).time_ms-values[i].time_ms)/(1000*Number(by('range').value)):s.spot?446-434*(values.at(-1).time-values[i].time)/(1000*Number(by('range').value)):12+i*434/Math.max(1,values.length-1),y=v=>12+(hi-v)*145/(hi-lo);
   const svg=node('svg',{viewBox:'0 0 540 181','aria-hidden':'true'});
@@ -73,6 +114,7 @@ function draw(s){
   grad.append(node('stop',{offset:'0%','stop-color':'#5ce0c2','stop-opacity':.3}),node('stop',{offset:'100%','stop-color':'#5ce0c2','stop-opacity':0}));defs.append(grad);svg.append(defs);
   for(let i=0;i<4;i++){const v=hi-(hi-lo)*i/3, yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'grid'}), node('text',{x:455,y:yp+4,class:'axis'},dollars.format(v)));}
   if(!s.spot){const targetY=y(s.target);svg.append(node('line',{x1:12,x2:446,y1:targetY,y2:targetY,class:'target'}));}
+  for(const [v,style] of [[support,'support'],[resistance,'resistance']])if(v!==null){const yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'pivot-'+style}));}
   if(values.length){
     const groups=[[]];
     values.forEach((p,i)=>{
@@ -85,7 +127,7 @@ function draw(s){
     svg.append(node('text',{x:12,y:176,class:'axis'},timed?new Date(values[0].time_ms).toLocaleTimeString():s.spot?new Date(values[0].time).toLocaleTimeString():'-'+(values.length-1)+'s'),node('text',{x:446,y:176,'text-anchor':'end',class:'axis'},s.spot||s.mode==='live'?'latest':'sample end'));
   }
   by('chart').replaceChildren(svg);
-  by('chart').setAttribute('aria-label',s.spot?'Coinbase BTC/USD spot chart':s.label+' chart, target '+dollars.format(s.target)+', '+values.length+' points.');
+  by('chart').setAttribute('aria-label',s.spot?'Coinbase BTC/USD spot chart':(held?'Last known':s.label)+' chart, target '+dollars.format(s.target)+', '+values.length+' points.');
 }
 function render(s){
   const live=s.mode==='live';
@@ -167,7 +209,7 @@ setInterval(()=>{
 },1000);
 function clearReading(reason){
  clearFlow();
- historyPoints.clear();remember(0);ticker='';closeAt=0;
+ historyPoints.clear();ticks=[];lastChart=null;by('levelTools').hidden=true;remember(0);ticker='';closeAt=0;
  resetContract();
  by('price').textContent=by('prob').textContent='—';
  by('bar').style.width='0%';by('chart').replaceChildren();
@@ -206,7 +248,7 @@ async function refresh(){
  if(ticks.at(-1)?.time>sample.time)throw Error();
  if(!ticks.length||ticks.at(-1).time<sample.time)ticks.push({value:sample.price,time:sample.time});
  ticks=ticks.filter(p=>p.time>=sample.time-90000);
- const series=ticks.filter(p=>p.time>=sample.time-1000*Number(by('range').value));
+ const series=ticks;
  remember(sample.time);by('price').textContent=dollars.format(sample.price);
  by('status').textContent='SPOT';by('status').dataset.tone='good';
  by('source').textContent='Coinbase · '+new Date(sample.time).toLocaleTimeString();
@@ -224,7 +266,7 @@ async function refresh(){
       for(const p of sample.series)if(Number.isFinite(p.time_ms))historyPoints.set(p.time_ms,p);
       const end=Math.max(stamp,...historyPoints.keys());
       for(const t of historyPoints.keys())if(end-t>=90000)historyPoints.delete(t);
-      if(historyPoints.size)sample.series=[...historyPoints.values()].filter(p=>end-p.time_ms<1000*Number(by('range').value)).sort((a,b)=>a.time_ms-b.time_ms);
+      if(historyPoints.size)sample.series=[...historyPoints.values()].sort((a,b)=>a.time_ms-b.time_ms);
       closeAt=Date.now()+sample.remaining-(performance.now()-started);
       drawFlow(sample.leviathan,performance.now()-started);
       if(!valid||sample.source_ms<stamp){
@@ -377,7 +419,7 @@ function toggle(next){
 }
 by('quick').onclick=()=>toggle(false);by('full').onclick=()=>toggle(true);
 by('scenario').addEventListener('change',refresh);
-by('range').addEventListener('change',refresh);
+for(const id of ['range','levels'])by(id).addEventListener('change',()=>{if(lastChart)draw(lastChart);});
 document.addEventListener('visibilitychange',()=>{if(!full)refresh();else if(document.hidden){stopScanner();stopFinance();stopFomo();}else setTerminal(terminalView);});
 const themeImg=by('themeImage'),themeStatus=by('themeStatus');
 themeImg.onload=()=>{themeImg.hidden=false;};
@@ -439,3 +481,4 @@ async function spotPrice(headers){
  }catch{return out({error:'Coinbase spot feed unavailable. Retrying…'},503)}
  finally{clearTimeout(timer)}
 }
+
