@@ -228,7 +228,8 @@ async function refresh(){
  if(full)return;
   const mode=by('scenario').value,spot=mode==='spot',live=['live','eth','sol','xrp'].includes(mode)||spot;
  const asset=spot||mode==='live'||!live?'BTC':mode.toUpperCase();by('pair').textContent=asset+(spot?' / USD':' / INDEX');
- if(lastMode!==mode){clearTimeout(expires);clearReading('Connecting…');}
+ if(lastMode!==mode){clearTimeout(expires);clearReading('Connecting…');clearDiagnostics();}
+ by('diagnostics').hidden=!live||spot;
  lastMode=mode;
  by('legend').style.display=spot?'none':'';
  by('legend').firstElementChild.lastChild.textContent=live?' Official index':' Sample index';
