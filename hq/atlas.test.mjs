@@ -4,7 +4,7 @@ import {createHmac,createHash} from 'node:crypto';
 import {Script} from 'node:vm';
 import {atlasBackground} from './atlas-background.mjs';
 import { handle } from './worker.mjs';
-import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance } from './atlas-live.mjs';
+import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan } from './atlas-live.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -182,4 +182,13 @@ test('wallpaper accepts signed-origin PNG only, stores bytes and never leaks to 
  const response=await atlasBackground(new Request(url),db,{'Cache-Control':'private, no-store'},false);
  assert.equal(response.headers.get('content-type'),'image/png');
  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),img);
+});
+
+test('Leviathan shadow does not alter probability and drops expired tape data',()=>{
+ const now=Date.now(),source={exchange:'Kalshi',status:'fresh',source_ms:now-1900,valid_for_ms:3000,large_count:2,windows:{5:{delta:99}},raw:'not forwarded'};
+ const r=sanitizeLeviathan({mode:'shadow',forecast_weight:0,sources:[source,{...source,exchange:'Kraken',source_ms:now-4000}]},now);
+ assert.equal(r.forecast_weight,0);assert.equal(r.sources[0].valid_for_ms,1100);
+ assert.equal(r.sources[0].delta,99);assert.equal(r.sources[1].status,'waiting');
+ assert.ok(!JSON.stringify(r).includes('not forwarded'));
+ assert.equal(sanitizeLeviathan({mode:'shadow',forecast_weight:1,sources:[source]},now),null);
 });

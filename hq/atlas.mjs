@@ -38,7 +38,9 @@ const html = `<!doctype html>
 <article><p class="eyebrow">CONTRACT CLOSE</p><h3 id="clock">—</h3><p id="gap"></p></article>
 <article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book">—</p></article>
 </section>
-<footer>Atlas HQ · Read-only · No trade execution</footer></div>
+<section id="leviathan" class="card parity" hidden aria-label="Leviathan shadow">
+<h2>Leviathan</h2><p class="intro">Trade flow and pressure · Shadow only. Not part of Oracle’s probability.</p><div class="scan-grid" id="leviathanRows"></div>
+</section><footer>Atlas HQ · Read-only · No trade execution</footer></div>
 <details class="appearance"><summary>Atlas appearance</summary><label>Private background <input id="themeFile" type="file" accept="image/png,image/gif,image/webp"></label><p id="themeStatus" class="intro" role="status">PNG, GIF or WebP, up to 750 KB. Saved only in this private dashboard.</p></details>
 </main></body></html>`;
 
@@ -120,6 +122,28 @@ function contract(s,elapsed){
  }
 }
 let full=false, stamp=0, held=false, ticker='', closeAt=0;
+const flowTimers=new Set();
+function clearFlow(){
+ for(const t of flowTimers)clearTimeout(t);
+ flowTimers.clear();by('leviathan').hidden=true;by('leviathanRows').replaceChildren();
+}
+function drawFlow(flow,elapsed){
+ clearFlow();
+ if(!flow?.sources?.length||flow.mode!=='shadow')return;
+ by('leviathan').hidden=false;
+ const fmt=v=>Number.isFinite(v)?new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(v):'—';
+ for(const row of flow.sources){
+  const cell=nodeText('article',''),title=nodeText('h3',row.exchange),line=nodeText('p','Waiting for fresh trade flow');
+  cell.append(title,line);by('leviathanRows').append(cell);
+  const ttl=row.valid_for_ms-elapsed;
+  if(row.status!=='fresh'||!(ttl>0))continue;
+  line.textContent='5s net flow: '+fmt(row.delta)+' '+row.unit+' · Large trades: '+fmt(row.large_count);
+  const detail=nodeText('p',[row.absorption,row.exhaustion,row.divergence?'Flow/price divergence':null].filter(Boolean).join(' · '));
+  if(detail.textContent)cell.append(detail);
+  const t=setTimeout(()=>{flowTimers.delete(t);line.textContent='Waiting for fresh trade flow';detail.remove();},ttl);
+  flowTimers.add(t);
+ }
+}
 function age(){
  by('age').textContent=stamp?(held?'Last known · ':'As of ')+new Date(stamp).toLocaleTimeString()+' · '+Math.max(0,Math.floor((Date.now()-stamp)/1000))+'s ago':'';
 }
@@ -142,6 +166,7 @@ setInterval(()=>{
  else age();
 },1000);
 function clearReading(reason){
+ clearFlow();
  historyPoints.clear();remember(0);ticker='';closeAt=0;
  resetContract();
  by('price').textContent=by('prob').textContent='—';
@@ -170,7 +195,7 @@ async function refresh(){
     if(res.status===401){location.assign('/admin/');return;}
     if(activeRequest!==controller)return;
     if(!res.ok){
-      clearTimeout(expires);if(live){pause('Retrying…');const problem=await res.json().catch(()=>null);if(activeRequest===controller)by('reason').textContent=typeof problem?.error==='string'?[problem.error,problem.reason].filter(Boolean).join(' · '):'Waiting for fresh market data.';return;}
+      clearTimeout(expires);if(live){clearFlow();pause('Retrying…');const problem=await res.json().catch(()=>null);if(activeRequest===controller)by('reason').textContent=typeof problem?.error==='string'?[problem.error,problem.reason].filter(Boolean).join(' · '):'Waiting for fresh market data.';return;}
       throw Error();
     }
     const sample=await res.json();
@@ -201,6 +226,7 @@ async function refresh(){
       for(const t of historyPoints.keys())if(end-t>=90000)historyPoints.delete(t);
       if(historyPoints.size)sample.series=[...historyPoints.values()].filter(p=>end-p.time_ms<1000*Number(by('range').value)).sort((a,b)=>a.time_ms-b.time_ms);
       closeAt=Date.now()+sample.remaining-(performance.now()-started);
+      drawFlow(sample.leviathan,performance.now()-started);
       if(!valid||sample.source_ms<stamp){
         const prev=sample.series.at(-1);
         if(prev&&prev.time_ms>stamp){
@@ -217,7 +243,7 @@ async function refresh(){
       if(valid)contract(sample,performance.now()-started);else resetContract();
       if(valid)expires=setTimeout(()=>pause('Waiting for another fresh tick.'),Math.max(0,sample.valid_for_ms-(performance.now()-started)));
     }
-  }catch(e){if(activeRequest===controller)pause('Feed unavailable. Retrying…');}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,spot?2500:held&&!stamp?4000:1000);}
+  }catch(e){if(activeRequest===controller){clearFlow();pause('Feed unavailable. Retrying…');}}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,spot?2500:held&&!stamp?4000:1000);}
 }
 const watchAssets={BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'};
 const scanCards={};
@@ -346,7 +372,7 @@ function toggle(next){
  full=next;
  by('quickView').hidden=full;by('workspace').hidden=!full;
  by('quick').setAttribute('aria-pressed',String(!full));by('full').setAttribute('aria-pressed',String(full));
- if(full){pause('Paused');refresh();setTerminal(terminalView);}
+ if(full){clearFlow();pause('Paused');refresh();setTerminal(terminalView);}
  else{stopFomo();stopFinance();stopScanner();refresh();}
 }
 by('quick').onclick=()=>toggle(false);by('full').onclick=()=>toggle(true);
