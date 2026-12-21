@@ -1,4 +1,5 @@
 import ui from './ui.mjs';
+import { atlasHost, serveAtlasLive } from './atlas-live.mjs';
 import { atlasPaths, atlasPages, serveAtlas } from './atlas.mjs';
 import { timingSafeEqual,createHmac,createHash,randomBytes } from 'node:crypto';
 const uiPaths = new Set(['/admin', '/admin/', '/admin/index.html']);
@@ -109,7 +110,8 @@ export async function handle(request,env){
       if(uiPaths.has(path)&&request.method==='HEAD')return new Response(null,{headers:baseline});
       return json({error:'Sign in required'},401);
     }
-    if(isAtlas)return atlasPaths.has(path)?serveAtlas(request,url,baseline):json({error:'Not found'},404);
+    if(path==='/admin/atlas/live')return await serveAtlasLive(request,url,env,baseline);
+    if(isAtlas)return atlasPaths.has(path)?serveAtlas(request,url,baseline,!!atlasHost(env)):json({error:'Not found'},404);
     if(uiPaths.has(path)){
       if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'Method not allowed'},405,{Allow:'GET, HEAD'});
       return new Response(request.method==='HEAD'?null:hqPage,{headers:{
