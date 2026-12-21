@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHmac,createHash} from 'node:crypto';
 import {Script} from 'node:vm';
 import { handle } from './worker.mjs';
+import { atlasHost,sanitizeAtlas,serveAtlasLive } from './atlas-live.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -63,10 +64,10 @@ test('browser controls update the chart, range, fallback label and stale estimat
   const mock=()=>({textContent:'',style:{},dataset:{},value:'',attrs:{},children:[],
     setAttribute(k,v){this.attrs[k]=v;},append(...children){this.children.push(...children);},
     replaceChildren(...children){this.children=children;},addEventListener(event,cb){this[event]=cb;}});
-  const doc={getElementById(id){if(!cells.has(id))cells.set(id,mock());return cells.get(id);},createElementNS(){return mock();}};
+  const doc={addEventListener(){},getElementById(id){if(!cells.has(id))cells.set(id,mock());return cells.get(id);},createElementNS(){return mock();}};
   const get=doc.getElementById.bind(doc);
   get('scenario').value='socket';get('range').value='60';
-  const context={document:doc,AbortController,fetch:async path=>req(path),location:{assign(){assert.fail('session should be present');}}};
+  const context={document:doc,AbortController,setTimeout,clearTimeout,performance,fetch:async path=>req(path),location:{assign(){assert.fail('session should be present');}}};
   const pending=new Script(awaitedJs).runInNewContext(context);
   await pending;
   assert.equal(get('prob').textContent,'YES 62% · NO 38%');
@@ -78,4 +79,28 @@ test('browser controls update the chart, range, fallback label and stale estimat
   get('scenario').value='stale';await get('scenario').change();
   assert.equal(get('prob').textContent,'—');
   assert.match(get('movement').textContent,/held/);
+});
+
+test('live proxy allowlists HTTPS and discards stale values', async()=>{
+  const origin="https://aztekk-fixture.onrender.com";
+  const privateEnv={ATLAS_HQ_BACKEND_ORIGIN:origin,ATLAS_HQ_SERVICE_TOKEN:"fake-only-token-1234567890-1234567890"};
+  assert.equal(atlasHost({...privateEnv,ATLAS_HQ_BACKEND_ORIGIN:"http://aztekk-fixture.onrender.com"}),null);
+  assert.equal(atlasHost({...privateEnv,ATLAS_HQ_BACKEND_ORIGIN:"https://aztekk-fixture.onrender.com.example/"}),null);
+  assert.equal((await req('/admin/atlas/live',{signed:false})).status,401);
+  const now=Date.now();
+  const snap={schema:1,mode:"live",asset:"BTC",transport:"rest",observed_at_ms:now-500,
+    market:{asset:"BTC",ticker:"KXBTC15M-FIXTURE",target:"45000"},experimental:{yes:.62},
+    index:{status:"fresh",source_ms:now-1500,value:45030,series:[{time_ms:now-1500,value:45030}]}};
+  assert.equal(sanitizeAtlas(snap,"BTC",now).yes,.62);
+  const stale={...snap,index:{...snap.index,source_ms:now-3501}};
+  assert.equal(sanitizeAtlas(stale,"BTC",now).yes,null);
+  const url=new URL("https://aztekkdigital.com/admin/atlas/live?asset=BTC");
+  const mocked=async(target,init)=>{
+    assert.equal(target.href,origin+"/v1/oracle?asset=BTC");
+    assert.equal(init.redirect,"error");
+    assert.equal(init.headers.Authorization,"Bearer "+privateEnv.ATLAS_HQ_SERVICE_TOKEN);
+    return Response.json({...snap,accidental_secret:"not forwarded"});
+  };
+  const result=await serveAtlasLive(new Request(url),url,privateEnv,{},mocked);
+  assert.equal(result.status,200);assert.ok(!(await result.text()).includes("not forwarded"));
 });

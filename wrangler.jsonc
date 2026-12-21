@@ -23,5 +23,8 @@
       "database_name": "aztekk-hq",
       "database_id": "8db0bf01-4ea4-4a79-b247-6617f4c26e7e"
     }
-  ]
+  ],
+  "vars": {
+    "ATLAS_HQ_BACKEND_ORIGIN": "https://aztekk-atlas-hq-engine.onrender.com"
+  }
 }
