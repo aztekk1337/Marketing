@@ -280,7 +280,7 @@ function layout(){""",1)
     script = script.replace('<span class="azmark"></span>',emblem,1).replace('AZTEKK DIGITAL</div>',lettering+'</a>',1)
     css += """
 #az .nav .brand{flex-wrap:nowrap;gap:9px;min-height:44px;color:#fffaf6}
-#az .brand .azmark{clip-path:none;background:none;width:100%;height:100%}
+#az .brand .azmark{clip-path:none;background:transparent!important;width:100%;height:100%}
 #az .brand .azmark:before{display:none}
 #az .brand .azType{width:128px;height:auto;display:block}
 #az .nav .brand .az-anchor,#az .nav .brand .az-flight{width:44px;height:39px}
