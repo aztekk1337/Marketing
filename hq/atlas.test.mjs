@@ -1,0 +1,81 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac,createHash} from 'node:crypto';
+import {Script} from 'node:vm';
+import { handle } from './worker.mjs';
+
+const secret='fixture-not-a-real-admin-credential-55720';
+const token='a'.repeat(43);
+const hash=createHmac('sha256',secret).update('aztekk-hq-session:'+token).digest('hex');
+const env={HQ_ADMIN_PASSWORD:secret,DB:{prepare(sql){return {async all(){return {results:[]};},bind(value){return {
+  async first(){return sql.includes('SELECT 1 FROM hq_sessions')&&value===hash?{one:1}:null;},
+  async all(){return {results:[]};}
+};}};}},ASSETS:{fetch(){return new Response('public fixture');}}};
+const cookie='__Host-aztekk_hq='+token;
+function req(path,{signed=true,method='GET',host='aztekkdigital.com'}={}){
+  return handle(new Request('https://'+host+path,{method,headers:signed?{Cookie:cookie}:{}}),env);
+}
+test('unlisted page, JS, CSS and data do not render without a session',async()=>{
+  for(const route of ['/admin/atlas','/admin/atlas/','/admin/atlas/index.html']){
+    const result=await req(route,{signed:false});
+    assert.equal(result.status,303);
+    assert.equal(result.headers.get('location'),'/admin/');
+    assert.equal(await result.text(),'');
+  }
+  for(const route of ['atlas.css','atlas.js','snapshot','not-found']){
+    const result=await req('/admin/atlas/'+route,{signed:false});
+    assert.equal(result.status,401);
+    assert.ok(result.headers.get('cache-control').includes('no-store'));
+  }
+});
+test('signed-in preview assets and samples; stale scenario has no forecast',async()=>{
+  let result=await req('/admin/atlas/');
+  assert.match(await result.text(),/Sample playback only/);
+  assert.equal(result.headers.get('x-robots-tag'),'noindex, nofollow');
+  result=await req('/admin/atlas/atlas.js');
+  assert.match(result.headers.get('content-type'),/javascript/);
+  assert.doesNotThrow(()=>new Script(awaitedJs));
+  for(const mode of ['socket','rest','stale']){
+    const body=await (await req('/admin/atlas/snapshot?scenario='+mode)).json();
+    assert.equal(body.mode,'preview');
+    assert.equal(body.scenario,mode);
+    assert.ok(body.series.length>30);
+    assert.equal(body.yes===null,mode==='stale');
+  }
+  assert.equal((await req('/admin/atlas/snapshot?scenario=constructor')).status,400);
+  assert.equal((await req('/admin/atlas/snapshot',{method:'POST'})).status,405);
+  assert.equal((await req('/admin/atlas/atlas.js',{host:'other.example'})).status,404);
+  assert.equal(await (await req('/admin/atlas/snapshot',{method:'HEAD'})).text(),'');
+});
+test('public path and existing HQ client API stay unchanged; HQ CSP hashes still match',async()=>{
+  assert.equal(await (await req('/',{signed:false})).text(),'public fixture');
+  assert.deepEqual(await (await req('/admin/api/clients')).json(),[]);
+  const r=await req('/admin/'), h=r.headers.get('content-security-policy'), body=await r.text();
+  assert.match(body,/Open Atlas preview/);
+  for(const tag of ['style','script']){
+    const block=body.match(new RegExp('<'+tag+'>([\\s\\S]*?)</'+tag+'>'))[1];
+    assert.ok(h.includes('sha256-'+createHash('sha256').update(block).digest('base64')));
+  }
+});
+const awaitedJs=await (await req('/admin/atlas/atlas.js')).text();
+test('browser controls update the chart, range, fallback label and stale estimate',async()=>{
+  const cells=new Map();
+  const mock=()=>({textContent:'',style:{},dataset:{},value:'',attrs:{},children:[],
+    setAttribute(k,v){this.attrs[k]=v;},append(...children){this.children.push(...children);},
+    replaceChildren(...children){this.children=children;},addEventListener(event,cb){this[event]=cb;}});
+  const doc={getElementById(id){if(!cells.has(id))cells.set(id,mock());return cells.get(id);},createElementNS(){return mock();}};
+  const get=doc.getElementById.bind(doc);
+  get('scenario').value='socket';get('range').value='60';
+  const context={document:doc,AbortController,fetch:async path=>req(path),location:{assign(){assert.fail('session should be present');}}};
+  const pending=new Script(awaitedJs).runInNewContext(context);
+  await pending;
+  assert.equal(get('prob').textContent,'YES 62% · NO 38%');
+  assert.match(get('chart').attrs['aria-label'],/60 points/);
+  get('scenario').value='rest';await get('scenario').change();
+  assert.match(get('source').textContent,/REST fallback/);
+  get('range').value='30';await get('range').change();
+  assert.match(get('chart').attrs['aria-label'],/30 points/);
+  get('scenario').value='stale';await get('scenario').change();
+  assert.equal(get('prob').textContent,'—');
+  assert.match(get('movement').textContent,/held/);
+});
