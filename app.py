@@ -259,6 +259,39 @@ function layout(){""",1)
 #az .nav{padding-block:16px}
 }
 """
+    # Resolution-independent header lockup, preserving the intro animation.
+    emblem = """<svg class="azmark" viewBox="0 0 54 48" aria-hidden="true">
+<path fill="#ff5944" d="M0 46 25 2h6L12 46Z"/>
+<path fill="#ff8065" d="M25 2h6L16 29 0 46Z"/>
+<path fill="#fa3828" d="M33 6 54 46H42L27 17Z"/>
+<path fill="#ba2019" d="M33 6 34 30 27 17Z"/>
+<path fill="#ff5944" d="M23 30h10l5 9H18Z"/>
+</svg>"""
+    lettering = """<svg class="azType" viewBox="0 0 144 40" aria-hidden="true" fill="currentColor">
+<path d="M0 22 11 2h5l11 20h-6l-7.5-14-5 9H16l2.5 5Z"/>
+<path d="M28 2h21v4L36 17h13v5H27v-4L40 7H28Z"/>
+<path d="M51 2h22v5h-8v15h-6V7h-8Z"/>
+<path d="M76 2h20v5H76Zm0 8h17v4H76Zm0 7h20v5H76Z"/>
+<path id="azK" d="M99 2h5.5v7.5h3L114 2h7l-9 10 9 10h-7l-6.5-7.5h-3V22H99Z"/>
+<path d="M122 2h5.5v7.5h3L137 2h7l-9 10 9 10h-7l-6.5-7.5h-3V22H122Z"/>
+<path stroke="#ff5944" stroke-width="1.6" d="M1 34h22m98 0h22"/>
+<text x="29" y="38.5" font-family="Arial,sans-serif" font-size="12" font-weight="700" textLength="86" lengthAdjust="spacing" fill="#e5e3e1">DIGITAL</text></svg>"""
+    script = script.replace('<div class="brand">','<a class="brand" href="#home" aria-label="Aztekk Digital">',1)
+    script = script.replace('<span class="azmark"></span>',emblem,1).replace('AZTEKK DIGITAL</div>',lettering+'</a>',1)
+    css += """
+#az .nav .brand{flex-wrap:nowrap;gap:9px;min-height:44px;color:#fffaf6}
+#az .brand .azmark{clip-path:none;background:none;width:100%;height:100%}
+#az .brand .azmark:before{display:none}
+#az .brand .azType{width:128px;height:auto;display:block}
+#az .nav .brand .az-anchor,#az .nav .brand .az-flight{width:44px;height:39px}
+#az .nav.az-arrive .brand .az-flight{top:calc(50% - 19.5px)}
+@media(max-width:600px){
+#az .nav .brand{gap:6px}
+#az .brand .azType{width:clamp(82px,27vw,112px)}
+#az .nav .brand .az-anchor,#az .nav .brand .az-flight{width:36px;height:32px}
+#az .nav.az-arrive .brand .az-flight{top:calc(50% - 16px)}
+}
+"""
     script = script.replace("IMAGES_JSON", "data.images").replace("QUERY_JSON", "data.query")
     script = script.replace("document.getElementById('az')", "parentElement.querySelector('#az')")
     fallback = '<div id="az"><p>Aztekk Digital · Las Cruces, NM</p><a href="https://aztekk-digital.streamlit.app/?classic=1" target="_top">Open classic site / Ver sitio clásico →</a></div>'
