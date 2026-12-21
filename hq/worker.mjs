@@ -1,7 +1,9 @@
 import ui from './ui.mjs';
+import { atlasPaths, atlasPages, serveAtlas } from './atlas.mjs';
 import { timingSafeEqual,createHmac,createHash,randomBytes } from 'node:crypto';
 const uiPaths = new Set(['/admin', '/admin/', '/admin/index.html']);
 const apiPath = '/admin/api/clients';
+const hqPage = ui.replace('<nav id="nav"></nav>', '<a href="/admin/atlas/">Open Atlas preview</a><nav id="nav"></nav>');
 const maxBody = 32000;
 const trustedHost = 'aztekkdigital.com';
 const allowedKeys = [
@@ -85,7 +87,8 @@ async function readBody(request,limit=maxBody){
 }
 export async function handle(request,env){
   const url=new URL(request.url),path=url.pathname;
-  if(!uiPaths.has(path) && ![apiPath,'/admin/login','/admin/logout'].includes(path)) return env.ASSETS.fetch(request);
+  const isAtlas=path==='/admin/atlas'||path.startsWith('/admin/atlas/');
+  if(!isAtlas && !uiPaths.has(path) && ![apiPath,'/admin/login','/admin/logout'].includes(path)) return env.ASSETS.fetch(request);
   if(url.protocol!=='https:'||url.hostname!==trustedHost)return json({error:'Not found'},404);
   if(!env.DB||typeof env.HQ_ADMIN_PASSWORD!=='string'||env.HQ_ADMIN_PASSWORD.length<32||env.HQ_ADMIN_PASSWORD.length>128)
     return json({error:'Admin login is not configured'},503);
@@ -101,13 +104,15 @@ export async function handle(request,env){
     }
     const active=hash&&await env.DB.prepare('SELECT 1 FROM hq_sessions WHERE token_hash=? AND expires>?').bind(hash,now).first();
     if(!active){
+      if(atlasPages.has(path)&&['GET','HEAD'].includes(request.method))return redirect('/admin/');
       if(uiPaths.has(path)&&request.method==='GET')return loginPage();
       if(uiPaths.has(path)&&request.method==='HEAD')return new Response(null,{headers:baseline});
       return json({error:'Sign in required'},401);
     }
+    if(isAtlas)return atlasPaths.has(path)?serveAtlas(request,url,baseline):json({error:'Not found'},404);
     if(uiPaths.has(path)){
       if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'Method not allowed'},405,{Allow:'GET, HEAD'});
-      return new Response(request.method==='HEAD'?null:ui,{headers:{
+      return new Response(request.method==='HEAD'?null:hqPage,{headers:{
         ...baseline,'Content-Type':'text/html; charset=utf-8','X-Frame-Options':'DENY',
         'Content-Security-Policy':"default-src 'none'; style-src 'sha256-BV5SyS2gULOuLOaF/BmqKtZZ+f1Af5QTPwdMc4gDF1E='; script-src 'sha256-omA6batcvapKFjyuCrPodZCjS0NIdMB2aTRLCQ4jAp0='; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
       }});
