@@ -173,6 +173,92 @@ ${link('start-here',tr('Open the showroom','Ver proyectos'))}</section>
 @media(max-width:1000px){#az .nav .links{display:none}#az .nav .mobilemenu{display:block;min-height:44px}#az .hero{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){#az .studioGrid{grid-template-columns:1fr;gap:32px}#az .mobilelinks{display:grid;grid-template-columns:1fr 1fr}#az .bottomNav{gap:16px}#az .wrap>section{padding-block:40px}}
 """
+    # Draw the desert skyline with scalable contour lines.
+    script = script.replace("function layout(){", """
+function skyline(){
+ const peaks=[0,31,53,84,57,90,124,95,135,88,75,70,57,44,36,31,26,22,18,23,19,21,30,43,35,61,75,98,119,102,145,114,160,128,94,110,68,40,60,30,0];
+ const paths=Array.from({length:36},(_,j)=>{
+  const points=peaks.map((p,k)=>[k*36,178+j*3.6-p*(1-j/48)+Math.sin(k*1.3+j*.22)*j*.44].join(',')).join(' ');
+  return '<polyline points="'+points+'" opacity="'+(1-j/42)+'"/>';
+ }).join('');
+ return '<svg class="skyline" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="#ff4835" stroke-width="1.3">'+paths+'</svg>';
+}
+function layout(){""",1)
+    start = script.index('<div class="stage">')
+    end = script.index('<section id="featured">',start)
+    devices = script[start:end].rstrip()[:-6]
+    script = script[:start] + '${skyline()}</div>' + script[end:]
+    script = script.replace('<section id="about">','<section id="about"><div>',1).replace('</section>\n<section id="start-here">','</div>'+devices+'</section>\n<section id="start-here">',1)
+    for old,new in [
+        ('Give them a reason <span class="red">to book.', 'Your work gets noticed. <span class="red">Make it easy to book.'),
+        ('Dales un motivo <span class="red">para reservar.', 'Tu trabajo destaca. <span class="red">Reservar es fácil.'),
+        ('We build small business websites that show your work and make it easy to book, call or get a quote.', 'Custom websites for small businesses. Turn a visit into a booking, an order or a quote request.'),
+        ('Explore examples','Try the demos ↗'),('Ver ejemplos','Probar demos ↗'),
+        ('Step into the storefront.', 'Try a site for yourself.'),('Explora las tiendas.', 'Prueba un sitio.'),
+        ('Selected concepts','Selected concepts / 01 — 03'),('Conceptos destacados','Conceptos destacados / 01 — 03'),
+        ('<img src="${images[k]}" alt=""><span>${list[k][2]} ↗</span>', '<div class="folio"><img src="${images[k]}" alt=""><b>0${n+1} / ${list[k][+es]}</b><i>↗</i></div><span>${list[k][2]}</span>'),
+        ('From your photos to launch.', 'How we build your site.'),
+        ('What do you want customers to do next?', 'Let’s talk about your site.'),
+    ]:
+        script=script.replace(old,new)
+    css += """
+#az{--r:#ff5944;background:#0b0b0c}
+#az .nav{padding-block:23px}
+#az .nav .links{gap:clamp(16px,2.1vw,36px);font-weight:500}
+#az .nav a[href="#contact"]{background:#f7f5f0;color:#111;font-weight:700;border:0;padding:12px 22px}
+#az .nav a[href="#contact"]:hover{background:var(--r)}
+#az #home{position:relative;display:block;text-align:center;isolation:isolate;padding:clamp(68px,7vw,115px) 0 clamp(150px,14vw,245px)}
+#az #home:before,#az #home:after{content:"";position:absolute;inset:0 calc(50% - 50vw);z-index:-2;pointer-events:none;background:radial-gradient(ellipse 65% 52% at 50% 110%,#f03616 0%,#84100d 38%,transparent 88%)}
+#az #home:after{background:radial-gradient(#f9bba555 .7px,transparent 1px) 0 0/5px 5px;mask-image:linear-gradient(transparent 20%,#000);opacity:.46}
+#az .skyline{position:absolute;width:100vw;left:calc(50% - 50vw);height:clamp(145px,17vw,300px);bottom:0;z-index:-1;pointer-events:none}
+#az #home .ey{display:inline-flex;align-items:center;gap:12px;color:#e6dfd9;font:600 11px/1.5 Arial;letter-spacing:.15em}
+#az #home .ey:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--r);box-shadow:0 0 16px #f43}
+#az #home h1{font:600 clamp(42px,7.4vw,100px)/1.02 Arial;letter-spacing:-.078em;margin:28px auto;max-width:none;text-wrap:balance}
+#az #home h1 .red{font:italic 1.03em/1.1 Georgia,serif;letter-spacing:-.065em;color:#ff604b}
+#az #home p{max-width:50ch;margin:0 auto 28px;font-size:clamp(17px,1.5vw,20px);color:#ceccca;text-wrap:balance}
+#az #home .links,#az #home .hero-prices{justify-content:center}
+#az #home .hero-prices{margin-top:23px;font-size:14px}
+#az #home .hero-prices a{color:#dedad6;text-underline-offset:5px;text-decoration-color:#827573}
+#az :is(.btn,.alt){border-radius:30px;padding:15px 24px}
+#az #featured{--paper:#f5f2eb;background:var(--paper);color:#171615;box-shadow:0 0 0 100vmax var(--paper);border:none}
+#az #featured .ey{color:#973122}
+#az #featured .studioGrid{gap:20px;margin:44px 0 34px}
+#az #featured .folio{position:relative;overflow:hidden;border-radius:12px;background:#292927}
+#az #featured .project{gap:4px;align-content:start}
+#az #featured .project img{display:block;aspect-ratio:1/1.08;margin:0;border-radius:0;transition:transform .55s}
+#az .folio b,#az .folio i{position:absolute;left:16px;top:16px;color:white;background:#141414dd;border-radius:24px;font:600 12px Arial;padding:9px 14px}
+#az .folio i{left:auto;top:auto;bottom:16px;right:16px;background:white;color:#111;font-size:21px}
+#az #featured .project span{margin-top:16px;font-size:clamp(22px,2vw,32px)}
+#az #featured .project small{color:#585551;margin:0;font-size:16px}
+#az #featured .project:hover span{color:#9f2916}
+#az #featured .project:hover i{background:var(--r)}
+#az #featured .alt+ .alt{background:transparent;color:#111}
+#az #about{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+#az #about h2{margin:20px 0}
+#az .steps{counter-reset:step}
+#az .steps article:before{counter-increment:step;content:"0" counter(step);font:italic 44px Georgia;display:block;color:var(--r);margin-bottom:24px}
+#az #invite{text-align:center;background:radial-gradient(ellipse at bottom,#7b160d,transparent 68%)}
+#az #invite .links{justify-content:center}
+@media(prefers-reduced-motion:no-preference){
+#az .skyline{animation:ridgeIn 1.5s ease-out both}
+#az #home h1{animation:studioIn .65s ease-out both}
+#az #featured .project:hover img{transform:scale(1.055)}
+@keyframes ridgeIn{from{opacity:0;transform:translateY(24px) scaleY(.7)}to{opacity:1;transform:none}}
+@keyframes studioIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+}
+@media(max-width:800px){
+#az #about{grid-template-columns:minmax(0,1fr)}
+#az #home{padding:54px 0 120px}
+#az #home h1{font-size:clamp(36px,9.05vw,64px);margin:22px auto}
+#az #home .ey{font-size:10px;letter-spacing:.09em}
+#az #home .skyline{height:113px}
+#az #home .hero-actions{max-width:360px;margin:auto}
+#az #home .hero-prices{font-size:13px;gap:4px 8px}
+#az #featured .project img{aspect-ratio:1.35}
+#az #featured .studioGrid{grid-template-columns:1fr;gap:32px;margin-top:28px}
+#az .nav{padding-block:16px}
+}
+"""
     script = script.replace("IMAGES_JSON", "data.images").replace("QUERY_JSON", "data.query")
     script = script.replace("document.getElementById('az')", "parentElement.querySelector('#az')")
     fallback = '<div id="az"><p>Aztekk Digital · Las Cruces, NM</p><a href="https://aztekk-digital.streamlit.app/?classic=1" target="_top">Open classic site / Ver sitio clásico →</a></div>'
