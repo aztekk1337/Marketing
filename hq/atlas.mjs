@@ -81,7 +81,7 @@ async function refresh(){
     const res=await fetch(live?'/admin/atlas/live?asset=BTC':'/admin/atlas/snapshot?scenario='+encodeURIComponent(by('scenario').value),{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
     if(res.status===401){location.assign('/admin/');return;}
     if(!res.ok){
-      if(live){by('status').textContent='WAKING / WAITING';by('prob').textContent='—';by('price').textContent='—';by('bar').style.width='0%';by('reason').textContent='The free backend may be asleep. Waiting for fresh BTC data.';return;}
+      if(live){by('status').textContent='WAKING / WAITING';by('prob').textContent='—';by('price').textContent='—';by('bar').style.width='0%';const problem=await res.json().catch(()=>null);if(activeRequest===controller)by('reason').textContent=typeof problem?.error==='string'?problem.error:'Waiting for fresh BTC data.';return;}
       throw Error();
     }
     const sample=await res.json();
