@@ -37,20 +37,33 @@ async function readJson(response){
     if(length>maxBytes){await reader.cancel();return null;}body+=decoder.decode(value,{stream:true});}
   return JSON.parse(body+decoder.decode());
 }
-export async function serveAtlasLive(request,url,env,headers,fetcher=fetch){
+export async function serveAtlasLive(request,url,env,headers,fetcher=(address, init)=>fetch(address,init)){
   const json=(data,status)=>Response.json(data,{status,headers});
   if(request.method!=='GET')return json({error:'Read-only endpoint'},405);
   const asset=url.searchParams.get('asset')??'BTC';
   if(!fields.has(asset))return json({error:'Unsupported market'},400);
   const target=atlasHost(env);
   if(!target)return json({error:'Live backend not configured',reason:typeof env.ATLAS_HQ_SERVICE_TOKEN!=='string'||env.ATLAS_HQ_SERVICE_TOKEN.trim().length<32?'Missing or incomplete Atlas service token':'Invalid Atlas origin or token format'},503);
+  const controller=new AbortController();
+  const deadline=setTimeout(()=>controller.abort(),5000);
   try{
-    const response=await fetcher(new URL('/v1/oracle?asset='+asset,target.origin),{
-      headers:{Authorization:'Bearer '+target.key,Accept:'application/json'},
-      redirect:'error',cache:'no-store',signal:AbortSignal.timeout(3200)
+    // Older Workers compatibility dates support manual redirect handling only.
+    // Reject any redirect at the pinned origin rather than forwarding the token.
+    const response=await fetcher(target.origin+'/v1/oracle?asset='+asset,{
+      headers:{Authorization:'Bearer '+target.key,Accept:'application/json','Cache-Control':'no-store'},
+      redirect:'manual',signal:controller.signal
     });
-    if(!response.ok)return json({error:response.status===401?'Backend authorization unavailable':'Waiting for live backend'},503);
+    if(response.status>=300&&response.status<400)
+      return json({error:'The live backend redirected the request'},503);
+    if(response.status===401||response.status===403)
+      return json({error:'Backend authorization unavailable'},503);
+    if(response.status===503){
+      const detail=await readJson(response).catch(()=>null);
+      return json({error:detail?.error==='No fresh snapshot'?'Waiting for a fresh BTC snapshot':'Live backend unavailable'},503);
+    }
+    if(!response.ok)return json({error:'Live backend unavailable'},503);
     const model=sanitizeAtlas(await readJson(response),asset);
     return model?json(model,200):json({error:'Waiting for a fresh snapshot'},503);
-  }catch{return json({error:'Waiting for live backend'},503);}
+  }catch{return json({error:controller.signal.aborted?'Live backend request timed out':'Could not reach live backend'},503);}
+  finally{clearTimeout(deadline);}
 }
