@@ -87,6 +87,92 @@ ${section(tr('05 / FAQ','05 / Preguntas frecuentes'),tr('Before you start.','Ant
 }
 """
     css += "\n#az .concept-cover.concept-1{min-height:300px;background:#101216;border-bottom:4px solid #65dfff} #az .concept-cover.concept-1 img{filter:brightness(.65) contrast(1.15)} #az .concept-cover.concept-1 h3{font-style:italic;text-transform:uppercase;letter-spacing:-.06em} #az .concept-cover.concept-4{min-height:290px;background:#29392b;border-bottom:6px solid #ddc49d} #az .concept-cover.concept-4 h3{font-family:Georgia,serif;letter-spacing:-.04em} #az .concept-cover.concept-3{border-bottom:5px solid #ffb4ce} #az .concept-cover.concept-6{border-bottom:5px solid #ffad76} @media(max-width:600px){#az .concept-cover.concept-1,#az .concept-cover.concept-4{min-height:220px}}\n"
+    # Preview navigation stays inside the Streamlit component.
+    script = script.replace('function layout(){', """
+let view=linkedDemo>=0?'start-here':'home';
+function displayView(next,scroll=true){
+ view=next;
+ for(const panel of root.querySelectorAll('.wrap > section,.wrap > .hero')){
+  panel.hidden=next==='home'?!['home','featured','process','faq','invite'].includes(panel.id):panel.id!==next;
+ }
+ for(const a of root.querySelectorAll('.nav a,.mobilelinks a')){
+  if(a.hash==='#'+next)a.setAttribute('aria-current','page');
+  else a.removeAttribute('aria-current');
+ }
+ if(next==='start-here')showTile();
+ if(scroll){
+  const title=$('#'+next).querySelector('h1,h2');
+  title.tabIndex=-1;title.focus({preventScroll:true});
+  $('.nav').scrollIntoView({block:'start'});
+ }
+}
+function layout(){
+const menu=[['home','Home','Inicio'],['start-here','Our work','Proyectos'],['solutions','Services','Servicios'],['pricing','Pricing','Precios'],['about','About','Nosotros'],['contact','Get a quote','Cotizar']];
+const menuLinks=cls=>menu.map(([id,en,sp])=>link(id,tr(en,sp),cls)).join('');
+""")
+    import re
+    script = re.sub(r'<nav class="links">.*?</nav>', '<nav class="links">${menuLinks("pageLink")}</nav>',script,count=1)
+    script = re.sub(r'<nav class="mobilelinks".*?</nav>', '<nav class="mobilelinks" id="mobilelinks" hidden>${menuLinks("alt")}</nav>',script,count=1)
+    script = script.replace('<div class="hero">','<div class="hero" id="home">',1)
+    script = script.replace('<div class="phone">', """
+<div class="desktopShot" aria-hidden="true"><img src="${images[1]}" alt=""><div><small>BLACKLINE AUTO STUDIO</small><strong>${tr('Full detail.','Detalle completo.')}</strong><span>${tr('View packages','Ver paquetes')} ↗</span></div></div>
+<div class="phone">""",1)
+    script = script.replace('<section id="start-here">', """
+<section id="featured">
+${section(tr('Selected concepts','Conceptos destacados'),tr('Step into the storefront.','Explora las tiendas.'))}
+<div class="studioGrid">${[1,2,5].map((k,n)=>`<button class="project" data-project="${k}"><img src="${images[k]}" alt=""><span>${list[k][2]} ↗</span><small>${[tr('Compare detailing packages','Compara paquetes'),tr('Build a taco order','Arma tu pedido'),tr('Shop the collection','Explora la colección')][n]}</small></button>`).join('')}</div>
+<div class="links">${link('start-here',tr('Try all nine demos','Ver las nueve demos'),'alt')}${link('solutions',tr('Explore services','Ver servicios'),'alt')}</div>
+</section>
+<section id="about">
+${section(tr('About Aztekk Digital','Sobre Aztekk Digital'),tr('Based in Las Cruces. Working nationwide.','Desde Las Cruces para todo el país.'))}
+<p>${tr('I started Aztekk Digital to help small businesses give customers an easier way to book or buy. If you already take appointments through Square, we can keep that setup and build your site around it.','Fundé Aztekk Digital para que los clientes de pequeños negocios puedan reservar o comprar fácilmente. Si ya usas Square, podemos conservarlo y diseñar tu sitio a su alrededor.')}</p>
+<p>${tr('The showroom uses fictional businesses. Try a booking or an order to see how your own site could work.','La galería muestra negocios ficticios. Prueba una reserva o un pedido para ver cómo funcionaría tu sitio.')}</p>
+${link('start-here',tr('Open the showroom','Ver proyectos'))}</section>
+<section id="start-here">""",1)
+    script = script.replace('<footer class="row">',"""
+<section id="invite"><h2>${tr('What do you want customers to do next?','¿Qué quieres que hagan tus clientes?')}</h2>
+<div class="links">${link('contact',tr('Get a free quote','Cotizar gratis'))}${link('pricing',tr('Compare prices','Comparar precios'),'alt')}</div></section>
+<div class="links bottomNav">${menuLinks('pageLink')}</div>
+<footer class="row">""",1)
+    script = re.sub(r'0[1-6] / ', '', script)
+    script = script.replace('intro=false;finishSeason()', 'displayView(view,false);intro=false;finishSeason()')
+    script = script.replace('const target=$(b.hash);',"""const target=$(b.hash);
+ if(target){
+  const panel=target.closest('section,.hero');
+  if(panel){displayView(panel.id);if(panel===target)return}
+ }""")
+    script = script.replace('let d=b.dataset;',"""let d=b.dataset;
+ if(d.project!==undefined){view='start-here';switchTo(+d.project);displayView(view);return}""")
+    script = script.replace("sync();$('#pricing').scrollIntoView({block:'start'});return;", "sync();displayView('pricing');$('#estimate-tools').scrollIntoView({block:'start'});return;")
+    script = script.replace("const update=()=>$('.sticky').hidden=", "const update=()=>$('.sticky').hidden=view!=='home'||")
+    css += """
+#az .nav .links{gap:18px}
+#az a[aria-current=page],#az .bottomNav a:hover{color:var(--r)}
+#az .nav a[href="#contact"]{border:1px solid #ab453f;border-radius:24px;padding:10px 18px}
+#az .bottomNav{padding:30px 0;gap:24px;border-top:1px solid var(--line);font-size:14px}
+#az .studioGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:32px 0}
+#az .project{text-align:left;display:grid;gap:8px}
+#az .project img{width:100%;aspect-ratio:1.45;object-fit:cover;border-radius:16px;margin-bottom:10px}
+#az .project span{font-size:23px;font-weight:700;letter-spacing:-.04em}
+#az .project:hover span{color:var(--r)}
+#az .project small{color:var(--muted);font-size:15px}
+#az #about p{max-width:62ch;margin:24px 0;font-size:20px}
+#az .stage{background:radial-gradient(ellipse,#9a201e,transparent 70%);min-height:0;aspect-ratio:1.22;width:min(100%,560px);justify-self:center;container-type:inline-size}
+#az .desktopShot{position:absolute;left:3%;top:13%;width:81%;height:69%;border:1px solid #575759;border-top:5cqw solid #28282b;border-radius:3cqw;transform:rotate(-5deg);box-shadow:0 24px 42px #0009;background:#111}
+#az .desktopShot:before{content:"●  ●  ●";position:absolute;top:-4cqw;left:3cqw;color:#ff7864;font-size:2cqw}
+#az .desktopShot img{width:100%;height:100%;object-fit:cover;border-radius:0 0 3cqw 3cqw}
+#az .desktopShot div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:start;justify-content:center;padding:4cqw;background:linear-gradient(90deg,#000e,transparent);border-radius:inherit}
+#az .desktopShot small{font:bold 2cqw Arial;letter-spacing:.12em}
+#az .desktopShot strong{font:italic bold 6cqw Georgia;margin:3cqw 0}
+#az .desktopShot span{font:bold 2.3cqw Arial;background:#fff;color:#111;padding:1.6cqw 2cqw}
+#az .stage .phone{position:absolute;right:4%;bottom:5%;width:32%;height:72%;border-radius:5cqw;border-width:1cqw;transform:rotate(5deg)}
+#az .stage .phone div{font-size:4cqw;padding:6cqw 2cqw 3cqw}
+#az .stage .phone b{font-size:2.3cqw;padding:1.4cqw;margin-top:2cqw}
+#az .stage .ping{display:none}
+#az .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:1000px){#az .nav .links{display:none}#az .nav .mobilemenu{display:block;min-height:44px}#az .hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){#az .studioGrid{grid-template-columns:1fr;gap:32px}#az .mobilelinks{display:grid;grid-template-columns:1fr 1fr}#az .bottomNav{gap:16px}#az .wrap>section{padding-block:40px}}
+"""
     script = script.replace("IMAGES_JSON", "data.images").replace("QUERY_JSON", "data.query")
     script = script.replace("document.getElementById('az')", "parentElement.querySelector('#az')")
     fallback = '<div id="az"><p>Aztekk Digital · Las Cruces, NM</p><a href="https://aztekk-digital.streamlit.app/?classic=1" target="_top">Open classic site / Ver sitio clásico →</a></div>'
@@ -666,4 +752,5 @@ def render_sales():
 
 
 render_sales()
+
 
