@@ -97,11 +97,20 @@ test('live proxy allowlists HTTPS and discards stale values', async()=>{
   assert.equal(sanitizeAtlas(stale,"BTC",now).yes,null);
   const url=new URL("https://aztekkdigital.com/admin/atlas/live?asset=BTC");
   const mocked=async(target,init)=>{
-    assert.equal(target.href,origin+"/v1/oracle?asset=BTC");
-    assert.equal(init.redirect,"error");
+    assert.equal(target,origin+"/v1/oracle?asset=BTC");
+    assert.equal(init.redirect,"manual");
     assert.equal(init.headers.Authorization,"Bearer "+privateEnv.ATLAS_HQ_SERVICE_TOKEN);
     return Response.json({...snap,accidental_secret:"not forwarded"});
   };
   const result=await serveAtlasLive(new Request(url),url,privateEnv,{},mocked);
   assert.equal(result.status,200);assert.ok(!(await result.text()).includes("not forwarded"));
+  let calls=0;
+  const redirected=await serveAtlasLive(new Request(url),url,privateEnv,{},async(_,init)=>{
+    calls++;assert.equal(init.redirect,"manual");
+    return new Response(null,{status:302,headers:{Location:"https://unrelated.invalid/"}});
+  });
+  assert.equal(calls,1);
+  assert.match((await redirected.json()).error,/redirected/);
+  const noTicks=await serveAtlasLive(new Request(url),url,privateEnv,{},async()=>Response.json({error:"No fresh snapshot"},{status:503}));
+  assert.equal((await noTicks.json()).error,"Waiting for a fresh BTC snapshot");
 });
