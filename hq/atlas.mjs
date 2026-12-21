@@ -58,7 +58,7 @@ const html = `<!doctype html>
 <p id="movement" class="intro"></p>
 </section>
 <section class="metrics" aria-label="Oracle outputs">
-<article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p></article>
+<article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p><p id="lastEstimate" class="intro held" hidden></p></article>
 <article><p class="eyebrow">LIVE LEAN · EXPERIMENTAL</p><h3 id="lean">—</h3><p id="radar">No confirmed call</p></article>
 <article><p class="eyebrow">CONTRACT CLOSE</p><h3 id="clock">—</h3><p id="gap"></p></article>
 <article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book">—</p></article>
@@ -135,6 +135,13 @@ function draw(s){
   by('chart').replaceChildren(svg);
   by('chart').setAttribute('aria-label',s.spot?'Coinbase BTC/USD spot chart':(held?'Last known':s.label)+' chart, target '+dollars.format(s.target)+', '+values.length+' points.');
 }
+let lastEstimate=null;
+function showLastEstimate(){
+ const el=by('lastEstimate'), prior=lastEstimate;
+ const visible=!!(prior&&prior.ticker===ticker&&closeAt>Date.now());
+ el.hidden=!visible;
+ el.textContent=visible?('Last estimate · '+new Date(prior.time).toLocaleTimeString()+' · YES '+prior.yes+'% / NO '+(100-prior.yes).toFixed(1)+'% · Not live'):'';
+}
 function render(s){
   const live=s.mode==='live';
   by('explain').textContent=live?'Live Oracle · Read-only experimental estimates, not confirmed trade calls.':'Sample playback only. Not connected to live prices or trades.';
@@ -147,6 +154,8 @@ function render(s){
   by('prob').textContent=s.yes===null?'—':('YES '+s.yes+'% · NO '+(100-s.yes).toFixed(1)+'%');
   by('bar').style.width=(s.yes??0)+'%';
   by('reason').textContent=s.reason;
+  if(live&&s.yes===null)showLastEstimate();
+  else{by('lastEstimate').hidden=true;by('lastEstimate').textContent='';}
   draw(s);
 }
 let ticks=[], lastMode='';
@@ -205,6 +214,7 @@ function pause(reason){
  by('status').textContent=stamp?'DELAYED':'WAITING';
  by('status').dataset.tone='warn';by('prob').textContent='—';by('bar').style.width='0%';
  by('reason').textContent=reason;
+ showLastEstimate();
  if(stamp)by('chart').setAttribute('aria-label','Delayed chart · last known '+by('price').textContent);
  if(stamp)by('movement').textContent='Last known price · Forecast paused';
 }
@@ -214,6 +224,7 @@ setInterval(()=>{
  else age();
 },1000);
 function clearReading(reason){
+ lastEstimate=null;showLastEstimate();
  clearFlow();
  historyPoints.clear();ticks=[];lastChart=null;by('levelTools').hidden=true;remember(0);ticker='';closeAt=0;
  resetContract();
@@ -286,6 +297,7 @@ async function refresh(){
       }
       remember(sample.source_ms);
       const yes=valid&&sample.yes!==null?Math.round(sample.yes*1000)/10:null;
+      if(yes!==null&&closeAt>Date.now())lastEstimate={ticker,time:sample.source_ms,yes};
       render({...sample,yes,value:valid?sample.value:null,scenario:valid?'live':'stale',
         label:valid?'LIVE · '+(sample.transport==='rest'?'REST':'SOCKET'):'WAITING',
         source:sample.ticker,reason:valid?(yes===null?(sample.warmup!=null?'Warming up · '+sample.warmup+' / 30 ticks':'Waiting for verified forecast inputs.'):'Experimental forecast · Not a confirmed call.'):'Waiting for a fresh official index.'});
