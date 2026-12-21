@@ -1,10 +1,10 @@
 const fields = new Set(['BTC','ETH','SOL','XRP']);
 const maxBytes = 100_000;
 export function atlasHost(env){
-  const key=env.ATLAS_HQ_SERVICE_TOKEN;
+  const key=typeof env.ATLAS_HQ_SERVICE_TOKEN==="string"?env.ATLAS_HQ_SERVICE_TOKEN.trim():null;
   if(typeof key!=='string'||key.length<32||key.length>256||!/^[\x21-\x7e]+$/.test(key))return null;
   try{
-    const url=new URL(env.ATLAS_HQ_BACKEND_ORIGIN);
+    const url=new URL(String(env.ATLAS_HQ_BACKEND_ORIGIN??"").trim());
     if(url.protocol!=='https:'||!/^[-a-z\d]+\.onrender\.com$/i.test(url.hostname)||
        url.port||url.username||url.password||url.pathname!=='/'||url.search||url.hash)return null;
     return {origin:url.origin,key};
@@ -43,7 +43,7 @@ export async function serveAtlasLive(request,url,env,headers,fetcher=fetch){
   const asset=url.searchParams.get('asset')??'BTC';
   if(!fields.has(asset))return json({error:'Unsupported market'},400);
   const target=atlasHost(env);
-  if(!target)return json({error:'Live backend not configured'},503);
+  if(!target)return json({error:'Live backend not configured',reason:typeof env.ATLAS_HQ_SERVICE_TOKEN!=='string'||env.ATLAS_HQ_SERVICE_TOKEN.trim().length<32?'Missing or incomplete Atlas service token':'Invalid Atlas origin or token format'},503);
   try{
     const response=await fetcher(new URL('/v1/oracle?asset='+asset,target.origin),{
       headers:{Authorization:'Bearer '+target.key,Accept:'application/json'},
