@@ -1,5 +1,5 @@
 const root = '/admin/atlas/';
-export const atlasPaths = new Set(['/admin/atlas', root, root+'index.html', root+'atlas.css', root+'atlas.js', root+'snapshot']);
+export const atlasPaths = new Set(['/admin/atlas', root, root+'index.html', root+'atlas.css', root+'atlas.js', root+'spot', root+'snapshot']);
 export const atlasPages = new Set(['/admin/atlas', root, root+'index.html']);
 
 const html = `<!doctype html>
@@ -7,22 +7,22 @@ const html = `<!doctype html>
 <body><main>
 <nav aria-label="Workspace"><a href="/admin/">← Aztekk HQ</a><span>OWNER WORKSPACE</span></nav>
 <header><div><p class="eyebrow"><span class="signal"></span> CRIMSON PROTOCOL</p><h1>Project <em>Atlas</em></h1><p class="intro">Oracle · Bitcoin reference scanner</p></div><span class="tag">PRIVATE PREVIEW</span></header>
-<aside id="explain" aria-label="Preview disclosure"><strong>Sample playback only.</strong> No live prices, signals, bookings, or trade actions. The Streamlit scanner is unchanged.</aside>
+<aside id="explain" aria-label="Preview disclosure"><strong>Connecting to BTC/USD…</strong></aside>
 <section class="controls" aria-label="Chart controls">
-<label>Feed scenario<select id="scenario"><!--live-option--><option value="socket">WebSocket healthy</option><option value="rest">REST fallback</option><option value="stale">Waiting for feed</option></select></label>
+<label>Data source<select id="scenario"><option value="spot">BTC/USD · Coinbase spot</option><!--live-option--><option value="socket">Sample · WebSocket</option><option value="rest">Sample · REST</option><option value="stale">Sample · Waiting</option></select></label>
 <label>Chart window<select id="range"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option></select></label>
 </section>
 <section class="card" aria-labelledby="chartHeading">
-<div class="chart-header"><div><p class="eyebrow">BTC / REFERENCE INDEX</p><h2 id="chartHeading">Oracle terminal</h2><strong id="price" class="price">—</strong></div><div class="feed"><span id="status" class="tag">LOADING</span><p id="source">Preview data</p></div></div>
+<div class="chart-header"><div><p class="eyebrow">BTC / USD</p><h2 id="chartHeading">Bitcoin terminal</h2><strong id="price" class="price">—</strong></div><div class="feed"><span id="status" class="tag">LOADING</span><p id="source">Preview data</p></div></div>
 <div id="chart" role="img" aria-label="Sample BTC index chart"></div>
-<div class="legend"><span><i></i> Sample index</span><span><i></i> Example target</span></div>
+<div id="legend" class="legend"><span><i></i> Sample index</span><span><i></i> Example target</span></div>
 <p id="movement" class="intro"></p>
 </section>
 <section class="metrics" aria-label="Oracle outputs">
 <article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p></article>
 <article><p class="eyebrow">CONFIRMED CALL</p><h3>Not connected</h3><p>This preview cannot issue confirmed calls, send alerts, or place trades.</p></article>
 </section>
-<footer>Atlas preview · Read-only · Not connected to the live scanner</footer>
+<footer>Atlas HQ · Read-only · No trade execution</footer>
 </main></body></html>`;
 
 const css = `
@@ -43,19 +43,19 @@ function node(name,attrs={},label){
 function draw(s){
   const values=s.series.filter(p=>Number.isFinite(p.value)).slice(-Number(by('range').value));
   const lo=Math.min(s.target,...values.map(p=>p.value))-7, hi=Math.max(s.target,...values.map(p=>p.value))+7;
-  const x=i=>12+i*434/Math.max(1,values.length-1),y=v=>12+(hi-v)*145/(hi-lo);
+  const x=i=>s.spot?446-434*(values.at(-1).time-values[i].time)/(1000*Number(by('range').value)):12+i*434/Math.max(1,values.length-1),y=v=>12+(hi-v)*145/(hi-lo);
   const svg=node('svg',{viewBox:'0 0 540 181','aria-hidden':'true'});
   const defs=node('defs');const grad=node('linearGradient',{id:'shade',x1:0,x2:0,y1:0,y2:1,gradientUnits:'objectBoundingBox'});
   grad.append(node('stop',{offset:'0%','stop-color':'#5ce0c2','stop-opacity':.3}),node('stop',{offset:'100%','stop-color':'#5ce0c2','stop-opacity':0}));defs.append(grad);svg.append(defs);
   for(let i=0;i<4;i++){const v=hi-(hi-lo)*i/3, yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'grid'}), node('text',{x:455,y:yp+4,class:'axis'},dollars.format(v)));}
-  const targetY=y(s.target);svg.append(node('line',{x1:12,x2:446,y1:targetY,y2:targetY,class:'target'}));
+  if(!s.spot){const targetY=y(s.target);svg.append(node('line',{x1:12,x2:446,y1:targetY,y2:targetY,class:'target'}));}
   if(values.length){
     const points=values.map((p,i)=>x(i)+','+y(p.value)).join(' ');
     svg.append(node('polygon',{points:x(0)+',157 '+points+' '+x(values.length-1)+',157',class:'fill'}),node('polyline',{points,class:'line'}),node('circle',{cx:x(values.length-1),cy:y(values.at(-1).value),r:4,class:'point'}));
-    svg.append(node('text',{x:12,y:176,class:'axis'},'-'+(values.length-1)+'s'),node('text',{x:446,y:176,'text-anchor':'end',class:'axis'},'sample end'));
+    svg.append(node('text',{x:12,y:176,class:'axis'},s.spot?new Date(values[0].time).toLocaleTimeString():'-'+(values.length-1)+'s'),node('text',{x:446,y:176,'text-anchor':'end',class:'axis'},s.spot||s.mode==='live'?'latest':'sample end'));
   }
   by('chart').replaceChildren(svg);
-  by('chart').setAttribute('aria-label',s.label+' sample chart, target '+dollars.format(s.target)+', '+values.length+' points.');
+  by('chart').setAttribute('aria-label',s.spot?'Coinbase BTC/USD spot chart':s.label+' chart, target '+dollars.format(s.target)+', '+values.length+' points.');
 }
 function render(s){
   const live=s.mode==='live';
@@ -65,28 +65,60 @@ function render(s){
   by('source').textContent=s.source;
   const last=s.series.at(-1);
   by('price').textContent=live?(s.value===null?'—':dollars.format(s.value)):(last?dollars.format(last.value):'—');
-  by('movement').textContent='Example target: '+dollars.format(s.target)+(s.scenario==='stale'?' · Last sample held':'');
+  by('movement').textContent=(live?'Oracle target: ':'Example target: ')+dollars.format(s.target)+(s.scenario==='stale'?' · Last sample held':'');
   by('prob').textContent=s.yes===null?'—':('YES '+s.yes+'% · NO '+(100-s.yes)+'%');
   by('bar').style.width=(s.yes??0)+'%';
   by('reason').textContent=s.reason;
   draw(s);
 }
+let ticks=[], lastMode='';
+function clearReading(reason){
+ by('price').textContent=by('prob').textContent='—';
+ by('bar').style.width='0%';by('chart').replaceChildren();
+ by('movement').textContent=by('source').textContent='';
+ by('reason').textContent=reason;by('status').textContent='WAITING';
+ by('status').dataset.tone='warn';
+}
 async function refresh(){
-  activeRequest?.abort();clearTimeout(timer);clearTimeout(expires);
-  const live=by('scenario').value==='live';
-  if(live&&document.hidden)return;
+  activeRequest?.abort();clearTimeout(timer);
+  const mode=by('scenario').value,spot=mode==='spot',live=mode==='live'||spot;
+ if(lastMode!==mode||document.hidden){clearTimeout(expires);clearReading('Connecting…');}
+ lastMode=mode;
+ by('legend').style.display=spot?'none':'';
+ by('legend').firstElementChild.lastChild.textContent=live?' Official index':' Sample index';
+ by('legend').lastElementChild.lastChild.textContent=live?' Oracle target':' Example target';
+ by('explain').textContent=spot?'Coinbase BTC/USD spot · Separate from the official Oracle index.':live?'Oracle · Official BTC index only.':'Sample playback only.';
+  if(document.hidden){activeRequest=null;return;}
   const controller=new AbortController();activeRequest=controller;
+  const timeout=setTimeout(()=>controller.abort(),10000);
   try{
     const started=performance.now();
-    const res=await fetch(live?'/admin/atlas/live?asset=BTC':'/admin/atlas/snapshot?scenario='+encodeURIComponent(by('scenario').value),{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
+    const res=await fetch(spot?'/admin/atlas/spot':live?'/admin/atlas/live?asset=BTC':'/admin/atlas/snapshot?scenario='+encodeURIComponent(by('scenario').value),{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
     if(res.status===401){location.assign('/admin/');return;}
+    if(activeRequest!==controller)return;
     if(!res.ok){
-      if(live){by('status').textContent='WAKING / WAITING';by('prob').textContent='—';by('price').textContent='—';by('bar').style.width='0%';const problem=await res.json().catch(()=>null);if(activeRequest===controller)by('reason').textContent=typeof problem?.error==='string'?problem.error:'Waiting for fresh BTC data.';return;}
+      clearTimeout(expires);if(live){clearReading('Retrying…');by('status').textContent='WAKING / WAITING';by('prob').textContent='—';by('price').textContent='—';by('bar').style.width='0%';const problem=await res.json().catch(()=>null);if(activeRequest===controller)by('reason').textContent=typeof problem?.error==='string'?[problem.error,problem.reason].filter(Boolean).join(' · '):'Waiting for fresh BTC data.';return;}
       throw Error();
     }
     const sample=await res.json();
     if(activeRequest===controller){
-      if(!live){render(sample);return;}
+      clearTimeout(expires);if(spot){
+ const remaining=sample.ttl-(performance.now()-started);
+ if(!(remaining>0&&Number.isFinite(sample.price)&&sample.price>0&&Number.isFinite(sample.time)))throw Error();
+ if(ticks.at(-1)?.time>sample.time)throw Error();
+ if(!ticks.length||ticks.at(-1).time<sample.time)ticks.push({value:sample.price,time:sample.time});
+ ticks=ticks.filter(p=>p.time>=sample.time-90000);
+ const series=ticks.filter(p=>p.time>=sample.time-1000*Number(by('range').value));
+ by('price').textContent=dollars.format(sample.price);
+ by('status').textContent='SPOT';by('status').dataset.tone='good';
+ by('source').textContent='Coinbase · '+new Date(sample.time).toLocaleTimeString();
+ by('movement').textContent='Last trade · BTC/USD';
+ by('reason').textContent='Spot prices do not generate Oracle predictions.';
+ draw({spot:true,series,target:sample.price});
+ expires=setTimeout(()=>clearReading('Spot price expired. Retrying…'),remaining);
+ return;
+ }
+ if(!live){render(sample);return;}
       const valid=sample.status==='fresh'&&sample.valid_for_ms>performance.now()-started;
       const yes=valid&&sample.yes!==null?Math.round(sample.yes*100):null;
       render({...sample,yes,value:valid?sample.value:null,scenario:valid?'live':'stale',
@@ -96,11 +128,11 @@ async function refresh(){
         by('prob').textContent='—';by('bar').style.width='0%';by('reason').textContent='Waiting for another fresh tick.';
       },Math.max(0,sample.valid_for_ms-(performance.now()-started)));
     }
-  }catch(e){if(e.name!=='AbortError'&&activeRequest===controller){by('status').textContent='UNAVAILABLE';by('reason').textContent='Preview data could not load. Change a control to retry.';by('source').textContent='';by('price').textContent='—';by('prob').textContent='—';by('bar').style.width='0%';by('chart').replaceChildren();}}finally{if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,2500);}
+  }catch(e){if(activeRequest===controller){by('status').textContent='UNAVAILABLE';by('reason').textContent='Data unavailable. Check the connection or switch sources.';by('source').textContent='';by('price').textContent='—';by('prob').textContent='—';by('bar').style.width='0%';by('chart').replaceChildren();}}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,2500);}
 }
 by('scenario').addEventListener('change',refresh);
 by('range').addEventListener('change',refresh);
-document.addEventListener('visibilitychange',()=>{if(by('scenario').value==='live')refresh();});
+document.addEventListener('visibilitychange',()=>{refresh();});
 refresh();
 `;
 
@@ -123,9 +155,24 @@ export function serveAtlas(request,url,baseline,liveEnabled=false){
   if(!['GET','HEAD'].includes(request.method))return Response.json({error:'Method not allowed'},{status:405,headers:{...headers,Allow:'GET, HEAD'}});
   const deliver=(content,type,status=200)=>new Response(request.method==='HEAD'?null:content,{status,headers:{...headers,'Content-Type':type}});
   const path=url.pathname;
-  if(atlasPages.has(path))return deliver(html.replace('<!--live-option-->',liveEnabled?'<option value="live">Live Oracle · BTC</option>':''),'text/html; charset=utf-8');
+  if(atlasPages.has(path))return deliver(html.replace('<!--live-option-->','<option value="live">Oracle · BTC index</option>'),'text/html; charset=utf-8');
+  if(path===root+'spot')return spotPrice(headers);
   if(path===root+'atlas.css')return deliver(css,'text/css; charset=utf-8');
   if(path===root+'atlas.js')return deliver(js,'text/javascript; charset=utf-8');
   const model=sample(url.searchParams.get('scenario')??'socket');
   return model?deliver(JSON.stringify(model),'application/json; charset=utf-8'):deliver('{"error":"Unknown scenario"}','application/json; charset=utf-8',400);
+}
+
+async function spotPrice(headers){
+ const out=(body,status)=>Response.json(body,{status,headers:{...headers,'Cache-Control':'private, no-store'}});
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
+ try{
+  const res=await fetch('https://api.exchange.coinbase.com/products/BTC-USD/ticker',{headers:{Accept:'application/json','Cache-Control':'no-cache'},redirect:'manual',signal:controller.signal});
+  if(!res.ok)throw Error();
+  const tick=await res.json(),price=Number(tick.price),time=Date.parse(tick.time),age=Date.now()-time;
+  if(!Number.isFinite(price)||price<=0||!Number.isFinite(age)||age< -1000||age>=15000)
+    return out({error:'No recent Coinbase trade. Retrying…'},503);
+  return out({price,time,ttl:15000-Math.max(0,age)},200);
+ }catch{return out({error:'Coinbase spot feed unavailable. Retrying…'},503)}
+ finally{clearTimeout(timer)}
 }
