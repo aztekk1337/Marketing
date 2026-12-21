@@ -2,8 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac,createHash} from 'node:crypto';
 import {Script} from 'node:vm';
+import {atlasBackground} from './atlas-background.mjs';
 import { handle } from './worker.mjs';
-import { atlasHost,sanitizeAtlas,serveAtlasLive } from './atlas-live.mjs';
+import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance } from './atlas-live.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -150,4 +151,35 @@ test('scanner flags stale rows and opens the correct native chart',async()=>{
  assert.equal(get('scenario').value,'sol');
  assert.equal(get('quick').attrs['aria-pressed'],'true');
  assert.match(get('scanner').children[0].children[2].textContent,/Delayed/);
+});
+
+test('private modules and wallpaper are not accessible while signed out',async()=>{
+ for(const path of ['finance','fomo','background'])assert.equal((await req('/admin/atlas/'+path,{signed:false})).status,401);
+ for(const path of ['finance','fomo'])assert.equal((await req('/admin/atlas/'+path,{method:'POST'})).status,405);
+});
+test('Finance and FOMO proxy suppress stale data and drop unrecognized fields',()=>{
+ const now=Date.now(),iso=t=>new Date(t).toISOString();
+ const series={ticker:'KXSP50015M',title:'Index',sources:['Official'],private:'not forwarded'};
+ const base={schema:1,mode:'read-only',series,updated_at_ms:now};
+ const market={ticker:'KXSP50015M-FIX',open:iso(now-300000),close:iso(now+600000),observed:iso(now-20000),status:'REST snapshot',yes_bid:.50};
+ assert.equal(sanitizeFinance({...base,contracts:[market]},now).contracts[0].yes_bid,null);
+ assert.equal(sanitizeFinance({...base,contracts:[{...market,observed:iso(now-500)}]},now).contracts[0].yes_bid,.50);
+ assert.equal(sanitizeFinance(base,now+20001),null);
+ const scan={status:'partial',as_of:iso(now),filter:'all',counts:{all:1,candidate:0},pools:[{address:'3'.repeat(44),name:'Pool',liquidity:4500,private:'not forwarded'}]};
+ assert.equal(sanitizeFomo(scan,'all',now).pools.length,1);
+ assert.equal(sanitizeFomo(scan,'all',now+90001),null);
+ assert.ok(!JSON.stringify(sanitizeFomo(scan,'all',now)).includes('not forwarded'));
+});
+test('wallpaper accepts signed-origin PNG only, stores bytes and never leaks to public paths',async()=>{
+ const url='https://aztekkdigital.com/admin/atlas/background';
+ const img=Uint8Array.of(137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,0);
+ let row;
+ const db={prepare(sql){return {run:async()=>{},first:async()=>row,bind(mime,payload){return {run:async()=>{row={mime,payload};}};}};}};
+ const body=(bytes=img,type='image/png')=>new Request(url,{method:'PUT',body:bytes,headers:{'Content-Type':type}});
+ assert.equal((await atlasBackground(body(),db,{},false)).status,403);
+ assert.equal((await atlasBackground(body(Uint8Array.of(1)),db,{},true)).status,415);
+ assert.equal((await atlasBackground(body(),db,{},true)).status,200);
+ const response=await atlasBackground(new Request(url),db,{'Cache-Control':'private, no-store'},false);
+ assert.equal(response.headers.get('content-type'),'image/png');
+ assert.deepEqual(new Uint8Array(await response.arrayBuffer()),img);
 });
