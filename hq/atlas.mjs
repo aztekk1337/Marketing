@@ -46,19 +46,27 @@ function node(name,attrs={},label){
   if(label!==undefined)el.textContent=label;
   return el;
 }
+let historyPoints=new Map();
 function draw(s){
   const values=s.series.filter(p=>Number.isFinite(p.value)).slice(-Number(by('range').value));
+  const timed=s.mode==='live'&&values.length&&values.every(p=>Number.isFinite(p.time_ms));
   const lo=Math.min(s.target,...values.map(p=>p.value))-7, hi=Math.max(s.target,...values.map(p=>p.value))+7;
-  const x=i=>s.spot?446-434*(values.at(-1).time-values[i].time)/(1000*Number(by('range').value)):12+i*434/Math.max(1,values.length-1),y=v=>12+(hi-v)*145/(hi-lo);
+  const x=i=>timed?446-434*(values.at(-1).time_ms-values[i].time_ms)/(1000*Number(by('range').value)):s.spot?446-434*(values.at(-1).time-values[i].time)/(1000*Number(by('range').value)):12+i*434/Math.max(1,values.length-1),y=v=>12+(hi-v)*145/(hi-lo);
   const svg=node('svg',{viewBox:'0 0 540 181','aria-hidden':'true'});
   const defs=node('defs');const grad=node('linearGradient',{id:'shade',x1:0,x2:0,y1:0,y2:1,gradientUnits:'objectBoundingBox'});
   grad.append(node('stop',{offset:'0%','stop-color':'#5ce0c2','stop-opacity':.3}),node('stop',{offset:'100%','stop-color':'#5ce0c2','stop-opacity':0}));defs.append(grad);svg.append(defs);
   for(let i=0;i<4;i++){const v=hi-(hi-lo)*i/3, yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'grid'}), node('text',{x:455,y:yp+4,class:'axis'},dollars.format(v)));}
   if(!s.spot){const targetY=y(s.target);svg.append(node('line',{x1:12,x2:446,y1:targetY,y2:targetY,class:'target'}));}
   if(values.length){
-    const points=values.map((p,i)=>x(i)+','+y(p.value)).join(' ');
-    svg.append(node('polygon',{points:x(0)+',157 '+points+' '+x(values.length-1)+',157',class:'fill'}),node('polyline',{points,class:'line'}),node('circle',{cx:x(values.length-1),cy:y(values.at(-1).value),r:4,class:'point'}));
-    svg.append(node('text',{x:12,y:176,class:'axis'},s.spot?new Date(values[0].time).toLocaleTimeString():'-'+(values.length-1)+'s'),node('text',{x:446,y:176,'text-anchor':'end',class:'axis'},s.spot||s.mode==='live'?'latest':'sample end'));
+    const groups=[[]];
+    values.forEach((p,i)=>{
+      if(timed&&i&&p.time_ms-values[i-1].time_ms>3000)groups.push([]);
+      groups.at(-1).push(i);
+    });
+    for(const ids of groups){
+      const points=ids.map(i=>x(i)+','+y(values[i].value)).join(' ');
+    svg.append(node('polygon',{points:x(ids[0])+',157 '+points+' '+x(ids.at(-1))+',157',class:'fill'}),node('polyline',{points,class:'line'}));}svg.append(node('circle',{cx:x(values.length-1),cy:y(values.at(-1).value),r:4,class:'point'}));
+    svg.append(node('text',{x:12,y:176,class:'axis'},timed?new Date(values[0].time_ms).toLocaleTimeString():s.spot?new Date(values[0].time).toLocaleTimeString():'-'+(values.length-1)+'s'),node('text',{x:446,y:176,'text-anchor':'end',class:'axis'},s.spot||s.mode==='live'?'latest':'sample end'));
   }
   by('chart').replaceChildren(svg);
   by('chart').setAttribute('aria-label',s.spot?'Coinbase BTC/USD spot chart':s.label+' chart, target '+dollars.format(s.target)+', '+values.length+' points.');
@@ -111,6 +119,7 @@ function pause(reason){
  by('status').textContent=stamp?'DELAYED':'WAITING';
  by('status').dataset.tone='warn';by('prob').textContent='—';by('bar').style.width='0%';
  by('reason').textContent=reason;
+ if(stamp)by('chart').setAttribute('aria-label','Delayed chart · last known '+by('price').textContent);
  if(stamp)by('movement').textContent='Last known price · Forecast paused';
 }
 setInterval(()=>{
@@ -119,7 +128,7 @@ setInterval(()=>{
  else age();
 },1000);
 function clearReading(reason){
- remember(0);ticker='';closeAt=0;
+ historyPoints.clear();remember(0);ticker='';closeAt=0;
  resetContract();
  by('price').textContent=by('prob').textContent='—';
  by('bar').style.width='0%';by('chart').replaceChildren();
@@ -172,6 +181,11 @@ async function refresh(){
       const valid=sample.status==='fresh'&&sample.valid_for_ms>performance.now()-started;
       if(ticker&&ticker!==sample.ticker)clearReading('New market');
       ticker=sample.ticker;
+      // Display only. Never count retained points toward model warmup.
+      for(const p of sample.series)if(Number.isFinite(p.time_ms))historyPoints.set(p.time_ms,p);
+      const end=Math.max(stamp,...historyPoints.keys());
+      for(const t of historyPoints.keys())if(end-t>=90000)historyPoints.delete(t);
+      if(historyPoints.size)sample.series=[...historyPoints.values()].filter(p=>end-p.time_ms<1000*Number(by('range').value)).sort((a,b)=>a.time_ms-b.time_ms);
       closeAt=Date.now()+sample.remaining-(performance.now()-started);
       if(!valid||sample.source_ms<stamp){
         const prev=sample.series.at(-1);
