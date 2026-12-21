@@ -65,7 +65,9 @@ const html = `<!doctype html>
 </section>
 <section id="leviathan" class="card parity" hidden aria-label="Leviathan shadow">
 <h2>Leviathan</h2><p class="intro">Trade flow and pressure · Shadow only. Not part of Oracle’s probability.</p><div class="scan-grid" id="leviathanRows"></div>
-</section><footer>Atlas HQ · Read-only · No trade execution</footer></div>
+</section><details id="diagnostics" class="card parity" hidden><summary>Oracle research layers</summary><p class="intro">A point-in-time read of the existing Oracle research models. These comparisons don’t change the live probability.</p>
+<div class="modes"><button id="runDiagnostics" type="button">Read current research snapshot</button></div><p id="diagStatus" role="status" class="intro"></p><div id="diagRows" class="scan-grid"></div></details>
+<footer>Atlas HQ · Read-only · No trade execution</footer></div>
 <details class="appearance"><summary>Atlas appearance</summary><label>Private background <input id="themeFile" type="file" accept="image/png,image/gif,image/webp"></label><p id="themeStatus" class="intro" role="status">PNG, GIF or WebP, up to 750 KB. Saved only in this private dashboard.</p></details>
 </main></body></html>`;
 
@@ -81,6 +83,8 @@ const js = `
 ${chartPivots.toString()}
 const by=id=>document.getElementById(id);
 const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2});
+const indexPrecision=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:5});
+const indexed=v=>v<10?indexPrecision.format(v):dollars.format(v);
 const ns='http://www.w3.org/2000/svg';
 let activeRequest=null,timer=null,expires=null;
 function node(name,attrs={},label){
@@ -104,15 +108,17 @@ function draw(s){
   legend.hidden=!by('levels').checked;
   legend.replaceChildren();
   for(const [label,v,color] of [['Support',support,'support'],['Resistance',resistance,'resistance']]){
-    if(v!==null){const el=document.createElement('span');el.className='level-'+color;el.textContent=label+' '+dollars.format(v);legend.append(el);}
+    if(v!==null){const el=document.createElement('span');el.className='level-'+color;el.textContent=label+' '+indexed(v);legend.append(el);}
   }
   if(levelsVisible&&support===null&&resistance===null)legend.textContent='No confirmed pivots in this window.';
-  const lo=Math.min(s.target,...values.map(p=>p.value))-7, hi=Math.max(s.target,...values.map(p=>p.value))+7;
+  const min=Math.min(s.target,...values.map(p=>p.value)), max=Math.max(s.target,...values.map(p=>p.value));
+  const padding=Math.max((max-min)*.16,Math.abs(s.target)*.000005,.00001);
+  const lo=min-padding,hi=max+padding;
   const x=i=>timed?446-434*(values.at(-1).time_ms-values[i].time_ms)/(1000*Number(by('range').value)):s.spot?446-434*(values.at(-1).time-values[i].time)/(1000*Number(by('range').value)):12+i*434/Math.max(1,values.length-1),y=v=>12+(hi-v)*145/(hi-lo);
   const svg=node('svg',{viewBox:'0 0 540 181','aria-hidden':'true'});
   const defs=node('defs');const grad=node('linearGradient',{id:'shade',x1:0,x2:0,y1:0,y2:1,gradientUnits:'objectBoundingBox'});
   grad.append(node('stop',{offset:'0%','stop-color':'#5ce0c2','stop-opacity':.3}),node('stop',{offset:'100%','stop-color':'#5ce0c2','stop-opacity':0}));defs.append(grad);svg.append(defs);
-  for(let i=0;i<4;i++){const v=hi-(hi-lo)*i/3, yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'grid'}), node('text',{x:455,y:yp+4,class:'axis'},dollars.format(v)));}
+  for(let i=0;i<4;i++){const v=hi-(hi-lo)*i/3, yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'grid'}), node('text',{x:455,y:yp+4,class:'axis'},indexed(v)));}
   if(!s.spot){const targetY=y(s.target);svg.append(node('line',{x1:12,x2:446,y1:targetY,y2:targetY,class:'target'}));}
   for(const [v,style] of [[support,'support'],[resistance,'resistance']])if(v!==null){const yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'pivot-'+style}));}
   if(values.length){
@@ -136,8 +142,8 @@ function render(s){
   by('status').dataset.tone=s.scenario==='stale'?'warn':'good';
   by('source').textContent=s.source;
   const last=s.series.at(-1);
-  by('price').textContent=live?(s.value===null?'—':dollars.format(s.value)):(last?dollars.format(last.value):'—');
-  by('movement').textContent=(live?'Oracle target: ':'Example target: ')+dollars.format(s.target)+(s.scenario==='stale'?' · Last sample held':'');
+  by('price').textContent=live?(s.value===null?'—':indexed(s.value)):(last?indexed(last.value):'—');
+  by('movement').textContent=(live?'Oracle target: ':'Example target: ')+indexed(s.target)+(s.scenario==='stale'?' · Last sample held':'');
   by('prob').textContent=s.yes===null?'—':('YES '+s.yes+'% · NO '+(100-s.yes).toFixed(1)+'%');
   by('bar').style.width=(s.yes??0)+'%';
   by('reason').textContent=s.reason;
@@ -409,12 +415,46 @@ async function runFomo(){
  finally{clearTimeout(timeout);if(fomoCtl===ctl&&full&&!document.hidden)fomoTimer=setTimeout(runFomo,60000);}
 }
 by('fomoTab').onclick=()=>setTerminal('fomo');by('fomoFilter').onchange=()=>runFomo();
+let diagCtl=null;
+function clearDiagnostics(){
+ diagCtl?.abort();diagCtl=null;by('diagRows').replaceChildren();by('diagStatus').textContent='';
+}
+async function runDiagnostics(){
+ const mode=by('scenario').value,asset=mode==='live'?'BTC':mode.toUpperCase();
+ if(!Object.hasOwn(watchAssets,asset)||full)return;
+ clearDiagnostics();const ctl=new AbortController();diagCtl=ctl;
+ const start=performance.now(),deadline=setTimeout(()=>ctl.abort(),6000);
+ by('diagStatus').textContent='Reading a fresh official forecast…';
+ try{
+  const response=await fetch('/admin/atlas/diagnostics?asset='+asset,{signal:ctl.signal,credentials:'same-origin',cache:'no-store'});
+  if(response.status===401){location.assign('/admin/');return;}
+  if(!response.ok)throw Error();
+  const d=await response.json();if(diagCtl!==ctl)return;
+  const ttl=d.valid_for_ms-(performance.now()-start);
+  if(d.asset!==asset||!(ttl>0))throw Error();
+  const overview=nodeText('article',''),models=nodeText('article',''),quality=nodeText('article','');
+  overview.append(nodeText('h3','Official input'),nodeText('p',d.reference+' · '+d.transport),nodeText('p','Journal: '+d.confirmed_call));
+  models.append(nodeText('h3','Model comparison'));
+  for(const [label,value] of Object.entries(d.models))models.append(nodeText('p',label+': '+(Number.isFinite(value)?(100*value).toFixed(2)+'% YES':'Waiting')));
+  quality.append(nodeText('h3','Feed quality'),nodeText('p','Official window samples: '+(d.window_observations??'—')),nodeText('p','Receipt lag: '+(Number.isFinite(d.receipt_lag_ms)?Math.round(d.receipt_lag_ms)+' ms':'—')));
+  const cards=d.layers.map(r=>{const a=nodeText('article','');a.append(nodeText('h3',r.name),nodeText('p',r.quality||'Independently reported'),nodeText('p',r.implication),nodeText('p',r.validation));return a;});
+  if(d.measured.length){
+   const factors=nodeText('article',''),details=nodeText('details','');details.append(nodeText('summary','Measured factors'));
+   for(const v of d.measured)details.append(nodeText('p',v.name+': '+(v.value??'—')+(v.role?' · '+v.role:'')));
+   factors.append(details);cards.unshift(factors);
+  }
+  by('diagRows').replaceChildren(overview,models,quality,...cards);
+  by('diagStatus').textContent='Research snapshot · '+new Date(d.source_ms).toLocaleTimeString()+' · Not a live or confirmed call';
+ }catch{if(diagCtl===ctl)by('diagStatus').textContent='No fresh official forecast is available yet. Try again when the live estimate returns.';}
+ finally{clearTimeout(deadline);}
+}
+by('runDiagnostics').onclick=runDiagnostics;
 function toggle(next){
  if(full===next)return;
  full=next;
  by('quickView').hidden=full;by('workspace').hidden=!full;
  by('quick').setAttribute('aria-pressed',String(!full));by('full').setAttribute('aria-pressed',String(full));
- if(full){clearFlow();pause('Paused');refresh();setTerminal(terminalView);}
+ if(full){clearDiagnostics();clearFlow();pause('Paused');refresh();setTerminal(terminalView);}
  else{stopFomo();stopFinance();stopScanner();refresh();}
 }
 by('quick').onclick=()=>toggle(false);by('full').onclick=()=>toggle(true);

@@ -170,3 +170,32 @@ export async function serveAtlasFomo(request,url,env,headers,fetcher=fetch){
  }catch{return out({error:'No current Radar data'},503);}
  finally{clearTimeout(deadline);}
 }
+
+const diagLayerNames=['Quant','Chronos','Sentinel','Prime','Vision','Ghost','Cortex','Phantom','Leviathan','Reversal','Hydra','Domino','Velocity','Echo','Catalyst','Nemesis','Paradox','Micro-Flow','Market Shock Radar','Evolution'];
+export function sanitizeDiagnostics(data,asset,now=Date.now()){
+ if(data?.schema!==1||data.mode!=='research_only'||data.forecast_weight!==0||data.asset!==asset||
+   !contractId.test(data.ticker??'')||!Number.isFinite(data.source_ms)||data.source_ms>now||
+   !Number.isFinite(data.valid_for_ms))return null;
+ const ttl=Math.min(3000-(now-data.source_ms),data.valid_for_ms);if(!(ttl>0))return null;
+ const d=data.diagnostics,feed=d?.feed;
+ if(!d||!feed)return null;
+ const layers=diagLayerNames.filter(n=>d.apex?.layers?.[n]).map(n=>{const row=d.apex.layers[n];return {name:n,quality:short(row.quality,80),implication:short(row.implication,220),validation:short(row.validation,100)}});
+ const models=Object.fromEntries(['Gaussian','Gaussian Monte Carlo','Student-t Monte Carlo'].map(n=>[n,quote(d.prime?.independent_models?.[n])]));
+ const measured=Object.entries(d.factors?.measured??{}).slice(0,22).map(([name,row])=>({name:short(name,80),value:finite(row?.value)??short(row?.value,100),role:short(row?.role,100)}));
+ return {ticker:data.ticker,asset,source_ms:data.source_ms,valid_for_ms:ttl,reference:short(feed.reference,25),transport:short(feed.transport,15),
+  window_observations:finite(feed.window_observations),receipt_lag_ms:finite(feed.receipt_lag_ms),layers,models,measured,confirmed_call:'Journal not connected'};
+}
+export async function serveAtlasDiagnostics(request,url,env,headers,fetcher=fetch){
+ const out=(body,status)=>Response.json(body,{status,headers});
+ if(request.method!=='GET')return out({error:'Read-only endpoint'},405);
+ const args=[...url.searchParams], asset=url.searchParams.get('asset');
+ if(args.length!==1||!fields.has(asset))return out({error:'Select a supported Oracle market'},400);
+ const host=atlasHost(env);if(!host)return out({error:'Live backend not configured'},503);
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),4500);
+ try{
+  const res=await fetcher(host.origin+'/v1/oracle/diagnostics?asset='+asset,{redirect:'manual',signal:ctl.signal,headers:{'X-Atlas-HQ-Service-Token':host.key,Accept:'application/json','Cache-Control':'no-store'}});
+  if(!res.ok)return out({error:'Waiting for a fresh official forecast snapshot'},503);
+  const data=sanitizeDiagnostics(await readJson(res),asset);return data?out(data,200):out({error:'Waiting for a fresh official forecast snapshot'},503);
+ }catch{return out({error:'Research snapshot unavailable. Try again on a fresh tick.'},503);}
+ finally{clearTimeout(timer);}
+}

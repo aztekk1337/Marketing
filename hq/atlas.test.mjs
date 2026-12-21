@@ -4,7 +4,7 @@ import {createHmac,createHash} from 'node:crypto';
 import {Script} from 'node:vm';
 import {atlasBackground} from './atlas-background.mjs';
 import { handle } from './worker.mjs';
-import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan } from './atlas-live.mjs';
+import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan,sanitizeDiagnostics } from './atlas-live.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -191,4 +191,16 @@ test('Leviathan shadow does not alter probability and drops expired tape data',(
  assert.equal(r.sources[0].delta,99);assert.equal(r.sources[1].status,'waiting');
  assert.ok(!JSON.stringify(r).includes('not forwarded'));
  assert.equal(sanitizeLeviathan({mode:'shadow',forecast_weight:1,sources:[source]},now),null);
+});
+
+
+test('Oracle research is owner-only and does not expose stale model comparisons', async()=>{
+ assert.equal((await req('/admin/atlas/diagnostics?asset=BTC',{signed:false})).status,401);
+ const now=Date.now(), base={schema:1,mode:'research_only',asset:'BTC',ticker:'KXBTC15M-FIXTURE',source_ms:now-400,valid_for_ms:2500,forecast_weight:0,
+ diagnostics:{feed:{reference:'BRTI'},prime:{independent_models:{Gaussian:.5}},apex:{layers:{Leviathan:{quality:'Shadow',unrecognized:'never forwarded'}}}}};
+ const d=sanitizeDiagnostics(base,'BTC',now);
+ assert.equal(d.models.Gaussian,.5);assert.equal(d.layers[0].name,'Leviathan');
+ assert.ok(!JSON.stringify(d).includes('never forwarded'));
+ assert.equal(sanitizeDiagnostics({...base,forecast_weight:1},'BTC',now),null);
+ assert.equal(sanitizeDiagnostics(base,'BTC',now+3000),null);
 });
