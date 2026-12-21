@@ -9,18 +9,20 @@ const html = `<!doctype html>
 <header><div><p class="eyebrow"><span class="signal"></span> CRIMSON PROTOCOL</p><h1>Project <em>Atlas</em></h1><p class="intro">Oracle · Bitcoin reference scanner</p></div><span class="tag">PRIVATE PREVIEW</span></header>
 <aside id="explain" aria-label="Preview disclosure"><strong>Connecting to BTC/USD…</strong></aside>
 <section class="controls" aria-label="Chart controls">
-<label>Data source<select id="scenario"><option value="spot">BTC/USD · Coinbase spot</option><!--live-option--><option value="socket">Sample · WebSocket</option><option value="rest">Sample · REST</option><option value="stale">Sample · Waiting</option></select></label>
+<label>Data source<select id="scenario"><option value="spot">BTC/USD · Coinbase spot</option><!--live-option--><option value="eth">Oracle · ETH</option><option value="sol">Oracle · SOL</option><option value="xrp">Oracle · XRP</option><option value="socket">Sample · WebSocket</option><option value="rest">Sample · REST</option><option value="stale">Sample · Waiting</option></select></label>
 <label>Chart window<select id="range"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option></select></label>
 </section>
 <section class="card" aria-labelledby="chartHeading">
-<div class="chart-header"><div><p class="eyebrow">BTC / USD</p><h2 id="chartHeading">Bitcoin terminal</h2><strong id="price" class="price">—</strong></div><div class="feed"><span id="status" class="tag">LOADING</span><p id="source">Preview data</p></div></div>
+<div class="chart-header"><div><p class="eyebrow"><span id="pair">BTC / USD</span></p><h2 id="chartHeading">Kalshi · 15m</h2><strong id="price" class="price">—</strong></div><div class="feed"><span id="status" class="tag">LOADING</span><p id="source">Preview data</p></div></div>
 <div id="chart" role="img" aria-label="Sample BTC index chart"></div>
 <div id="legend" class="legend"><span><i></i> Sample index</span><span><i></i> Example target</span></div>
 <p id="movement" class="intro"></p>
 </section>
 <section class="metrics" aria-label="Oracle outputs">
 <article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p></article>
-<article><p class="eyebrow">CONFIRMED CALL</p><h3>Not connected</h3><p>This preview cannot issue confirmed calls, send alerts, or place trades.</p></article>
+<article><p class="eyebrow">LIVE LEAN · EXPERIMENTAL</p><h3 id="lean">—</h3><p id="radar">No confirmed call</p></article>
+<article><p class="eyebrow">CONTRACT CLOSE</p><h3 id="clock">—</h3><p id="gap"></p></article>
+<article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book">—</p></article>
 </section>
 <footer>Atlas HQ · Read-only · No trade execution</footer>
 </main></body></html>`;
@@ -66,13 +68,33 @@ function render(s){
   const last=s.series.at(-1);
   by('price').textContent=live?(s.value===null?'—':dollars.format(s.value)):(last?dollars.format(last.value):'—');
   by('movement').textContent=(live?'Oracle target: ':'Example target: ')+dollars.format(s.target)+(s.scenario==='stale'?' · Last sample held':'');
-  by('prob').textContent=s.yes===null?'—':('YES '+s.yes+'% · NO '+(100-s.yes)+'%');
+  by('prob').textContent=s.yes===null?'—':('YES '+s.yes+'% · NO '+(100-s.yes).toFixed(1)+'%');
   by('bar').style.width=(s.yes??0)+'%';
   by('reason').textContent=s.reason;
   draw(s);
 }
 let ticks=[], lastMode='';
+let bookTimer,clockTimer;
+function resetContract(){
+ clearTimeout(bookTimer);clearInterval(clockTimer);
+ for(const id of ['clock','lean','radar','gap','book'])by(id).textContent='—';
+}
+function contract(s,elapsed){
+ resetContract();
+ const end=performance.now()+s.remaining-elapsed;
+ const update=()=>{const t=Math.max(0,Math.ceil((end-performance.now())/1000));by('clock').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+ if(Number.isFinite(end)){update();clockTimer=setInterval(update,500)}
+ by('lean').textContent=s.lean||'WAITING';
+ by('radar').textContent=s.reversal||'No verified reversal reading';
+ by('gap').textContent=dollars.format(Math.abs(s.value-s.target))+(s.value===s.target?' at target':s.value>s.target?' above target':' below target');
+ const b=s.book, cents=v=>Number.isFinite(v)?(100*v).toFixed(1)+'¢':'—';
+ if(b?.ttl>elapsed){
+ by('book').textContent='YES '+cents(b.yes_bid)+' / '+cents(b.yes_ask)+' · NO '+cents(b.no_bid)+' / '+cents(b.no_ask)+(b.volume?' · Vol '+b.volume:'');
+ bookTimer=setTimeout(()=>by('book').textContent='—',b.ttl-elapsed);
+ }
+}
 function clearReading(reason){
+ resetContract();
  by('price').textContent=by('prob').textContent='—';
  by('bar').style.width='0%';by('chart').replaceChildren();
  by('movement').textContent=by('source').textContent='';
@@ -81,7 +103,8 @@ function clearReading(reason){
 }
 async function refresh(){
   activeRequest?.abort();clearTimeout(timer);
-  const mode=by('scenario').value,spot=mode==='spot',live=mode==='live'||spot;
+  const mode=by('scenario').value,spot=mode==='spot',live=['live','eth','sol','xrp'].includes(mode)||spot;
+ const asset=spot||mode==='live'||!live?'BTC':mode.toUpperCase();by('pair').textContent=asset+(spot?' / USD':' / INDEX');
  if(lastMode!==mode||document.hidden){clearTimeout(expires);clearReading('Connecting…');}
  lastMode=mode;
  by('legend').style.display=spot?'none':'';
@@ -93,7 +116,7 @@ async function refresh(){
   const timeout=setTimeout(()=>controller.abort(),10000);
   try{
     const started=performance.now();
-    const res=await fetch(spot?'/admin/atlas/spot':live?'/admin/atlas/live?asset=BTC':'/admin/atlas/snapshot?scenario='+encodeURIComponent(by('scenario').value),{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
+    const res=await fetch(spot?'/admin/atlas/spot':live?'/admin/atlas/live?asset='+asset:'/admin/atlas/snapshot?scenario='+encodeURIComponent(by('scenario').value),{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
     if(res.status===401){location.assign('/admin/');return;}
     if(activeRequest!==controller)return;
     if(!res.ok){
@@ -120,15 +143,16 @@ async function refresh(){
  }
  if(!live){render(sample);return;}
       const valid=sample.status==='fresh'&&sample.valid_for_ms>performance.now()-started;
-      const yes=valid&&sample.yes!==null?Math.round(sample.yes*100):null;
+      const yes=valid&&sample.yes!==null?Math.round(sample.yes*1000)/10:null;
       render({...sample,yes,value:valid?sample.value:null,scenario:valid?'live':'stale',
         label:valid?'LIVE · '+(sample.transport==='rest'?'REST':'SOCKET'):'WAITING',
-        source:sample.ticker,reason:valid?'Fresh official BTC index. Estimate is experimental.':'No fresh BTC observation.'});
-      if(valid)expires=setTimeout(()=>{by('status').textContent='WAITING';by('price').textContent='—';
+        source:sample.ticker,reason:valid?(yes===null?(sample.warmup!=null?'Warming up · '+sample.warmup+' / 30 ticks':'Waiting for verified forecast inputs.'):'Experimental forecast · Not a confirmed call.'):'Waiting for a fresh official index.'});
+      if(valid)contract(sample,performance.now()-started);else resetContract();
+      if(valid)expires=setTimeout(()=>{resetContract();by('status').textContent='WAITING';by('price').textContent='—';
         by('prob').textContent='—';by('bar').style.width='0%';by('reason').textContent='Waiting for another fresh tick.';
       },Math.max(0,sample.valid_for_ms-(performance.now()-started)));
     }
-  }catch(e){if(activeRequest===controller){by('status').textContent='UNAVAILABLE';by('reason').textContent='Data unavailable. Check the connection or switch sources.';by('source').textContent='';by('price').textContent='—';by('prob').textContent='—';by('bar').style.width='0%';by('chart').replaceChildren();}}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,2500);}
+  }catch(e){if(activeRequest===controller){resetContract();by('status').textContent='UNAVAILABLE';by('reason').textContent='Data unavailable. Check the connection or switch sources.';by('source').textContent='';by('price').textContent='—';by('prob').textContent='—';by('bar').style.width='0%';by('chart').replaceChildren();}}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,spot?2500:by('status').textContent==='WAKING / WAITING'?5000:1000);}
 }
 by('scenario').addEventListener('change',refresh);
 by('range').addEventListener('change',refresh);
