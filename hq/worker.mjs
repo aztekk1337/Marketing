@@ -1,6 +1,6 @@
 import ui from './ui.mjs';
 import { atlasBackground } from './atlas-background.mjs';
-import { atlasHost, serveAtlasLive, serveAtlasFinance, serveAtlasFomo } from './atlas-live.mjs';
+import { atlasHost, serveAtlasLive, serveAtlasFinance, serveAtlasFomo, serveAtlasDiagnostics } from './atlas-live.mjs';
 import { atlasPaths, atlasPages, serveAtlas } from './atlas.mjs';
 import { timingSafeEqual,createHmac,createHash,randomBytes } from 'node:crypto';
 const uiPaths = new Set(['/admin', '/admin/', '/admin/index.html']);
@@ -112,6 +112,7 @@ export async function handle(request,env){
       return json({error:'Sign in required'},401);
     }
     if(path==='/admin/atlas/background')return atlasBackground(request,env.DB,baseline,sameOriginApi(request,url));
+    if(path==='/admin/atlas/diagnostics')return serveAtlasDiagnostics(request,url,env,baseline);
     if(path==='/admin/atlas/finance')return serveAtlasFinance(request,url,env,baseline);
     if(path==='/admin/atlas/fomo')return serveAtlasFomo(request,url,env,baseline);
     if(path==='/admin/atlas/live')return await serveAtlasLive(request,url,env,baseline);
