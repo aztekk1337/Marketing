@@ -7,9 +7,9 @@ const html = `<!doctype html>
 <body><main>
 <nav aria-label="Workspace"><a href="/admin/">← Aztekk HQ</a><span>OWNER WORKSPACE</span></nav>
 <header><div><p class="eyebrow"><span class="signal"></span> CRIMSON PROTOCOL</p><h1>Project <em>Atlas</em></h1><p class="intro">Oracle · Bitcoin reference scanner</p></div><span class="tag">PRIVATE PREVIEW</span></header>
-<aside aria-label="Preview disclosure"><strong>Sample playback only.</strong> No live prices, signals, bookings, or trade actions. The Streamlit scanner is unchanged.</aside>
+<aside id="explain" aria-label="Preview disclosure"><strong>Sample playback only.</strong> No live prices, signals, bookings, or trade actions. The Streamlit scanner is unchanged.</aside>
 <section class="controls" aria-label="Chart controls">
-<label>Feed scenario<select id="scenario"><option value="socket">WebSocket healthy</option><option value="rest">REST fallback</option><option value="stale">Waiting for feed</option></select></label>
+<label>Feed scenario<select id="scenario"><!--live-option--><option value="socket">WebSocket healthy</option><option value="rest">REST fallback</option><option value="stale">Waiting for feed</option></select></label>
 <label>Chart window<select id="range"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option></select></label>
 </section>
 <section class="card" aria-labelledby="chartHeading">
@@ -33,7 +33,7 @@ const js = `
 const by=id=>document.getElementById(id);
 const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2});
 const ns='http://www.w3.org/2000/svg';
-let activeRequest=null;
+let activeRequest=null,timer=null,expires=null;
 function node(name,attrs={},label){
   const el=document.createElementNS(ns,name);
   for(const [key,val] of Object.entries(attrs))el.setAttribute(key,String(val));
@@ -58,11 +58,13 @@ function draw(s){
   by('chart').setAttribute('aria-label',s.label+' sample chart, target '+dollars.format(s.target)+', '+values.length+' points.');
 }
 function render(s){
+  const live=s.mode==='live';
+  by('explain').textContent=live?'Live Oracle · Read-only experimental estimates, not confirmed trade calls.':'Sample playback only. Not connected to live prices or trades.';
   by('status').textContent=s.label;
   by('status').dataset.tone=s.scenario==='stale'?'warn':'good';
   by('source').textContent=s.source;
   const last=s.series.at(-1);
-  by('price').textContent=last?dollars.format(last.value):'—';
+  by('price').textContent=live?(s.value===null?'—':dollars.format(s.value)):(last?dollars.format(last.value):'—');
   by('movement').textContent='Example target: '+dollars.format(s.target)+(s.scenario==='stale'?' · Last sample held':'');
   by('prob').textContent=s.yes===null?'—':('YES '+s.yes+'% · NO '+(100-s.yes)+'%');
   by('bar').style.width=(s.yes??0)+'%';
@@ -70,18 +72,35 @@ function render(s){
   draw(s);
 }
 async function refresh(){
-  activeRequest?.abort();
+  activeRequest?.abort();clearTimeout(timer);clearTimeout(expires);
+  const live=by('scenario').value==='live';
+  if(live&&document.hidden)return;
   const controller=new AbortController();activeRequest=controller;
   try{
-    const res=await fetch('/admin/atlas/snapshot?scenario='+encodeURIComponent(by('scenario').value),{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
+    const started=performance.now();
+    const res=await fetch(live?'/admin/atlas/live?asset=BTC':'/admin/atlas/snapshot?scenario='+encodeURIComponent(by('scenario').value),{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
     if(res.status===401){location.assign('/admin/');return;}
-    if(!res.ok)throw Error();
+    if(!res.ok){
+      if(live){by('status').textContent='WAKING / WAITING';by('prob').textContent='—';by('price').textContent='—';by('bar').style.width='0%';by('reason').textContent='The free backend may be asleep. Waiting for fresh BTC data.';return;}
+      throw Error();
+    }
     const sample=await res.json();
-    if(activeRequest===controller)render(sample);
-  }catch(e){if(e.name!=='AbortError'&&activeRequest===controller){by('status').textContent='UNAVAILABLE';by('reason').textContent='Preview data could not load. Change a control to retry.';by('source').textContent='';by('price').textContent='—';by('prob').textContent='—';by('bar').style.width='0%';by('chart').replaceChildren();}}
+    if(activeRequest===controller){
+      if(!live){render(sample);return;}
+      const valid=sample.status==='fresh'&&sample.valid_for_ms>performance.now()-started;
+      const yes=valid&&sample.yes!==null?Math.round(sample.yes*100):null;
+      render({...sample,yes,value:valid?sample.value:null,scenario:valid?'live':'stale',
+        label:valid?'LIVE · '+(sample.transport==='rest'?'REST':'SOCKET'):'WAITING',
+        source:sample.ticker,reason:valid?'Fresh official BTC index. Estimate is experimental.':'No fresh BTC observation.'});
+      if(valid)expires=setTimeout(()=>{by('status').textContent='WAITING';by('price').textContent='—';
+        by('prob').textContent='—';by('bar').style.width='0%';by('reason').textContent='Waiting for another fresh tick.';
+      },Math.max(0,sample.valid_for_ms-(performance.now()-started)));
+    }
+  }catch(e){if(e.name!=='AbortError'&&activeRequest===controller){by('status').textContent='UNAVAILABLE';by('reason').textContent='Preview data could not load. Change a control to retry.';by('source').textContent='';by('price').textContent='—';by('prob').textContent='—';by('bar').style.width='0%';by('chart').replaceChildren();}}finally{if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,2500);}
 }
 by('scenario').addEventListener('change',refresh);
 by('range').addEventListener('change',refresh);
+document.addEventListener('visibilitychange',()=>{if(by('scenario').value==='live')refresh();});
 refresh();
 `;
 
@@ -98,13 +117,13 @@ function sample(key){
   }))};
 }
 
-export function serveAtlas(request,url,baseline){
+export function serveAtlas(request,url,baseline,liveEnabled=false){
   const headers={...baseline,'X-Frame-Options':'DENY',
     'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return Response.json({error:'Method not allowed'},{status:405,headers:{...headers,Allow:'GET, HEAD'}});
   const deliver=(content,type,status=200)=>new Response(request.method==='HEAD'?null:content,{status,headers:{...headers,'Content-Type':type}});
   const path=url.pathname;
-  if(atlasPages.has(path))return deliver(html,'text/html; charset=utf-8');
+  if(atlasPages.has(path))return deliver(html.replace('<!--live-option-->',liveEnabled?'<option value="live">Live Oracle · BTC</option>':''),'text/html; charset=utf-8');
   if(path===root+'atlas.css')return deliver(css,'text/css; charset=utf-8');
   if(path===root+'atlas.js')return deliver(js,'text/javascript; charset=utf-8');
   const model=sample(url.searchParams.get('scenario')??'socket');
