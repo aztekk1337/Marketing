@@ -1,0 +1,56 @@
+const fields = new Set(['BTC','ETH','SOL','XRP']);
+const maxBytes = 100_000;
+export function atlasHost(env){
+  const key=env.ATLAS_HQ_SERVICE_TOKEN;
+  if(typeof key!=='string'||key.length<32||key.length>256||!/^[\x21-\x7e]+$/.test(key))return null;
+  try{
+    const url=new URL(env.ATLAS_HQ_BACKEND_ORIGIN);
+    if(url.protocol!=='https:'||!/^[-a-z\d]+\.onrender\.com$/i.test(url.hostname)||
+       url.port||url.username||url.password||url.pathname!=='/'||url.search||url.hash)return null;
+    return {origin:url.origin,key};
+  }catch{return null;}
+}
+function fresh(value){return typeof value==='number'&&Number.isFinite(value);}
+export function sanitizeAtlas(data,asset,now=Date.now()){
+  const {index,experimental,market}=data??{};
+  if(data?.schema!==1||data.mode!=='live'||data.asset!==asset||!fresh(data.observed_at_ms)||
+     data.observed_at_ms>now||now-data.observed_at_ms>3500||!index||
+     !Array.isArray(index.series)||market?.asset!==asset||
+     typeof market.ticker!=='string'||!/^KX[A-Z0-9-]{4,90}$/.test(market.ticker))return null;
+  const target=Number(market.target);
+  if(!Number.isFinite(target)||target<=0)return null;
+  const series=index.series.slice(-90).filter(p=>fresh(p?.time_ms)&&p.time_ms<=now&&fresh(p.value)&&p.value>0)
+    .map(({time_ms,value})=>({time_ms,value})).sort((a,b)=>a.time_ms-b.time_ms);
+  const live=index.status==='fresh'&&fresh(index.source_ms)&&index.source_ms<=now&&now-index.source_ms<=3000&&
+    fresh(index.value)&&index.value>0&&series.at(-1)?.time_ms===index.source_ms&&series.at(-1)?.value===index.value;
+  const raw=experimental?.yes;
+  return {mode:'live',asset,target,series,status:live?'fresh':'waiting',ticker:market.ticker,
+    observed_at_ms:data.observed_at_ms,source_ms:live?index.source_ms:null,
+    valid_for_ms:live?Math.max(0,3000-(now-index.source_ms)):0,
+    value:live?index.value:null,yes:live&&fresh(raw)&&raw>=0&&raw<=1?raw:null,
+    transport:data.transport==='rest'?'rest':'websocket'};
+}
+async function readJson(response){
+  if(!/^application\/json\b/i.test(response.headers.get('Content-Type')??'')||!response.body)return null;
+  const reader=response.body.getReader();let length=0,body='';const decoder=new TextDecoder();
+  for(;;){const {done,value}=await reader.read();if(done)break;length+=value.length;
+    if(length>maxBytes){await reader.cancel();return null;}body+=decoder.decode(value,{stream:true});}
+  return JSON.parse(body+decoder.decode());
+}
+export async function serveAtlasLive(request,url,env,headers,fetcher=fetch){
+  const json=(data,status)=>Response.json(data,{status,headers});
+  if(request.method!=='GET')return json({error:'Read-only endpoint'},405);
+  const asset=url.searchParams.get('asset')??'BTC';
+  if(!fields.has(asset))return json({error:'Unsupported market'},400);
+  const target=atlasHost(env);
+  if(!target)return json({error:'Live backend not configured'},503);
+  try{
+    const response=await fetcher(new URL('/v1/oracle?asset='+asset,target.origin),{
+      headers:{Authorization:'Bearer '+target.key,Accept:'application/json'},
+      redirect:'error',cache:'no-store',signal:AbortSignal.timeout(3200)
+    });
+    if(!response.ok)return json({error:response.status===401?'Backend authorization unavailable':'Waiting for live backend'},503);
+    const model=sanitizeAtlas(await readJson(response),asset);
+    return model?json(model,200):json({error:'Waiting for a fresh snapshot'},503);
+  }catch{return json({error:'Waiting for live backend'},503);}
+}
