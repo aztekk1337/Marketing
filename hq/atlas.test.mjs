@@ -99,7 +99,8 @@ test('live proxy allowlists HTTPS and discards stale values', async()=>{
   const mocked=async(target,init)=>{
     assert.equal(target,origin+"/v1/oracle?asset=BTC");
     assert.equal(init.redirect,"manual");
-    assert.equal(init.headers.Authorization,"Bearer "+privateEnv.ATLAS_HQ_SERVICE_TOKEN);
+    assert.equal(init.headers["X-Atlas-HQ-Service-Token"],privateEnv.ATLAS_HQ_SERVICE_TOKEN);
+    assert.equal(init.headers.Authorization,undefined);
     return Response.json({...snap,accidental_secret:"not forwarded"});
   };
   const result=await serveAtlasLive(new Request(url),url,privateEnv,{},mocked);
