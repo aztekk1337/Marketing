@@ -220,7 +220,7 @@ function layout(){""",1)
 #az #home .hero-prices{margin-top:23px;font-size:14px}
 #az #home .hero-prices a{color:#dedad6;text-underline-offset:5px;text-decoration-color:#827573}
 #az :is(.btn,.alt){border-radius:30px;padding:15px 24px}
-#az #featured{--paper:#f5f2eb;background:var(--paper);color:#171615;box-shadow:0 0 0 100vmax var(--paper);border:none}
+#az #featured{--paper:#f5f2eb;background:var(--paper);color:#171615;box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(0 -100vmax);border:none}
 #az #featured .ey{color:#973122}
 #az #featured .studioGrid{gap:20px;margin:44px 0 34px}
 #az #featured .folio{position:relative;overflow:hidden;border-radius:12px;background:#292927}
