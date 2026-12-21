@@ -84,6 +84,7 @@ test('browser controls update the chart, range, fallback label and stale estimat
 test('live proxy allowlists HTTPS and discards stale values', async()=>{
   const origin="https://aztekk-fixture.onrender.com";
   const privateEnv={ATLAS_HQ_BACKEND_ORIGIN:origin,ATLAS_HQ_SERVICE_TOKEN:"fake-only-token-1234567890-1234567890"};
+  assert.deepEqual(atlasHost({ATLAS_HQ_BACKEND_ORIGIN:" "+origin+" ",ATLAS_HQ_SERVICE_TOKEN:"\n"+privateEnv.ATLAS_HQ_SERVICE_TOKEN+"\n"}),atlasHost(privateEnv));
   assert.equal(atlasHost({...privateEnv,ATLAS_HQ_BACKEND_ORIGIN:"http://aztekk-fixture.onrender.com"}),null);
   assert.equal(atlasHost({...privateEnv,ATLAS_HQ_BACKEND_ORIGIN:"https://aztekk-fixture.onrender.com.example/"}),null);
   assert.equal((await req('/admin/atlas/live',{signed:false})).status,401);
