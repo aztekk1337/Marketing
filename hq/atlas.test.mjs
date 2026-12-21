@@ -31,7 +31,7 @@ test('unlisted page, JS, CSS and data do not render without a session',async()=>
 });
 test('signed-in preview assets and samples; stale scenario has no forecast',async()=>{
   let result=await req('/admin/atlas/');
-  assert.match(await result.text(),/Sample playback only/);
+  assert.match(await result.text(),/Sample · WebSocket/);
   assert.equal(result.headers.get('x-robots-tag'),'noindex, nofollow');
   result=await req('/admin/atlas/atlas.js');
   assert.match(result.headers.get('content-type'),/javascript/);
@@ -61,16 +61,16 @@ test('public path and existing HQ client API stay unchanged; HQ CSP hashes still
 const awaitedJs=await (await req('/admin/atlas/atlas.js')).text();
 test('browser controls update the chart, range, fallback label and stale estimate',async()=>{
   const cells=new Map();
-  const mock=()=>({textContent:'',style:{},dataset:{},value:'',attrs:{},children:[],
+  const mock=()=>({textContent:'',style:{},dataset:{},value:'',attrs:{},children:[],classList:{toggle(){}},firstElementChild:{lastChild:{}},lastElementChild:{lastChild:{}},
     setAttribute(k,v){this.attrs[k]=v;},append(...children){this.children.push(...children);},
     replaceChildren(...children){this.children=children;},addEventListener(event,cb){this[event]=cb;}});
   const doc={addEventListener(){},getElementById(id){if(!cells.has(id))cells.set(id,mock());return cells.get(id);},createElementNS(){return mock();}};
   const get=doc.getElementById.bind(doc);
   get('scenario').value='socket';get('range').value='60';
-  const context={document:doc,AbortController,setTimeout,clearTimeout,performance,fetch:async path=>req(path),location:{assign(){assert.fail('session should be present');}}};
+  const context={document:doc,AbortController,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},performance,fetch:async path=>req(path),location:{assign(){assert.fail('session should be present');}}};
   const pending=new Script(awaitedJs).runInNewContext(context);
   await pending;
-  assert.equal(get('prob').textContent,'YES 62% · NO 38%');
+  assert.equal(get('prob').textContent,'YES 62% · NO 38.0%');
   assert.match(get('chart').attrs['aria-label'],/60 points/);
   get('scenario').value='rest';await get('scenario').change();
   assert.match(get('source').textContent,/REST fallback/);
@@ -90,7 +90,7 @@ test('live proxy allowlists HTTPS and discards stale values', async()=>{
   assert.equal((await req('/admin/atlas/live',{signed:false})).status,401);
   const now=Date.now();
   const snap={schema:1,mode:"live",asset:"BTC",transport:"rest",observed_at_ms:now-500,
-    market:{asset:"BTC",ticker:"KXBTC15M-FIXTURE",target:"45000"},experimental:{yes:.62},
+    market:{asset:"BTC",ticker:"KXBTC15M-FIXTURE",target:"45000",open:new Date(now-300000).toISOString(),close:new Date(now+600000).toISOString()},experimental:{yes:.62},
     index:{status:"fresh",source_ms:now-1500,value:45030,series:[{time_ms:now-1500,value:45030}]}};
   assert.equal(sanitizeAtlas(snap,"BTC",now).yes,.62);
   const stale={...snap,index:{...snap.index,source_ms:now-3501}};
@@ -114,4 +114,40 @@ test('live proxy allowlists HTTPS and discards stale values', async()=>{
   assert.match((await redirected.json()).error,/redirected/);
   const noTicks=await serveAtlasLive(new Request(url),url,privateEnv,{},async()=>Response.json({error:"No fresh snapshot"},{status:503}));
   assert.equal((await noTicks.json()).error,"Waiting for a fresh BTC snapshot");
+});
+
+test('native workspace never embeds Streamlit and uses only authenticated local Oracle routes',async()=>{
+ const page=await req('/admin/atlas/'), html=await page.text();
+ assert.match(html,/aria-label="Atlas terminal"/);
+ assert.match(html,/Open old Atlas separately/);
+ assert.doesNotMatch(html,/<iframe\b/i);
+ assert.match(page.headers.get('content-security-policy'),/frame-src 'none'/);
+ const js=await (await req('/admin/atlas/atlas.js')).text();
+ assert.doesNotThrow(()=>new Script(js));
+ assert.doesNotMatch(js,/streamlit\.app|createElement\('iframe'\)/);
+ assert.match(js,/watchAssets=\{BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'\}/);
+ assert.match(js,/fetch\('\/admin\/atlas\/live\?asset='\+asset/);
+});
+
+test('scanner flags stale rows and opens the correct native chart',async()=>{
+ const calls=[], nodes=new Map(), timers=[];
+ const mock=()=>({textContent:'',style:{},dataset:{},value:'',hidden:false,attrs:{},children:[],classList:{toggle(){}},firstElementChild:{lastChild:{}},lastElementChild:{lastChild:{}},
+ setAttribute(k,v){this.attrs[k]=v;},append(...a){this.children.push(...a);},replaceChildren(...a){this.children=a;},addEventListener(){}});
+ const get=id=>{if(!nodes.has(id))nodes.set(id,mock());return nodes.get(id);};
+ const document={addEventListener(){},getElementById:get,createElement:mock,createElementNS:mock};
+ get('scenario').value='socket';get('range').value='60';
+ const context={document,AbortController,performance,setInterval:()=>0,clearInterval(){},setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},
+ fetch:async path=>{calls.push(path);if(path.includes('/live?')){
+ const asset=path.split('asset=')[1];
+ return Response.json({asset,value:45100,source_ms:Date.now(),valid_for_ms:asset==='BTC'?2500:0,status:asset==='BTC'?'fresh':'waiting'});
+ }return req(path);},location:{assign(){assert.fail('session required');}}};
+ await new Script(awaitedJs).runInNewContext(context);
+ await new Script('full=true; runScanner()').runInNewContext(context);
+ assert.deepEqual(calls.filter(x=>x.includes('/live?')).map(x=>x.split('=')[1]),['BTC','ETH','SOL','XRP']);
+ assert.match(get('scanner').children[0].children[2].textContent,/^LIVE/);
+ assert.match(get('scanner').children[1].children[2].textContent,/Waiting/);
+ get('scanner').children[2].children[4].onclick();
+ assert.equal(get('scenario').value,'sol');
+ assert.equal(get('quick').attrs['aria-pressed'],'true');
+ assert.match(get('scanner').children[0].children[2].textContent,/Delayed/);
 });

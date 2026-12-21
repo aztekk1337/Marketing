@@ -7,7 +7,12 @@ const html = `<!doctype html>
 <body><main>
 <nav aria-label="Workspace"><a href="/admin/">← Aztekk HQ</a><span>OWNER WORKSPACE</span></nav>
 <div class="modes"><button id="quick" aria-pressed="true">Quick chart</button><button id="full" aria-pressed="false">Full Atlas</button></div>
-<div id="workspace" hidden><div class="tools"><label>Streamlit workspace <select id="market"><option value="crypto">Oracle · Crypto</option><option value="finance">Finance 15m</option><option value="fomo">FOMO Radar</option></select></label><a id="external" href="https://projecy-atlas-vxdappvgjypyhjhqr8pl4t5.streamlit.app/" target="_blank" rel="noopener noreferrer">Open separately ↗</a></div><div id="mount"></div></div>
+<section id="workspace" hidden aria-label="Atlas terminal"><header><div><p class="eyebrow">CRIMSON PROTOCOL</p><h1>Atlas <em>Terminal</em></h1><p class="intro">Native market scanner</p></div><span class="tag">PRIVATE HQ</span></header>
+<aside>Official Oracle index prices. A delayed quote stays visible with its timestamp, but never generates a live estimate.</aside>
+<div id="scanner" class="scan-grid" aria-label="Oracle markets"></div>
+<section class="card parity"><h2>Still in the old Atlas</h2><p class="intro">Finance 15m, FOMO Radar, paper positions, and saved history have not moved here yet. Their existing data is unchanged.</p>
+<p><a href="https://projecy-atlas-vxdappvgjypyhjhqr8pl4t5.streamlit.app/" target="_blank" rel="noopener noreferrer">Open old Atlas separately ↗</a></p></section>
+<footer>Atlas HQ · Read-only · No trade execution</footer></section>
 <div id="quickView"><header><div><p class="eyebrow"><span class="signal"></span> CRIMSON PROTOCOL</p><h1>Project <em>Atlas</em></h1><p class="intro">Kalshi market forecasts</p></div><span class="tag">PRIVATE HQ</span></header>
 <aside id="explain" aria-label="Preview disclosure"><strong>Connecting to BTC/USD…</strong></aside>
 <section class="controls" aria-label="Chart controls">
@@ -30,7 +35,7 @@ const html = `<!doctype html>
 </main></body></html>`;
 
 const css = `
-[hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}#mount iframe{display:block;border:0;width:100%;height:calc(100dvh - 175px);min-height:530px;background:#0f090e;border-radius:12px}main.wide{max-width:1720px;padding:8px 12px}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
+[hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}.scan-price{font:700 1.25rem ui-monospace,monospace}.scan-grid p{font-size:.81rem}.scan-grid button{min-height:42px;border-radius:10px;border:1px solid #633247;background:#2d1723;color:#ffe5ee;padding:8px 12px;cursor:pointer}.scan-grid button:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.parity{margin-top:12px}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
 
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#09070b;color:#f8ecf0;--muted:#b9a5b2;--line:#3c2733;--red:#ff647f;--green:#5ce0c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 89% 0%,#360b20,transparent 45%),#09070b;min-height:100vh}main{max-width:1010px;margin:auto;padding:18px clamp(15px,4vw,44px)}nav,header,.chart-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{padding:12px 0 21px;border-bottom:1px solid var(--line);font-size:.82rem;color:var(--muted);letter-spacing:.04em}a{color:#ff8ca1;text-underline-offset:4px}header{margin:27px 0 20px}h1{font-size:clamp(2.45rem,8vw,4.5rem);line-height:1;margin:.2rem 0;letter-spacing:-.06em}em{font-style:normal;color:var(--red)}.eyebrow,.tag{font:700 .72rem ui-monospace,monospace;letter-spacing:.12em;color:#ff93a5;margin:0}.signal{display:inline-block;width:7px;height:7px;background:var(--red);border-radius:50%;box-shadow:0 0 12px #eb446c}.tag{display:inline-block;background:#34212d;border:1px solid #71394d;padding:8px 10px;border-radius:999px;white-space:nowrap}.intro,.feed p,article p,footer{color:var(--muted)}.intro{margin:.45rem 0 0}aside{background:#21121a;border:1px solid #633247;border-left:3px solid var(--red);border-radius:11px;padding:13px 14px;color:#f1c4d0;line-height:1.5}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.controls label{display:grid;gap:6px;flex:1 1 145px;font-size:.82rem;color:var(--muted)}select{width:100%;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#1b121b;font:inherit;color:#fff}a:focus-visible,select:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.card,article{border:1px solid var(--line);border-radius:16px;background:#130d15;padding:clamp(13px,3vw,24px);min-width:0}h2{font-size:1.3rem;margin:.25rem 0}.price{font:700 clamp(1.8rem,7vw,2.7rem) ui-monospace,monospace}.feed p{font-size:.8rem;margin:8px 0}.feed [data-tone=good]{color:var(--green);background:#15332e;border-color:#315f53}.feed [data-tone=warn]{color:#ffd6a0;background:#38251b;border-color:#634c2b}#chart{min-height:165px;margin-top:16px}#chart svg{display:block;width:100%;height:auto;overflow:visible}.grid{stroke:#3b2b36;stroke-width:1}.target{stroke:var(--red);stroke-dasharray:5 6;stroke-width:1.5}.line{fill:none;stroke:var(--green);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.fill{fill:url(#shade)}.point{fill:var(--green)}.axis{fill:#c9b0be;font:12px ui-monospace,monospace}.legend{display:flex;gap:16px;flex-wrap:wrap;margin:11px 0;color:var(--muted);font-size:.75rem}.legend i{display:inline-block;width:11px;height:3px;background:var(--green);vertical-align:middle;margin-right:4px}.legend span+span i{background:var(--red)}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.metrics h3{margin:.55rem 0}.metrics p:not(.eyebrow){font-size:.86rem;line-height:1.5;margin:.6rem 0 0}.meter{height:6px;background:#3c2534;border-radius:5px;overflow:hidden}.meter>div{height:100%;background:var(--green);width:0}footer{font-size:.75rem;padding:12px 0 24px}@media(max-width:520px){.metrics{grid-template-columns:1fr}.card{padding:12px}.chart-header{align-items:flex-start}.feed{margin-bottom:4px}h1{margin:.45rem 0}}
 `;
@@ -146,7 +151,7 @@ async function refresh(){
  by('legend').style.display=spot?'none':'';
  by('legend').firstElementChild.lastChild.textContent=live?' Official index':' Sample index';
  by('legend').lastElementChild.lastChild.textContent=live?' Oracle target':' Example target';
- by('explain').textContent=spot?'Coinbase BTC/USD spot · Separate from the official Oracle index.':live?'Oracle · Official BTC index only.':'Sample playback only.';
+ by('explain').textContent=spot?'Coinbase BTC/USD spot · Separate from the official Oracle index.':live?'Oracle · Official '+asset+' index only.':'Sample playback only.';
   if(document.hidden){if(live)pause('Updates paused while hidden.');return;}
   const controller=new AbortController();activeRequest=controller;
   const timeout=setTimeout(()=>controller.abort(),10000);
@@ -205,29 +210,66 @@ async function refresh(){
     }
   }catch(e){if(activeRequest===controller)pause('Feed unavailable. Retrying…');}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,spot?2500:held&&!stamp?4000:1000);}
 }
-function mount(){
- const url=new URL('https://projecy-atlas-vxdappvgjypyhjhqr8pl4t5.streamlit.app/');
- url.searchParams.set('atlas_market',by('market').value);
- by('external').href=url.href;
- url.searchParams.set('embed','true');
- const frame=document.createElement('iframe');frame.title='Atlas Streamlit terminal';
- frame.referrerPolicy='no-referrer';frame.src=url.href;
- by('mount').replaceChildren(frame);
+const watchAssets={BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'};
+const scanCards={};
+let scanController=null,scanTimer=null;
+function setupScanner(){
+  if(Object.keys(scanCards).length)return;
+  for(const [asset,mode] of Object.entries(watchAssets)){
+    const card=document.createElement('article'),title=document.createElement('h2'),
+      price=document.createElement('strong'),status=document.createElement('p'),
+      time=document.createElement('p'),button=document.createElement('button');
+    title.textContent=asset+' · 15m';price.textContent='—';price.className='scan-price';
+    status.className='scan-status';status.textContent='Waiting for official index';
+    button.type='button';button.textContent='Open '+asset+' chart';
+    button.onclick=()=>{by('scenario').value=mode;toggle(false);};
+    card.append(title,price,status,time,button);by('scanner').append(card);
+    scanCards[asset]={price,status,time,stamp:0,expiry:null,contract:''};
+  }
+}
+function stopScanner(){
+ clearTimeout(scanTimer);scanController?.abort();scanController=null;
+ for(const c of Object.values(scanCards)){clearTimeout(c.expiry);c.status.textContent=c.stamp?'Delayed · updates paused':'Waiting for official index';}
+}
+async function runScanner(){
+ if(!full||document.hidden)return;
+ setupScanner();
+ const ctl=new AbortController();scanController=ctl;
+ const deadline=setTimeout(()=>ctl.abort(),6500);
+ await Promise.all(Object.entries(scanCards).map(async ([asset,c])=>{
+   const start=performance.now();
+   try{
+    const res=await fetch('/admin/atlas/live?asset='+asset,{signal:ctl.signal,cache:'no-store',credentials:'same-origin'});
+    if(scanController!==ctl)return;
+    if(res.status===401){location.assign('/admin/');return;}
+    if(!res.ok){const problem=await res.json().catch(()=>null);throw Error(problem?.error==='Backend authorization unavailable'?'Backend connection needs attention':'Waiting for official index');}
+    const data=await res.json(),left=data.valid_for_ms-(performance.now()-start);
+    if(scanController!==ctl)return;
+    if(data.ticker&&c.contract&&data.ticker!==c.contract){c.stamp=0;c.price.textContent='—';c.time.textContent='';}
+    c.contract=data.ticker||c.contract;
+    if(data.asset!==asset||data.status!=='fresh'||!(left>0)||!Number.isFinite(data.value)||!Number.isFinite(data.source_ms)||data.source_ms<c.stamp)throw Error('Waiting for official index');
+    c.stamp=data.source_ms;c.price.textContent=dollars.format(data.value);
+    c.time.textContent='Index updated '+new Date(c.stamp).toLocaleTimeString();
+    c.status.textContent='LIVE · '+(data.transport==='rest'?'official REST':'official live feed');
+    clearTimeout(c.expiry);
+    c.expiry=setTimeout(()=>{c.status.textContent='Delayed · last known price';},left);
+   }catch(err){if(scanController===ctl){clearTimeout(c.expiry);c.status.textContent=c.stamp?'Delayed · last known price':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
+ }));
+ clearTimeout(deadline);
+ if(scanController===ctl&&full&&!document.hidden)scanTimer=setTimeout(runScanner,2200);
 }
 function toggle(next){
  if(full===next)return;
  full=next;
  by('quickView').hidden=full;by('workspace').hidden=!full;
  by('quick').setAttribute('aria-pressed',String(!full));by('full').setAttribute('aria-pressed',String(full));
- document.querySelector('main').classList.toggle('wide',full);
- if(full){pause('Paused');refresh();mount()}
- else{by('mount').replaceChildren();refresh()}
+ if(full){pause('Paused');refresh();runScanner();}
+ else{stopScanner();refresh();}
 }
 by('quick').onclick=()=>toggle(false);by('full').onclick=()=>toggle(true);
-by('market').onchange=mount;
 by('scenario').addEventListener('change',refresh);
 by('range').addEventListener('change',refresh);
-document.addEventListener('visibilitychange',()=>{refresh();});
+document.addEventListener('visibilitychange',()=>{if(!full)refresh();else if(document.hidden)stopScanner();else runScanner();});
 refresh();
 `;
 
@@ -246,7 +288,7 @@ function sample(key){
 
 export function serveAtlas(request,url,baseline,liveEnabled=false){
   const headers={...baseline,'X-Frame-Options':'DENY',
-    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src https://projecy-atlas-vxdappvgjypyhjhqr8pl4t5.streamlit.app; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
+    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return Response.json({error:'Method not allowed'},{status:405,headers:{...headers,Allow:'GET, HEAD'}});
   const deliver=(content,type,status=200)=>new Response(request.method==='HEAD'?null:content,{status,headers:{...headers,'Content-Type':type}});
   const path=url.pathname;
