@@ -5,7 +5,7 @@ import {Script} from 'node:vm';
 import {atlasBackground} from './atlas-background.mjs';
 import { handle } from './worker.mjs';
 import { JSDOM } from 'jsdom';
-import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan,sanitizeDiagnostics,kalshiFee,kalshiNetEv,cappedQuarterKelly } from './atlas-live.mjs';
+import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan,sanitizeDiagnostics,sanitizeAdvisor,kalshiFee,kalshiNetEv,cappedQuarterKelly } from './atlas-live.mjs';
 import { serveAtlas } from './atlas.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
@@ -354,6 +354,7 @@ test('sanitizeAtlas passes PR #82 radar fields and stays backward compatible',()
  assert.equal(plain.pre_reversal,null);
  assert.equal(plain.bocpd,null);
  assert.equal(plain.early_warning,false);
+ assert.equal(plain.advisor,null);
  const rich=sanitizeAtlas({...snap,
   pre_reversal:{score:.71,signed:-.4,target_side:'NO',early_warning:true,components:3,bocpd:.66,jump:.22,secret:'drop'},
   bocpd:{score:.66,changepoint_probability:.7,run_length_collapse:.4,map_run_length:3,extra:'drop'},
@@ -402,6 +403,48 @@ test('sanitizeAtlas keeps a quiet Kalshi book and top-level PR #83 EV/Kelly fiel
  const timeless=sanitizeAtlas({...snap,book:{time:null,yes_bid:.41,yes_ask:.44,no_bid:.55,no_ask:.58}},'BTC',now);
  assert.equal(timeless.book.yes_ask,.44);
  assert.equal(timeless.book.book_age_ms,null);
+});
+
+function advisorFixture(extra={}){
+ return {locked_call:'YES',locked_at_ms:Date.now()-1000,action:'ENTER_YES',
+  reasons:['Smart-money YES drift (+4.5¢)','Spread 3.0¢'],
+  sit_out_flags:{chop_box:false,flat_open:false,thin_session:false,wide_spread:false,low_volume:false},
+  market_flow:{yes_open_mid:.48,yes_drift_cents:4.5,smart_money:'YES',spread_cents:3,volume:120},
+  session_utc_hour:14,open_move_pct:.08,secret:'drop',...extra};
+}
+test('sanitizeAtlas validates advisor cleanly and rejects invalid enum values',()=>{
+ const now=Date.now();
+ const snap={schema:1,mode:'live',asset:'BTC',transport:'websocket',observed_at_ms:now-200,
+  market:{asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:'45000',open:new Date(now-300000).toISOString(),close:new Date(now+600000).toISOString()},
+  experimental:{yes:.62,lean:'YES'},
+  index:{status:'fresh',source_ms:now-400,value:45030,series:[{time_ms:now-400,value:45030}]}};
+ assert.equal(sanitizeAtlas(snap,'BTC',now).advisor,null);
+ const live=sanitizeAtlas({...snap,advisor:advisorFixture({
+  reasons:['Smart-money YES drift (+4.5¢)','<script>alert(1)</script>','Flat open (<0.03%) · Wide spread (9.0¢)','x'.repeat(90),'fourth kept','also skipped'],
+  sit_out_flags:{chop_box:true,flat_open:'yes',thin_session:1,wide_spread:true,low_volume:false,extra:true},
+  market_flow:{yes_open_mid:.51,yes_drift_cents:-2.1,smart_money:'MAYBE',spread_cents:9,volume:120,secret:'drop'},
+  locked_at_ms:-5,session_utc_hour:24,open_move_pct:'nope'
+ })},'BTC',now);
+ assert.equal(live.advisor.locked_call,'YES');
+ assert.equal(live.advisor.action,'ENTER_YES');
+ assert.equal(live.advisor.locked_at_ms,null);
+ assert.deepEqual(live.advisor.reasons,['Smart-money YES drift (+4.5¢)','Flat open (<0.03%) · Wide spread (9.0¢)','x'.repeat(80),'fourth kept']);
+ assert.equal(live.advisor.sit_out_flags.chop_box,true);
+ assert.equal(live.advisor.sit_out_flags.flat_open,false);
+ assert.equal(live.advisor.sit_out_flags.wide_spread,true);
+ assert.equal(live.advisor.market_flow.yes_drift_cents,-2.1);
+ assert.equal(live.advisor.market_flow.smart_money,null);
+ assert.equal(live.advisor.market_flow.spread_cents,9);
+ assert.equal(live.advisor.market_flow.volume,120);
+ assert.equal(live.advisor.session_utc_hour,null);
+ assert.equal(live.advisor.open_move_pct,null);
+ assert.ok(!JSON.stringify(live).includes('drop'));
+ assert.ok(!JSON.stringify(live).includes('script'));
+ assert.equal(sanitizeAdvisor(advisorFixture({locked_call:'MAYBE'})),null);
+ assert.equal(sanitizeAdvisor(advisorFixture({action:'ENTER'})),null);
+ assert.equal(sanitizeAdvisor(advisorFixture({action:'SIT_OUT',locked_call:'SIT_OUT'})).action,'SIT_OUT');
+ assert.equal(sanitizeAtlas({...snap,advisor:{locked_call:'YES',action:'HOLD'}},'BTC',now).advisor,null);
+ assert.equal(sanitizeAtlas({...snap,experimental:{...snap.experimental,advisor:advisorFixture({action:'WAIT',locked_call:'NO'})}},'BTC',now).advisor.action,'WAIT');
 });
 
 test('Kalshi fee, net EV and capped quarter-Kelly match the live contract math',()=>{
@@ -569,4 +612,77 @@ test('jsdom radar panel shows warning, BOCPD and drivers, otherwise idle',async(
  assert.match(get('edge').textContent,/YES EV/);
  assert.match(get('kelly').textContent,/Quarter-Kelly/);
  }finally{stop();}
+});
+
+test('jsdom advisor panel renders ENTER YES and SIT OUT with Kalshi flow',async()=>{
+ let mode='enter';
+ const enter=advisorFixture();
+ const sit=advisorFixture({
+  locked_call:'SIT_OUT',action:'SIT_OUT',
+  reasons:['Flat open (<0.03%) · Wide spread (9.0¢)'],
+  sit_out_flags:{chop_box:false,flat_open:true,thin_session:false,wide_spread:true,low_volume:false},
+  market_flow:{yes_open_mid:.5,yes_drift_cents:-2.1,smart_money:null,spread_cents:9,volume:120}
+ });
+ const {get,stop,change}=await atlasDom(async()=>Response.json(liveTick({advisor:mode==='enter'?enter:sit})));
+ try{
+  await waitForText(get,'advisorAction','ENTER YES');
+  assert.equal(get('advisorLocked').textContent,'LOCKED: YES');
+  assert.match(get('advisorReasons').textContent,/Smart-money YES drift \(\+4\.5¢\)/);
+  assert.match(get('advisorFlow').textContent,/YES drift \+4\.5¢/);
+  assert.match(get('advisorFlow').textContent,/Spread 3\.0¢/);
+  assert.match(get('advisorFlow').textContent,/Vol 120/);
+  assert.equal(get('advisorAction').dataset.action,'ENTER_YES');
+  mode='sit';
+  change();
+  await waitForText(get,'advisorAction','SIT OUT');
+  assert.equal(get('advisorLocked').textContent,'LOCKED: SIT OUT');
+  assert.match(get('advisorReasons').textContent,/Flat open \(<0\.03%\) · Wide spread \(9\.0¢\)/);
+  assert.match(get('advisorFlow').textContent,/YES drift -2\.1¢/);
+  assert.match(get('advisorFlow').textContent,/Spread 9\.0¢/);
+  assert.match(get('advisorFlow').textContent,/Vol 120/);
+  assert.equal(get('flagFlatOpen').hidden,false);
+  assert.equal(get('flagWideSpread').hidden,false);
+  assert.equal(get('flagChopBox').hidden,true);
+ }finally{stop();}
+});
+
+test('jsdom waiting and 503 polls hold advisor text without flashing to em dash',async()=>{
+ for(const kind of ['waiting','503']){
+  let gap=false;
+  const advisor=advisorFixture({
+   locked_call:'SIT_OUT',action:'SIT_OUT',
+   reasons:['Flat open (<0.03%) · Wide spread (9.0¢)'],
+   sit_out_flags:{chop_box:false,flat_open:true,thin_session:false,wide_spread:true,low_volume:true},
+   market_flow:{yes_open_mid:.5,yes_drift_cents:4.2,smart_money:'YES',spread_cents:3,volume:120}
+  });
+  const {get,stop,change}=await atlasDom(async()=>{
+   if(gap){
+    if(kind==='503')return Response.json({error:'Waiting for a fresh snapshot'},{status:503});
+    return Response.json(liveTick({status:'waiting',valid_for_ms:0,yes:null,lean:null,value:null,source_ms:null,book:{},advisor:null}));
+   }
+   return Response.json(liveTick({advisor}));
+  });
+  try{
+   await waitForText(get,'advisorAction','SIT OUT');
+   assert.equal(get('advisorLocked').textContent,'LOCKED: SIT OUT');
+   gap=true;
+   change();
+   const waitUntil=Date.now()+2000;
+   while(Date.now()<waitUntil&&get('status').textContent!=='DELAYED')await new Promise(r=>setTimeout(r,20));
+   assert.equal(get('status').textContent,'DELAYED',kind+' never entered delayed hold');
+   for(const id of ['advisorAction','advisorLocked','advisorReasons','advisorFlow']){
+    assert.notEqual(get(id).textContent,'—',kind+' blanked '+id);
+    assert.notEqual(get(id).textContent,'',kind+' emptied '+id);
+    assert.equal(get(id).classList.contains('held'),true,kind+' missing .held on '+id);
+   }
+   assert.equal(get('advisorHeld').hidden,false);
+   assert.match(get('advisorHeld').textContent,/Last known · delayed/);
+   assert.equal(get('advisorAction').textContent,'SIT OUT');
+   assert.equal(get('advisorLocked').textContent,'LOCKED: SIT OUT');
+   assert.match(get('advisorReasons').textContent,/Flat open \(<0\.03%\) · Wide spread \(9\.0¢\)/);
+   assert.match(get('advisorFlow').textContent,/YES drift \+4\.2¢/);
+   assert.match(get('advisorFlow').textContent,/Spread 3\.0¢/);
+   assert.match(get('advisorFlow').textContent,/Vol 120/);
+  }finally{stop();}
+ }
 });

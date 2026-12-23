@@ -92,6 +92,20 @@ const html = `<!doctype html>
 <article><p class="eyebrow">CONTRACT CLOSE</p><h3 id="clock">—</h3><p id="gap"></p></article>
 <article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book">—</p><p id="edge" class="intro">EV / Kelly waiting for a live book</p><p id="kelly" class="intro"></p></article>
 </section>
+<section id="advisor" class="card advisor" aria-label="Call and Entry Advisor">
+<div class="chart-header"><div><p class="eyebrow">ORACLE · READ ONLY</p><h2>Call &amp; Entry Advisor</h2></div><span id="advisorAction" class="tag advisor-pill">WAITING</span></div>
+<p id="advisorLocked" class="advisor-locked">LOCKED: —</p>
+<p id="advisorReasons" class="intro">Waiting for Oracle advisor fields.</p>
+<p id="advisorFlow" class="intro">Kalshi flow waiting</p>
+<p id="advisorHeld" class="intro held" hidden>Last known · delayed</p>
+<div id="advisorFlags" class="advisor-flags" aria-label="Sit-out flags">
+<span id="flagChopBox" class="tag advisor-flag" hidden>Chop box</span>
+<span id="flagFlatOpen" class="tag advisor-flag" hidden>Flat open</span>
+<span id="flagThinSession" class="tag advisor-flag" hidden>Thin session</span>
+<span id="flagWideSpread" class="tag advisor-flag" hidden>Wide spread</span>
+<span id="flagLowVolume" class="tag advisor-flag" hidden>Low volume</span>
+</div>
+</section>
 <section id="prereversal" class="card radar" aria-label="Pre-reversal Radar">
 <div class="chart-header"><div><p class="eyebrow">PRE-REVERSAL RADAR</p><h2>Early warning</h2></div><span id="earlyBadge" class="tag">IDLE</span></div>
 <p id="radarState" class="intro">Radar idle · waiting for Oracle research fields.</p>
@@ -112,7 +126,7 @@ const html = `<!doctype html>
 
 const css = `
 .level-tools{margin-top:10px}.level-tools label{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#f8ecf0}.level-tools input{width:18px;height:18px}.level-tools p{margin:6px 0}.level-tools #levelLegend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.9rem}.level-support{color:#9bcbff}.level-resistance{color:#ffd898}.tv-credit{margin-top:8px}
-.held,#prob.held,#lean.held,#clock.held,#gap.held,#book.held,#edge.held,#kelly.held,#radar.held,.scan-price.held{color:#d0bfbf}#age.held{color:#ffc477}#price.held{color:#d0bfbf}.warn-badge{color:#ffd6a0;background:#38251b;border-color:#634c2b}.radar{margin:12px 0}.radar h3{margin:.4rem 0}.radar .scan-grid article{background:#1a1016}
+.held,#prob.held,#lean.held,#clock.held,#gap.held,#book.held,#edge.held,#kelly.held,#radar.held,#advisorAction.held,#advisorLocked.held,#advisorReasons.held,#advisorFlow.held,.scan-price.held{color:#d0bfbf}#advisorHeld{color:#ffc477}#age.held{color:#ffc477}#price.held{color:#d0bfbf}.warn-badge{color:#ffd6a0;background:#38251b;border-color:#634c2b}.radar,.advisor{margin:12px 0}.radar h3,.advisor h2{margin:.4rem 0}.radar .scan-grid article{background:#1a1016}.advisor{border-color:#71394d;background:#1a1016}.advisor-locked{font:700 1.35rem ui-monospace,monospace;margin:.55rem 0 0}.advisor-pill[data-action=ENTER_YES]{color:#5ce0c2;background:#15332e;border-color:#315f53}.advisor-pill[data-action=ENTER_NO]{color:#ff8ca1;background:#3a1520;border-color:#8a3148}.advisor-pill[data-action=WAIT]{color:#ffd6a0;background:#38251b;border-color:#634c2b}.advisor-pill[data-action=SIT_OUT]{color:#d7c7a4;background:#2a2430;border-color:#6a5a48}.advisor-flags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.advisor-flag{color:#d7c7a4;background:#2a2430;border-color:#6a5a48}
 [hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}.scan-price{font:700 1.25rem ui-monospace,monospace}.scan-grid p{font-size:.81rem}.scan-grid button{min-height:42px;border-radius:10px;border:1px solid #633247;background:#2d1723;color:#ffe5ee;padding:8px 12px;cursor:pointer}.scan-grid button:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.parity{margin-top:12px}.scan-grid p{overflow-wrap:anywhere}.scan-grid details summary{cursor:pointer}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
 
 .atlas-atmosphere{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 8% 70%,#240b27 0%,transparent 56%),radial-gradient(ellipse at 90% 0%,#3e0c23 0%,transparent 48%),#09070b;pointer-events:none;overflow:hidden}.atlas-atmosphere img{width:100%;height:100%;object-fit:cover;object-position:37% 48%;opacity:.29;filter:sepia(.28) saturate(.76) contrast(1.15);animation:atlas-drift 19s ease-in-out infinite alternate}.atlas-atmosphere:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0e0711a0,#08070bbb 58%,#101929c9),repeating-linear-gradient(0deg,transparent 0 5px,#4ef0ff10 6px 7px);box-shadow:inset 0 0 180px #040307}main{position:relative;z-index:1}.appearance{margin:18px 0;color:#f1bdcc;font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance summary{cursor:pointer}.appearance input{font:inherit;max-width:100%}@keyframes atlas-drift{from{transform:scale(1.01) translate3d(0,0,0)}to{transform:scale(1.08) translate3d(1%,1%,0)}}@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.atlas-atmosphere img[data-animated=true]{visibility:hidden}}
@@ -211,9 +225,12 @@ function render(s){
   draw(s);
 }
 let ticks=[], lastMode='';
-let bookTimer,clockTimer,holdTimer=null,lastFreshAt=0,lastBookText='',lastLean='',lastRadar='',lastGap='',lastEdge='',lastKelly='';
+let bookTimer,clockTimer,holdTimer=null,lastFreshAt=0,lastBookText='',lastLean='',lastRadar='',lastGap='',lastEdge='',lastKelly='',lastAdvisor=null;
 const HOLD_MS=20000;
-const heldIds=['price','age','prob','lean','clock','gap','book','edge','kelly','radar','warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers'];
+const heldIds=['price','age','prob','lean','clock','gap','book','edge','kelly','radar','warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers','advisorAction','advisorLocked','advisorReasons','advisorFlow','advisorHeld'];
+const advisorActionLabel={ENTER_YES:'ENTER YES',ENTER_NO:'ENTER NO',WAIT:'WAIT',SIT_OUT:'SIT OUT'};
+const advisorLockedLabel={YES:'LOCKED: YES',NO:'LOCKED: NO',SIT_OUT:'LOCKED: SIT OUT'};
+const sitOutFlagIds={chop_box:'flagChopBox',flat_open:'flagFlatOpen',thin_session:'flagThinSession',wide_spread:'flagWideSpread',low_volume:'flagLowVolume'};
 function markHeld(on){
  for(const id of heldIds)by(id).classList.toggle('held',!!on);
 }
@@ -225,6 +242,7 @@ function clearContract(){
  for(const id of ['clock','lean','radar','gap','book'])by(id).textContent='—';
  by('edge').textContent='EV / Kelly waiting for a live book';by('kelly').textContent='';
  lastBookText=lastLean=lastRadar=lastGap=lastEdge=lastKelly='';
+ lastAdvisor=null;paintAdvisor(null,false);
 }
 function bookLine(b){
  const cents=v=>Number.isFinite(v)?(100*v).toFixed(1)+'¢':'—';
@@ -299,6 +317,38 @@ function paintRadar(s,heldOn){
  }
  for(const id of ['warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers'])by(id).classList.toggle('held',!!heldOn);
 }
+function centsLabel(v,signed){
+ if(!Number.isFinite(v))return '—';
+ const n=v.toFixed(1)+'¢';
+ return signed?(v>0?'+':'')+n:n;
+}
+function paintAdvisor(advisor,heldOn){
+ if(!heldOn)lastAdvisor=advisor||null;
+ else if(advisor)lastAdvisor=advisor;
+ const shown=advisor||(heldOn?lastAdvisor:null);
+ const action=by('advisorAction'), locked=by('advisorLocked'), reasons=by('advisorReasons'), flow=by('advisorFlow');
+ if(!shown){
+  action.textContent='WAITING';action.dataset.action='';
+  locked.textContent='LOCKED: —';
+  reasons.textContent='Waiting for Oracle advisor fields.';
+  flow.textContent='Kalshi flow waiting';
+  for(const id of Object.values(sitOutFlagIds))by(id).hidden=true;
+  by('advisorHeld').hidden=true;
+ }else{
+  action.textContent=advisorActionLabel[shown.action]||'WAITING';
+  action.dataset.action=shown.action||'';
+  locked.textContent=advisorLockedLabel[shown.locked_call]||'LOCKED: —';
+  reasons.textContent=(shown.reasons||[]).join(' · ')||'No advisor reasons yet';
+  const mf=shown.market_flow||{};
+  const bits=['YES drift '+centsLabel(mf.yes_drift_cents,true),'Spread '+centsLabel(mf.spread_cents,false),'Vol '+(Number.isFinite(mf.volume)?String(mf.volume):'—')];
+  if(mf.smart_money==='YES'||mf.smart_money==='NO')bits.push('Smart-money '+mf.smart_money);
+  flow.textContent=bits.join(' · ');
+  const flags=shown.sit_out_flags||{};
+  for(const [key,id] of Object.entries(sitOutFlagIds))by(id).hidden=flags[key]!==true;
+  by('advisorHeld').hidden=!heldOn;
+ }
+ for(const id of ['advisorAction','advisorLocked','advisorReasons','advisorFlow','advisorHeld'])by(id).classList.toggle('held',!!heldOn&&!!shown);
+}
 function contract(s,elapsed){
  const end=performance.now()+(Number.isFinite(s.remaining)?s.remaining:0)-elapsed;
  const update=()=>{const t=Math.max(0,Math.ceil((end-performance.now())/1000));by('clock').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
@@ -322,6 +372,7 @@ function contract(s,elapsed){
  }
  paintEdge({...s,yes:Number.isFinite(s.yes)?s.yes:(lastEstimate?lastEstimate.yes/100:null)},false);
  paintRadar(s,false);
+ paintAdvisor(s.advisor,false);
 }
 let full=false, stamp=0, held=false, ticker='', closeAt=0;
 const flowTimers=new Set();
@@ -381,6 +432,8 @@ function holdReading(reason){
  if(lastBookText)by('book').textContent=lastBookText;
  if(lastGap)by('gap').textContent=lastGap;
  if(lastEdge){by('edge').textContent=lastEdge;by('kelly').textContent=lastKelly;}
+ if(lastAdvisor)paintAdvisor(lastAdvisor,true);
+ else paintAdvisor(null,true);
  showLastEstimate();
  if(stamp)by('chart').setAttribute('aria-label','Delayed chart · last known '+by('price').textContent);
  if(stamp)by('movement').textContent='Last known · delayed';
@@ -414,6 +467,7 @@ function clearReading(reason){
  by('reason').textContent=reason;by('status').textContent='WAITING';
  by('status').dataset.tone='warn';
  paintRadar(null,false);by('earlyWarn').hidden=true;
+ lastAdvisor=null;paintAdvisor(null,false);
 }
 async function refresh(){
   activeRequest?.abort();activeRequest=null;clearTimeout(timer);
