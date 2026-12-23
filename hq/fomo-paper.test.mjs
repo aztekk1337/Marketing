@@ -6,7 +6,7 @@ import {
   ensureFomoPaperTables,stepFomoPaper,readFomoPaper,resetFomoPaper,
   evaluateRugcheck,evaluateGoplus,checkTokenSafety,updateFomoPaperConfig,
   scoreCandidate,fetchRugSummary,evaluateFomoExit,evaluateFomoGuardrails,
-  replayFomoArena,fomoSlippageRate
+  replayFomoArena,fomoSlippageRate,GOPLUS_FALLBACK_MIN_LIQ,GOPLUS_FALLBACK_SAFETY
 } from './fomo-paper.mjs';
 import {handle} from './worker.mjs';
 
@@ -62,6 +62,9 @@ test('rug gate rejects freeze authority, mint authority, and danger scores',()=>
   assert.equal(evaluateGoplus({result:{[MINT]:{freezable:{status:'1'},mintable:{status:'0'}}}},MINT).reason,'FREEZE_AUTHORITY');
   assert.equal(evaluateGoplus({result:{[MINT]:{freezable:{status:'0'},mintable:{status:'1'}}}},MINT).reason,'MINT_AUTHORITY');
   assert.equal(evaluateRugcheck({score_normalised:8,mintAuthority:null,freezeAuthority:null,risks:[]}).ok,true);
+  assert.equal(evaluateRugcheck({}).reason,'RUGCHECK_EMPTY');
+  assert.equal(evaluateRugcheck({score_normalised:8,mintAuthority:null,freezeAuthority:null,risks:[]},{strict:true}).ok,true);
+  assert.equal(evaluateRugcheck({score_normalised:41,mintAuthority:null,freezeAuthority:null,risks:[]},{strict:true}).reason,'RUGCHECK_SCORE');
 });
 
 test('safety timeout abstains instead of buying',async()=>{
@@ -359,4 +362,120 @@ test('paper fills apply liquidity-scaled slippage and a simulated priority fee',
   );
   assert.deepEqual(arena.map(row=>row.id),['conservative','balanced','aggressive']);
   assert.ok(arena[0].trades<=arena[2].trades);
+});
+
+function goplusEmptyFetch(extra={}){
+  return marketFetch({
+    ['https://api.gopluslabs.io/api/v1/solana/token_security?contract_addresses='+MINT]:()=>json({code:1,message:'ok',result:{}}),
+    ...extra
+  });
+}
+
+test('GoPlus-empty fallback rejects missing RugCheck, real risks, thin books, and weak scores',async()=>{
+  const env={ATLAS_HQ_BACKEND_ORIGIN:'https://aztekk-atlas-hq-engine.onrender.com',ATLAS_HQ_SERVICE_TOKEN:'fake-only-token-1234567890-1234567890'};
+  assert.equal(GOPLUS_FALLBACK_MIN_LIQ,25000);
+  assert.equal(GOPLUS_FALLBACK_SAFETY,65);
+
+  const bothEmpty=await checkTokenSafety(MINT,async url=>{
+    const href=String(url);
+    if(href.includes('rugcheck.xyz'))return json({});
+    if(href.includes('gopluslabs.io'))return json({code:1,result:{}});
+    return json({},404);
+  });
+  assert.equal(bothEmpty.ok,false);
+
+  const mintRisk=await checkTokenSafety(MINT,async url=>{
+    const href=String(url);
+    if(href.includes('rugcheck.xyz'))return json({score:12,score_normalised:8,mintAuthority:MINT,freezeAuthority:null,risks:[]});
+    if(href.includes('gopluslabs.io'))return json({code:1,result:{}});
+    return json({},404);
+  });
+  assert.equal(mintRisk.ok,false);
+  assert.equal(mintRisk.reason,'MINT_AUTHORITY');
+
+  const freezeRisk=await checkTokenSafety(MINT,async url=>{
+    const href=String(url);
+    if(href.includes('rugcheck.xyz'))return json({score:12,score_normalised:8,mintAuthority:null,freezeAuthority:MINT,risks:[]});
+    if(href.includes('gopluslabs.io'))return json({code:1,result:{}});
+    return json({},404);
+  });
+  assert.equal(freezeRisk.reason,'FREEZE_AUTHORITY');
+
+  const creator=await checkTokenSafety(MINT,async url=>{
+    const href=String(url);
+    if(href.includes('rugcheck.xyz'))return json({score:12,score_normalised:8,mintAuthority:null,freezeAuthority:null,risks:[{name:'Creator history of rugged tokens',level:'warn'}]});
+    if(href.includes('gopluslabs.io'))return json({code:1,result:{}});
+    return json({},404);
+  });
+  assert.equal(creator.ok,false);
+
+  const unlocked=await checkTokenSafety(MINT,async url=>{
+    const href=String(url);
+    if(href.includes('rugcheck.xyz'))return json({score:12,score_normalised:8,mintAuthority:null,freezeAuthority:null,risks:[{name:'Large Amount of LP Unlocked',level:'warn'}]});
+    if(href.includes('gopluslabs.io'))return json({code:1,result:{}});
+    return json({},404);
+  });
+  assert.equal(unlocked.ok,false);
+  assert.equal(unlocked.reason,'LP_UNLOCKED');
+
+  const dbEmpty=wrap(new DatabaseSync(':memory:'));
+  await stepFomoPaper(dbEmpty,env,async url=>{
+    const href=String(url);
+    if(href.includes('/v1/fomo'))return json({pools:[{name:'BONK pool',address:PAIR,mint:MINT,symbol:'BONK',liquidity:85000}]});
+    if(href.includes('rugcheck.xyz'))return json({});
+    if(href.includes('gopluslabs.io'))return json({code:1,result:{}});
+    return json({},404);
+  });
+  let paper=await readFomoPaper(dbEmpty);
+  assert.equal(paper.open_positions.length,0);
+  assert.equal(paper.cash,500);
+  assert.ok(paper.rejections.length>=1);
+
+  const dbThin=wrap(new DatabaseSync(':memory:'));
+  await stepFomoPaper(dbThin,env,goplusEmptyFetch({
+    ['https://api.dexscreener.com/latest/dex/pairs/solana/'+PAIR]:()=>json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'0.00001',liquidity:{usd:18000},pairCreatedAt:Date.now()-3*86400000,baseToken:{address:MINT,symbol:'BONK',decimals:5},quoteToken:{address:USDC,decimals:6},txns:{h1:{buys:80,sells:40}},volume:{m5:12000,h1:40000},priceChange:{m5:4,h1:12}}]}),
+    ['https://api.dexscreener.com/latest/dex/tokens/'+MINT]:()=>json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'0.00001',liquidity:{usd:18000},pairCreatedAt:Date.now()-3*86400000,baseToken:{address:MINT,symbol:'BONK',decimals:5},quoteToken:{address:USDC,decimals:6},txns:{h1:{buys:80,sells:40}},volume:{m5:12000,h1:40000},priceChange:{m5:4,h1:12}}]})
+  }));
+  paper=await readFomoPaper(dbThin);
+  assert.equal(paper.open_positions.length,0);
+  assert.ok(paper.rejections.some(row=>row.reason==='LOW_LIQUIDITY'));
+
+  const weak=scoreCandidate({
+    liquidity:40000,
+    pair:{liquidity:{usd:40000},pairCreatedAt:Date.now()-3*86400000,txns:{h1:{buys:20,sells:80},m5:{buys:2,sells:10}},volume:{m5:12000,h1:40000},priceChange:{m5:4,h1:12}},
+    rug:{unknown:false,mintAuthority:false,freezeAuthority:false,top10:0.22,lpUnlocked:false,danger:false},
+    now:Date.now(),threshold:GOPLUS_FALLBACK_SAFETY,minLiq:GOPLUS_FALLBACK_MIN_LIQ,requireLpLocked:true,requireRug:true
+  });
+  assert.equal(weak.reject,true);
+  assert.ok(weak.score<GOPLUS_FALLBACK_SAFETY);
+
+  const dbWeak=wrap(new DatabaseSync(':memory:'));
+  await stepFomoPaper(dbWeak,env,goplusEmptyFetch({
+    ['https://api.dexscreener.com/latest/dex/pairs/solana/'+PAIR]:()=>json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'0.00001',liquidity:{usd:40000},pairCreatedAt:Date.now()-3*86400000,baseToken:{address:MINT,symbol:'BONK',decimals:5},quoteToken:{address:USDC,decimals:6},txns:{h1:{buys:20,sells:80},m5:{buys:2,sells:10}},volume:{m5:12000,h1:40000},priceChange:{m5:4,h1:12}}]}),
+    ['https://api.dexscreener.com/latest/dex/tokens/'+MINT]:()=>json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'0.00001',liquidity:{usd:40000},pairCreatedAt:Date.now()-3*86400000,baseToken:{address:MINT,symbol:'BONK',decimals:5},quoteToken:{address:USDC,decimals:6},txns:{h1:{buys:20,sells:80},m5:{buys:2,sells:10}},volume:{m5:12000,h1:40000},priceChange:{m5:4,h1:12}}]})
+  }));
+  paper=await readFomoPaper(dbWeak);
+  assert.equal(paper.open_positions.length,0);
+  assert.ok(paper.rejections.some(row=>row.reason==='LOW_SAFETY'||row.safety_score<GOPLUS_FALLBACK_SAFETY));
+});
+
+test('GoPlus-empty fallback opens a clean high-liquidity RugCheck pair and notes the source',async()=>{
+  const env={ATLAS_HQ_BACKEND_ORIGIN:'https://aztekk-atlas-hq-engine.onrender.com',ATLAS_HQ_SERVICE_TOKEN:'fake-only-token-1234567890-1234567890'};
+  const safety=await checkTokenSafety(MINT,async url=>{
+    const href=String(url);
+    if(href.includes('rugcheck.xyz'))return json({score:12,score_normalised:8,mintAuthority:null,freezeAuthority:null,risks:[]});
+    if(href.includes('gopluslabs.io'))return json({code:1,result:{}});
+    return json({},404);
+  });
+  assert.equal(safety.ok,true);
+  assert.equal(safety.fallback,true);
+  assert.equal(safety.note,'RugCheck-only (GoPlus empty)');
+
+  const db=wrap(new DatabaseSync(':memory:'));
+  await stepFomoPaper(db,env,goplusEmptyFetch());
+  const paper=await readFomoPaper(db);
+  assert.equal(paper.open_positions.length,1);
+  assert.match(String(paper.open_positions[0].safety_note||''),/RugCheck-only \(GoPlus empty\)/);
+  assert.ok(paper.open_positions[0].safety_score>=GOPLUS_FALLBACK_SAFETY);
+  assert.equal(paper.cash,474.98);
 });
