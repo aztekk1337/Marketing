@@ -1,5 +1,7 @@
+import lightweightChartsJs from './lightweight-charts-source.mjs';
+
 const root = '/admin/atlas/';
-export const atlasPaths = new Set(['/admin/atlas', root, root+'index.html', root+'atlas.css', root+'atlas.js', root+'spot', root+'snapshot']);
+export const atlasPaths = new Set(['/admin/atlas', root, root+'index.html', root+'atlas.css', root+'atlas.js', root+'lightweight-charts.js', root+'spot', root+'snapshot']);
 export const atlasPages = new Set(['/admin/atlas', root, root+'index.html']);
 
 // Visualization only: 5s buckets of observed index ticks, not exchange OHLC bars.
@@ -26,8 +28,33 @@ export function chartPivots(samples){
   return {support,resistance};
 }
 
+// Map Oracle/spot/sample ticks onto Lightweight Charts UTC seconds.
+export function chartPoints(samples, timed, spot, windowSeconds, now=Date.now()){
+  const series=(samples||[]).filter(p=>Number.isFinite(p.value));
+  const end=timed?series.at(-1)?.time_ms:spot?series.at(-1)?.time:null;
+  const values=timed||spot?series.filter(p=>Number.isFinite(end)&&end-(timed?p.time_ms:p.time)<windowSeconds*1000):series.slice(-windowSeconds);
+  const points=[];
+  for(let i=0;i<values.length;i++){
+    const p=values[i], raw=timed?p.time_ms:spot?p.time:null;
+    const time=Number.isFinite(raw)?Math.floor(raw/1000):Math.floor(now/1000)-(values.length-1-i);
+    if(points.length){
+      const prev=points.at(-1), prevRaw=timed?values[i-1].time_ms:spot?values[i-1].time:null;
+      if((timed||spot)&&Number.isFinite(raw)&&Number.isFinite(prevRaw)&&raw-prevRaw>3000){
+        const gap=prev.time+1;
+        if(gap<time)points.push({time:gap});
+      }
+      if(time<=prev.time){
+        if(prev.value!==undefined)prev.value=p.value;
+        continue;
+      }
+    }
+    points.push({time,value:p.value});
+  }
+  return {values,points};
+}
+
 const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/atlas.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/lightweight-charts.js" defer></script><script src="/admin/atlas/atlas.js" defer></script></head>
 <body><div class="atlas-atmosphere" aria-hidden="true"><img id="themeImage" alt="" hidden></div><main>
 <nav aria-label="Workspace"><a href="/admin/">← Aztekk HQ</a><span>OWNER WORKSPACE</span></nav>
 <div class="modes"><button id="quick" aria-pressed="true">Quick chart</button><button id="full" aria-pressed="false">Full Atlas</button></div>
@@ -56,6 +83,7 @@ const html = `<!doctype html>
 <div id="legend" class="legend"><span><i></i> Sample index</span><span><i></i> Example target</span></div>
 <div id="levelTools" class="level-tools" hidden><label><input type="checkbox" id="levels" checked> Pivot levels</label><div id="levelLegend"></div><p class="intro">Chart only · Swing highs and lows from observed official index ticks in 5-second buckets. Not forecast inputs.</p></div>
 <p id="movement" class="intro"></p>
+<p class="intro tv-credit">Charting by TradingView Lightweight Charts™ · <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">tradingview.com</a></p>
 </section>
 <section class="metrics" aria-label="Oracle outputs">
 <article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p><p id="lastEstimate" class="intro held" hidden></p></article>
@@ -72,35 +100,65 @@ const html = `<!doctype html>
 </main></body></html>`;
 
 const css = `
-.level-tools{margin-top:10px}.level-tools label{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#f8ecf0}.level-tools input{width:18px;height:18px}.level-tools p{margin:6px 0}.level-tools #levelLegend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.9rem}.pivot-support,.pivot-resistance{fill:none;stroke-width:1.8;vector-effect:non-scaling-stroke}.pivot-support{stroke:#75baff;stroke-dasharray:7 4}.pivot-resistance{stroke:#f6c46b;stroke-dasharray:2 4}.level-support{color:#9bcbff}.level-resistance{color:#ffd898}
+.level-tools{margin-top:10px}.level-tools label{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#f8ecf0}.level-tools input{width:18px;height:18px}.level-tools p{margin:6px 0}.level-tools #levelLegend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.9rem}.level-support{color:#9bcbff}.level-resistance{color:#ffd898}.tv-credit{margin-top:8px}
 [hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}.scan-price{font:700 1.25rem ui-monospace,monospace}.scan-grid p{font-size:.81rem}.scan-grid button{min-height:42px;border-radius:10px;border:1px solid #633247;background:#2d1723;color:#ffe5ee;padding:8px 12px;cursor:pointer}.scan-grid button:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.parity{margin-top:12px}.scan-grid p{overflow-wrap:anywhere}.scan-grid details summary{cursor:pointer}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
 
 .atlas-atmosphere{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 8% 70%,#240b27 0%,transparent 56%),radial-gradient(ellipse at 90% 0%,#3e0c23 0%,transparent 48%),#09070b;pointer-events:none;overflow:hidden}.atlas-atmosphere img{width:100%;height:100%;object-fit:cover;object-position:37% 48%;opacity:.29;filter:sepia(.28) saturate(.76) contrast(1.15);animation:atlas-drift 19s ease-in-out infinite alternate}.atlas-atmosphere:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0e0711a0,#08070bbb 58%,#101929c9),repeating-linear-gradient(0deg,transparent 0 5px,#4ef0ff10 6px 7px);box-shadow:inset 0 0 180px #040307}main{position:relative;z-index:1}.appearance{margin:18px 0;color:#f1bdcc;font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance summary{cursor:pointer}.appearance input{font:inherit;max-width:100%}@keyframes atlas-drift{from{transform:scale(1.01) translate3d(0,0,0)}to{transform:scale(1.08) translate3d(1%,1%,0)}}@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.atlas-atmosphere img[data-animated=true]{visibility:hidden}}
-:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#09070b;color:#f8ecf0;--muted:#b9a5b2;--line:#3c2733;--red:#ff647f;--green:#5ce0c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 89% 0%,#360b20,transparent 45%),#09070b;min-height:100vh}main{max-width:1010px;margin:auto;padding:18px clamp(15px,4vw,44px)}nav,header,.chart-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{padding:12px 0 21px;border-bottom:1px solid var(--line);font-size:.82rem;color:var(--muted);letter-spacing:.04em}a{color:#ff8ca1;text-underline-offset:4px}header{margin:27px 0 20px}h1{font-size:clamp(2.45rem,8vw,4.5rem);line-height:1;margin:.2rem 0;letter-spacing:-.06em}em{font-style:normal;color:var(--red)}.eyebrow,.tag{font:700 .72rem ui-monospace,monospace;letter-spacing:.12em;color:#ff93a5;margin:0}.signal{display:inline-block;width:7px;height:7px;background:var(--red);border-radius:50%;box-shadow:0 0 12px #eb446c}.tag{display:inline-block;background:#34212d;border:1px solid #71394d;padding:8px 10px;border-radius:999px;white-space:nowrap}.intro,.feed p,article p,footer{color:var(--muted)}.intro{margin:.45rem 0 0}aside{background:#21121a;border:1px solid #633247;border-left:3px solid var(--red);border-radius:11px;padding:13px 14px;color:#f1c4d0;line-height:1.5}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.controls label{display:grid;gap:6px;flex:1 1 145px;font-size:.82rem;color:var(--muted)}select{width:100%;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#1b121b;font:inherit;color:#fff}a:focus-visible,select:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.card,article{border:1px solid var(--line);border-radius:16px;background:#130d15;padding:clamp(13px,3vw,24px);min-width:0}h2{font-size:1.3rem;margin:.25rem 0}.price{font:700 clamp(1.8rem,7vw,2.7rem) ui-monospace,monospace}.feed p{font-size:.8rem;margin:8px 0}.feed [data-tone=good]{color:var(--green);background:#15332e;border-color:#315f53}.feed [data-tone=warn]{color:#ffd6a0;background:#38251b;border-color:#634c2b}#chart{min-height:165px;margin-top:16px}#chart svg{display:block;width:100%;height:auto;overflow:visible}.grid{stroke:#3b2b36;stroke-width:1}.target{stroke:var(--red);stroke-dasharray:5 6;stroke-width:1.5}.line{fill:none;stroke:var(--green);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.fill{fill:url(#shade)}.point{fill:var(--green)}.axis{fill:#c9b0be;font:12px ui-monospace,monospace}.legend{display:flex;gap:16px;flex-wrap:wrap;margin:11px 0;color:var(--muted);font-size:.75rem}.legend i{display:inline-block;width:11px;height:3px;background:var(--green);vertical-align:middle;margin-right:4px}.legend span+span i{background:var(--red)}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.metrics h3{margin:.55rem 0}.metrics p:not(.eyebrow){font-size:.86rem;line-height:1.5;margin:.6rem 0 0}.meter{height:6px;background:#3c2534;border-radius:5px;overflow:hidden}.meter>div{height:100%;background:var(--green);width:0}footer{font-size:.75rem;padding:12px 0 24px}@media(max-width:520px){.metrics{grid-template-columns:1fr}.card{padding:12px}.chart-header{align-items:flex-start}.feed{margin-bottom:4px}h1{margin:.45rem 0}}
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#09070b;color:#f8ecf0;--muted:#b9a5b2;--line:#3c2733;--red:#ff647f;--green:#5ce0c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 89% 0%,#360b20,transparent 45%),#09070b;min-height:100vh}main{max-width:1010px;margin:auto;padding:18px clamp(15px,4vw,44px)}nav,header,.chart-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{padding:12px 0 21px;border-bottom:1px solid var(--line);font-size:.82rem;color:var(--muted);letter-spacing:.04em}a{color:#ff8ca1;text-underline-offset:4px}header{margin:27px 0 20px}h1{font-size:clamp(2.45rem,8vw,4.5rem);line-height:1;margin:.2rem 0;letter-spacing:-.06em}em{font-style:normal;color:var(--red)}.eyebrow,.tag{font:700 .72rem ui-monospace,monospace;letter-spacing:.12em;color:#ff93a5;margin:0}.signal{display:inline-block;width:7px;height:7px;background:var(--red);border-radius:50%;box-shadow:0 0 12px #eb446c}.tag{display:inline-block;background:#34212d;border:1px solid #71394d;padding:8px 10px;border-radius:999px;white-space:nowrap}.intro,.feed p,article p,footer{color:var(--muted)}.intro{margin:.45rem 0 0}aside{background:#21121a;border:1px solid #633247;border-left:3px solid var(--red);border-radius:11px;padding:13px 14px;color:#f1c4d0;line-height:1.5}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.controls label{display:grid;gap:6px;flex:1 1 145px;font-size:.82rem;color:var(--muted)}select{width:100%;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#1b121b;font:inherit;color:#fff}a:focus-visible,select:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.card,article{border:1px solid var(--line);border-radius:16px;background:#130d15;padding:clamp(13px,3vw,24px);min-width:0}h2{font-size:1.3rem;margin:.25rem 0}.price{font:700 clamp(1.8rem,7vw,2.7rem) ui-monospace,monospace}.feed p{font-size:.8rem;margin:8px 0}.feed [data-tone=good]{color:var(--green);background:#15332e;border-color:#315f53}.feed [data-tone=warn]{color:#ffd6a0;background:#38251b;border-color:#634c2b}#chart{min-height:280px;height:280px;margin-top:16px;position:relative}#chart a#tv-attr-logo{display:none}.legend{display:flex;gap:16px;flex-wrap:wrap;margin:11px 0;color:var(--muted);font-size:.75rem}.legend i{display:inline-block;width:11px;height:3px;background:var(--green);vertical-align:middle;margin-right:4px}.legend span+span i{background:var(--red)}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.metrics h3{margin:.55rem 0}.metrics p:not(.eyebrow){font-size:.86rem;line-height:1.5;margin:.6rem 0 0}.meter{height:6px;background:#3c2534;border-radius:5px;overflow:hidden}.meter>div{height:100%;background:var(--green);width:0}footer{font-size:.75rem;padding:12px 0 24px}@media(max-width:520px){.metrics{grid-template-columns:1fr}.card{padding:12px}.chart-header{align-items:flex-start}.feed{margin-bottom:4px}h1{margin:.45rem 0}}
 `;
 
 const js = `
 ${chartPivots.toString()}
+${chartPoints.toString()}
 const by=id=>document.getElementById(id);
 const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2});
 const indexPrecision=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:5});
 const indexed=v=>v<10?indexPrecision.format(v):dollars.format(v);
-const ns='http://www.w3.org/2000/svg';
-let activeRequest=null,timer=null,expires=null;
-function node(name,attrs={},label){
-  const el=document.createElementNS(ns,name);
-  for(const [key,val] of Object.entries(attrs))el.setAttribute(key,String(val));
-  if(label!==undefined)el.textContent=label;
-  return el;
+let activeRequest=null,timer=null,expires=null,freshUntil=0;
+let historyPoints=new Map(), lastChart=null, tvChart=null, tvSeries=null, tvLines=[];
+function disposeChart(){
+  if(tvChart){try{tvChart.remove();}catch{} }
+  tvChart=tvSeries=null;tvLines=[];
+  by('chart').replaceChildren();
 }
-let historyPoints=new Map(), lastChart=null;
+function renderTvChart(s,points,support,resistance){
+  const lib=globalThis.LightweightCharts;
+  if(!lib||typeof lib.createChart!=='function')return;
+  if(!tvChart){
+    by('chart').replaceChildren();
+    tvChart=lib.createChart(by('chart'),{
+      autoSize:true,
+      layout:{background:{type:'solid',color:'#130d15'},textColor:'#c9b0be',attributionLogo:false,fontFamily:'ui-monospace, SFMono-Regular, Menlo, monospace'},
+      grid:{vertLines:{color:'#3b2b36'},horzLines:{color:'#3b2b36'}},
+      rightPriceScale:{borderColor:'#3c2733'},
+      timeScale:{borderColor:'#3c2733',timeVisible:true,secondsVisible:true,rightOffset:2},
+      crosshair:{vertLine:{color:'#ff93a5',labelBackgroundColor:'#ac2346'},horzLine:{color:'#ff93a5',labelBackgroundColor:'#ac2346'}}
+    });
+    tvSeries=tvChart.addSeries(lib.AreaSeries,{
+      lineColor:'#5ce0c2',topColor:'rgba(92,224,194,.28)',bottomColor:'rgba(92,224,194,0)',
+      lineWidth:2,priceLineVisible:false,lastValueVisible:true,
+      priceFormat:{type:'price',precision:Number(s.target)<10?5:2,minMove:Number(s.target)<10?.00001:.01}
+    });
+  }
+  tvSeries.applyOptions({
+    lineColor:held?'#d0bfbf':'#5ce0c2',
+    topColor:held?'rgba(208,191,191,.18)':'rgba(92,224,194,.28)',
+    priceFormat:{type:'price',precision:Number(s.target)<10?5:2,minMove:Number(s.target)<10?.00001:.01}
+  });
+  tvSeries.setData(points);
+  for(const line of tvLines)tvSeries.removePriceLine(line);
+  tvLines=[];
+  if(!s.spot&&Number.isFinite(s.target))tvLines.push(tvSeries.createPriceLine({price:s.target,color:'#ff647f',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'Target'}));
+  if(support!==null)tvLines.push(tvSeries.createPriceLine({price:support,color:'#75baff',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'Support'}));
+  if(resistance!==null)tvLines.push(tvSeries.createPriceLine({price:resistance,color:'#f6c46b',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'Resistance'}));
+  tvChart.timeScale().fitContent();
+}
 function draw(s){
   lastChart=s;
   const windowSeconds=Number(by('range').value);
-  const series=s.series.filter(p=>Number.isFinite(p.value));
+  const series=(s.series||[]).filter(p=>Number.isFinite(p.value));
   const timed=s.mode==='live'&&series.length&&series.every(p=>Number.isFinite(p.time_ms));
-  const end=timed?series.at(-1).time_ms:s.spot?series.at(-1)?.time:null;
-  const values=timed||s.spot?series.filter(p=>end-(timed?p.time_ms:p.time)<windowSeconds*1000):series.slice(-windowSeconds);
+  const {values,points}=chartPoints(series,timed,!!s.spot,windowSeconds);
   const levelsVisible=!!timed&&by('levels').checked;
   const {support,resistance}=levelsVisible?chartPivots(values):{support:null,resistance:null};
   by('levelTools').hidden=s.mode!=='live'||!!s.spot;
@@ -111,28 +169,7 @@ function draw(s){
     if(v!==null){const el=document.createElement('span');el.className='level-'+color;el.textContent=label+' '+indexed(v);legend.append(el);}
   }
   if(levelsVisible&&support===null&&resistance===null)legend.textContent='No confirmed pivots in this window.';
-  const min=Math.min(s.target,...values.map(p=>p.value)), max=Math.max(s.target,...values.map(p=>p.value));
-  const padding=Math.max((max-min)*.16,Math.abs(s.target)*.000005,.00001);
-  const lo=min-padding,hi=max+padding;
-  const x=i=>timed?446-434*(values.at(-1).time_ms-values[i].time_ms)/(1000*Number(by('range').value)):s.spot?446-434*(values.at(-1).time-values[i].time)/(1000*Number(by('range').value)):12+i*434/Math.max(1,values.length-1),y=v=>12+(hi-v)*145/(hi-lo);
-  const svg=node('svg',{viewBox:'0 0 540 181','aria-hidden':'true'});
-  const defs=node('defs');const grad=node('linearGradient',{id:'shade',x1:0,x2:0,y1:0,y2:1,gradientUnits:'objectBoundingBox'});
-  grad.append(node('stop',{offset:'0%','stop-color':'#5ce0c2','stop-opacity':.3}),node('stop',{offset:'100%','stop-color':'#5ce0c2','stop-opacity':0}));defs.append(grad);svg.append(defs);
-  for(let i=0;i<4;i++){const v=hi-(hi-lo)*i/3, yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'grid'}), node('text',{x:455,y:yp+4,class:'axis'},indexed(v)));}
-  if(!s.spot){const targetY=y(s.target);svg.append(node('line',{x1:12,x2:446,y1:targetY,y2:targetY,class:'target'}));}
-  for(const [v,style] of [[support,'support'],[resistance,'resistance']])if(v!==null){const yp=y(v);svg.append(node('line',{x1:12,x2:446,y1:yp,y2:yp,class:'pivot-'+style}));}
-  if(values.length){
-    const groups=[[]];
-    values.forEach((p,i)=>{
-      if(timed&&i&&p.time_ms-values[i-1].time_ms>3000)groups.push([]);
-      groups.at(-1).push(i);
-    });
-    for(const ids of groups){
-      const points=ids.map(i=>x(i)+','+y(values[i].value)).join(' ');
-    svg.append(node('polygon',{points:x(ids[0])+',157 '+points+' '+x(ids.at(-1))+',157',class:'fill'}),node('polyline',{points,class:'line'}));}svg.append(node('circle',{cx:x(values.length-1),cy:y(values.at(-1).value),r:4,class:'point'}));
-    svg.append(node('text',{x:12,y:176,class:'axis'},timed?new Date(values[0].time_ms).toLocaleTimeString():s.spot?new Date(values[0].time).toLocaleTimeString():'-'+(values.length-1)+'s'),node('text',{x:446,y:176,'text-anchor':'end',class:'axis'},s.spot||s.mode==='live'?'latest':'sample end'));
-  }
-  by('chart').replaceChildren(svg);
+  renderTvChart(s,points,support,resistance);
   by('chart').setAttribute('aria-label',s.spot?'Coinbase BTC/USD spot chart':(held?'Last known':s.label)+' chart, target '+dollars.format(s.target)+', '+values.length+' points.');
 }
 let lastEstimate=null;
@@ -218,6 +255,17 @@ function pause(reason){
  if(stamp)by('chart').setAttribute('aria-label','Delayed chart · last known '+by('price').textContent);
  if(stamp)by('movement').textContent='Last known price · Forecast paused';
 }
+function expireLive(){
+ // Keep the current reading on screen while the next poll is already in flight.
+ if(activeRequest&&performance.now()<freshUntil+1500){expires=setTimeout(expireLive,50);return;}
+ pause('Waiting for another fresh tick.');
+}
+function livePollDelay(){
+ if(held&&!stamp)return 4000;
+ const left=freshUntil-performance.now();
+ if(!Number.isFinite(left)||left<=0)return 0;
+ return Math.min(1000,Math.max(0,left-300));
+}
 setInterval(()=>{
  if(full)return;
  if(closeAt&&Date.now()>=closeAt)clearReading('Contract closed. Waiting for the next market.');
@@ -229,7 +277,7 @@ function clearReading(reason){
  historyPoints.clear();ticks=[];lastChart=null;by('levelTools').hidden=true;remember(0);ticker='';closeAt=0;
  resetContract();
  by('price').textContent=by('prob').textContent='—';
- by('bar').style.width='0%';by('chart').replaceChildren();
+ by('bar').style.width='0%';disposeChart();
  by('movement').textContent=by('source').textContent='';
  by('reason').textContent=reason;by('status').textContent='WAITING';
  by('status').dataset.tone='warn';
@@ -302,9 +350,13 @@ async function refresh(){
         label:valid?'LIVE · '+(sample.transport==='rest'?'REST':'SOCKET'):'WAITING',
         source:sample.ticker,reason:valid?(yes===null?(sample.warmup!=null?'Warming up · '+sample.warmup+' / 30 ticks':'Waiting for verified forecast inputs.'):'Experimental forecast · Not a confirmed call.'):'Waiting for a fresh official index.'});
       if(valid)contract(sample,performance.now()-started);else resetContract();
-      if(valid)expires=setTimeout(()=>pause('Waiting for another fresh tick.'),Math.max(0,sample.valid_for_ms-(performance.now()-started)));
+      if(valid){
+        const left=Math.max(0,sample.valid_for_ms-(performance.now()-started));
+        freshUntil=performance.now()+left;
+        expires=setTimeout(expireLive,left);
+      }
     }
-  }catch(e){if(activeRequest===controller){clearFlow();pause('Feed unavailable. Retrying…');}}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,spot?2500:held&&!stamp?4000:1000);}
+  }catch(e){if(activeRequest===controller){clearFlow();pause('Feed unavailable. Retrying…');}}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,spot?2500:livePollDelay());}
 }
 const watchAssets={BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'};
 const scanCards={};
@@ -527,6 +579,7 @@ export function serveAtlas(request,url,baseline,liveEnabled=false){
   if(path===root+'spot')return spotPrice(headers);
   if(path===root+'atlas.css')return deliver(css,'text/css; charset=utf-8');
   if(path===root+'atlas.js')return deliver(js,'text/javascript; charset=utf-8');
+  if(path===root+'lightweight-charts.js')return deliver(lightweightChartsJs,'text/javascript; charset=utf-8');
   const model=sample(url.searchParams.get('scenario')??'socket');
   return model?deliver(JSON.stringify(model),'application/json; charset=utf-8'):deliver('{"error":"Unknown scenario"}','application/json; charset=utf-8',400);
 }

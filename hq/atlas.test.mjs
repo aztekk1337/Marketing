@@ -24,7 +24,7 @@ test('unlisted page, JS, CSS and data do not render without a session',async()=>
     assert.equal(result.headers.get('location'),'/admin/');
     assert.equal(await result.text(),'');
   }
-  for(const route of ['atlas.css','atlas.js','snapshot','not-found']){
+  for(const route of ['atlas.css','atlas.js','lightweight-charts.js','snapshot','not-found']){
     const result=await req('/admin/atlas/'+route,{signed:false});
     assert.equal(result.status,401);
     assert.ok(result.headers.get('cache-control').includes('no-store'));
@@ -37,6 +37,11 @@ test('signed-in preview assets and samples; stale scenario has no forecast',asyn
   result=await req('/admin/atlas/atlas.js');
   assert.match(result.headers.get('content-type'),/javascript/);
   assert.doesNotThrow(()=>new Script(awaitedJs));
+  result=await req('/admin/atlas/lightweight-charts.js');
+  assert.match(result.headers.get('content-type'),/javascript/);
+  assert.match(await result.text(),/TradingView Lightweight Charts/);
+  assert.equal((await req('/admin/atlas/lightweight-charts.js',{host:'other.example'})).status,404);
+  assert.equal(await (await req('/admin/atlas/lightweight-charts.js',{method:'HEAD'})).text(),'');
   for(const mode of ['socket','rest','stale']){
     const body=await (await req('/admin/atlas/snapshot?scenario='+mode)).json();
     assert.equal(body.mode,'preview');
@@ -81,6 +86,44 @@ test('browser controls update the chart, range, fallback label and stale estimat
   assert.equal(get('prob').textContent,'—');
   assert.match(get('movement').textContent,/held/);
 });
+test('live Oracle refresh does not blank the estimate during the normal poll gap',async()=>{
+  const cells=new Map();
+  const mock=()=>({textContent:'',style:{},dataset:{},value:'',hidden:false,checked:true,attrs:{},children:[],classList:{toggle(){}},firstElementChild:{lastChild:{}},lastElementChild:{lastChild:{}},
+    setAttribute(k,v){this.attrs[k]=v;},append(...children){this.children.push(...children);},
+    replaceChildren(...children){this.children=children;},addEventListener(event,cb){this[event]=cb;}});
+  const doc={hidden:false,addEventListener(){},getElementById(id){if(!cells.has(id))cells.set(id,mock());return cells.get(id);},createElement:mock,createElementNS:mock};
+  const get=doc.getElementById.bind(doc);
+  get('scenario').value='live';get('range').value='60';
+  let reads=0;
+  const context={document:doc,AbortController,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},performance,
+    fetch:async path=>{
+      if(String(path).includes('/live?')){
+        reads++;
+        if(reads>1)await new Promise(r=>setTimeout(r,250));
+        const now=Date.now();
+        return Response.json({mode:'live',status:'fresh',asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:47555.94,value:47416.14,
+          source_ms:now,valid_for_ms:700,remaining:532000,yes:0.219,lean:'NO',transport:'websocket',
+          series:[{time_ms:now,value:47416.14}],book:{},leviathan:null});
+      }
+      return req(path);
+    },location:{assign(){assert.fail('session should be present');}}};
+  await new Script(awaitedJs).runInNewContext(context);
+  get('scenario').value='live';
+  await get('scenario').change();
+  assert.equal(get('prob').textContent,'YES 21.9% · NO 78.1%');
+  assert.equal(get('lean').textContent,'NO');
+  await new Promise(r=>setTimeout(r,850));
+  assert.equal(get('prob').textContent,'YES 21.9% · NO 78.1%','estimate should stay visible while the next read is in flight');
+  assert.notEqual(get('reason').textContent,'Waiting for another fresh tick.');
+  assert.doesNotMatch(get('movement').textContent,/Forecast paused/);
+  await new Promise(r=>setTimeout(r,400));
+  assert.ok(reads>=2);
+  assert.equal(get('prob').textContent,'YES 21.9% · NO 78.1%');
+  assert.match(awaitedJs,/livePollDelay/);
+  assert.match(awaitedJs,/expireLive/);
+  doc.hidden=true;
+  await new Script('refresh()').runInNewContext(context);
+});
 
 test('live proxy allowlists HTTPS and discards stale values', async()=>{
   const origin="https://aztekk-fixture.onrender.com";
@@ -122,7 +165,11 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  assert.match(html,/aria-label="Atlas terminal"/);
  assert.match(html,/Open old Atlas separately/);
  assert.doesNotMatch(html,/<iframe\b/i);
+ assert.match(html,/lightweight-charts\.js/);
+ assert.match(html,/Charting by TradingView Lightweight Charts/);
  assert.match(page.headers.get('content-security-policy'),/frame-src 'none'/);
+ assert.match(page.headers.get('content-security-policy'),/script-src 'self'/);
+ assert.doesNotMatch(page.headers.get('content-security-policy'),/unsafe-inline|tradingview|unpkg|cdn/);
  const js=await (await req('/admin/atlas/atlas.js')).text();
  assert.doesNotThrow(()=>new Script(js));
  assert.doesNotMatch(js,/streamlit\.app|createElement\('iframe'\)/);
