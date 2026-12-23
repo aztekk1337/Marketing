@@ -308,7 +308,7 @@ test('scanner stop, hidden tab and view switch abort in-flight market reads',asy
 });
 
 test('private modules and wallpaper are not accessible while signed out',async()=>{
- for(const path of ['finance','fomo','background','fomo-paper.json','paper/reset','fomo-paper/reset'])assert.equal((await req('/admin/atlas/'+path,{signed:false})).status,401);
+ for(const path of ['finance','fomo','background','fomo-paper.json','paper/reset','fomo-paper/reset','paper/config','fomo-paper/config'])assert.equal((await req('/admin/atlas/'+path,{signed:false})).status,401);
  for(const path of ['finance','fomo'])assert.equal((await req('/admin/atlas/'+path,{method:'POST'})).status,405);
 });
 test('Finance and FOMO proxy suppress stale data and drop unrecognized fields',()=>{
@@ -545,8 +545,13 @@ async function atlasDom(fetchLive,fetchScoreboard){
   if(String(path).includes('/live?'))return fetchLive(path,init);
   if(String(path).includes('/spot'))return Response.json({price:45000,time:Date.now(),ttl:15000});
   if(String(path).includes('/background'))return new Response(null,{status:404});
-  if(String(path).includes('/scoreboard.json'))return fetchScoreboard?fetchScoreboard(path):Response.json({resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null,paper:{starting_balance:500,balance:500,total_pnl:0,roi:0,max_drawdown:0,trades:0,wins:0,losses:0,open_trades:0,recent_trades:[]}});
-  if(String(path).includes('/fomo-paper.json'))return Response.json({starting_balance:500,cash:500,equity:500,total_pnl:0,open_positions:[],closed_trades:[],rejections:[]});
+  if(String(path).includes('/scoreboard.json'))return fetchScoreboard?fetchScoreboard(path):Response.json({resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null,paper:{starting_balance:500,balance:512.40,total_pnl:12.40,roi:0.0248,max_drawdown:4.2,trades:3,wins:2,losses:1,open_trades:1,recent_trades:[{asset:'BTC',locked_call:'YES',paper_stake:25,paper_pnl:8.1,open:false},{asset:'ETH',locked_call:'NO',paper_stake:18,paper_pnl:null,open:true}],enabled:true,sizing_mode:'kelly',fixed_stake:25}});
+  if(String(path).includes('/fomo-paper.json'))return Response.json({starting_balance:500,cash:475,equity:508.2,total_pnl:8.2,open_positions:[{symbol:'BONK',entry_usd:25,unrealized_pct:0.04}],closed_trades:[{symbol:'WIF',exit_reason:'TAKE_PROFIT',pnl_usd:6.1}],rejections:[{symbol:'RUG',reason:'FREEZE_AUTHORITY'}],enabled:true,account:{starting_balance:500,cash:475,enabled:true}});
+  if(String(path).includes('/paper/config')||String(path).includes('/fomo-paper/config')||String(path).includes('/paper/reset')||String(path).includes('/fomo-paper/reset')){
+   const body=init?.body?JSON.parse(init.body):{};
+   if(String(path).includes('/fomo-paper/'))return Response.json({ok:true,paper:{starting_balance:body.starting_balance||500,cash:body.starting_balance||500,equity:body.starting_balance||500,total_pnl:0,open_positions:[],closed_trades:[],rejections:[],enabled:body.enabled!==false,account:{enabled:body.enabled!==false}}});
+   return Response.json({ok:true,paper:{starting_balance:body.starting_balance||500,balance:body.starting_balance||500,total_pnl:0,roi:0,max_drawdown:0,trades:0,wins:0,losses:0,open_trades:0,recent_trades:[],enabled:body.enabled!==false,sizing_mode:body.sizing_mode||'kelly',fixed_stake:body.fixed_stake||25}});
+  }
   return req(String(path).startsWith('http')?new URL(path).pathname+new URL(path).search:path);
  };
  window.AbortController=AbortController;
@@ -927,6 +932,52 @@ test('rap background playlist IDs stay embeddable and the mute loop URL never en
  assert.equal(ids.size,atlasRapPlaylist.length);
  const first=pickAtlasRapVideo(atlasRapPlaylist,'tvTRZJ-4EyI',()=>0);
  assert.notEqual(first.id,'tvTRZJ-4EyI');
+});
+
+test('jsdom paper GUI toggles, switches desks, pauses, and resets bankroll presets',async()=>{
+ const posts=[];
+ const {window,get,stop}=await atlasDom(async()=>Response.json(liveTick()),async path=>{
+  if(String(path).includes('replay='))return Response.json({ticker:'KXBTC15M-FIXTURE',points:[]});
+  return Response.json({resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null,paper:{starting_balance:500,balance:512.40,total_pnl:12.40,roi:0.0248,max_drawdown:4.2,trades:3,wins:2,losses:1,open_trades:1,recent_trades:[{asset:'BTC',locked_call:'YES',paper_stake:25,paper_pnl:8.1,open:false}],enabled:true,sizing_mode:'kelly',fixed_stake:25}});
+ });
+ const originalFetch=window.fetch;
+ window.fetch=async (path,init)=>{
+  if(init?.method==='POST')posts.push({path:String(path),body:init.body?JSON.parse(init.body):{}});
+  return originalFetch(path,init);
+ };
+ try{
+  await waitForText(get,'paperGuiBalance',/\$512\.40/);
+  assert.match(get('paperGuiPnl').textContent,/\+\$12\.40/);
+  assert.equal(get('paperGuiDot').dataset.on,'true');
+  const startOpen=get('paperGui').dataset.open==='true';
+  if(!startOpen)get('paperGuiToggle').onclick();
+  assert.equal(get('paperGuiPanel').hidden,false);
+  assert.equal(get('paperGuiToggle').getAttribute('aria-expanded'),'true');
+  assert.match(get('paperGuiStatWin').textContent,/2\/1/);
+  assert.equal(get('paperGuiOracleControls').hidden,false);
+  get('paperGuiTabFomo').onclick();
+  assert.equal(get('paperGui').dataset.desk,'fomo');
+  assert.equal(get('paperGuiFomoControls').hidden,false);
+  assert.equal(get('paperGuiOracleControls').hidden,true);
+  await waitForText(get,'paperGuiFomoRugs',/Rugs dodged 1/);
+  get('paperGuiTabOracle').onclick();
+  assert.equal(get('paperGuiOracleControls').hidden,false);
+  await get('paperGuiAuto').onclick();
+  assert.equal(posts.some(row=>row.path.includes('/paper/config')&&row.body.enabled===false),true);
+  get('paperGuiFixed').onclick();
+  await new Promise(r=>setTimeout(r,30));
+  assert.equal(posts.some(row=>row.path.includes('/paper/config')&&row.body.sizing_mode==='fixed'),true);
+  const preset=window.document.querySelector('[data-paper-preset="1000"]');
+  preset.onclick();
+  await new Promise(r=>setTimeout(r,30));
+  assert.equal(posts.some(row=>row.path.includes('/paper/reset')&&row.body.starting_balance===1000),true);
+  get('paperGuiToggle').onclick();
+  assert.equal(get('paperGuiPanel').hidden,true);
+  assert.equal(window.localStorage.getItem('atlas_paper_gui_open'),'0');
+  get('paperGuiToggle').onclick();
+  window.document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape'}));
+  assert.equal(get('paperGuiPanel').hidden,true);
+ }finally{stop();}
 });
 
 test('jsdom Shuffle BG rotates the muted iframe and BG: Off removes it',async()=>{

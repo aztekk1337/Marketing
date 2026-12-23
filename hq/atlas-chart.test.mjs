@@ -47,6 +47,17 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(await serve(''),/Solana FOMO Paper Bot \(\$500 Sim\)/);
   assert.match(await serve(''),/id="paperReset"/);
   assert.match(await serve(''),/id="fomoPaperReset"/);
+  assert.match(await serve(''),/id="paperGui"/);
+  assert.match(await serve(''),/id="paperGuiToggle"/);
+  assert.match(await serve(''),/id="paperGuiPanel"/);
+  assert.match(await serve(''),/id="paperGuiTabOracle"/);
+  assert.match(await serve(''),/id="paperGuiTabFomo"/);
+  assert.match(await serve(''),/Oracle 15m/);
+  assert.match(await serve(''),/FOMO Sol/);
+  assert.match(await serve('atlas.css'),/\.paper-gui\{/);
+  assert.match(js,/atlas_paper_gui_open/);
+  assert.match(js,/\/admin\/atlas\/paper\/config/);
+  assert.match(js,/\/admin\/atlas\/fomo-paper\/config/);
   assert.match(await serve(''),/id="earlyWarn"/);
   assert.match(await serve(''),/id="tradeTicket"/);
   assert.match(await serve(''),/id="ticketAsk"/);

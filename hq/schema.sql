@@ -25,13 +25,17 @@ CREATE TABLE IF NOT EXISTS atlas_cycle_outcomes (
 CREATE TABLE IF NOT EXISTS atlas_paper_account (
   id INTEGER PRIMARY KEY CHECK (id=1),
   starting_balance REAL DEFAULT 500,
-  reset_at_ms INTEGER
+  reset_at_ms INTEGER,
+  enabled INTEGER DEFAULT 1,
+  sizing_mode TEXT DEFAULT 'kelly',
+  fixed_stake REAL DEFAULT 25
 );
 CREATE TABLE IF NOT EXISTS fomo_paper_account (
   id INTEGER PRIMARY KEY CHECK (id=1),
   starting_balance REAL NOT NULL,
   cash REAL NOT NULL,
-  updated_at_ms INTEGER NOT NULL
+  updated_at_ms INTEGER NOT NULL,
+  enabled INTEGER DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS fomo_paper_positions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

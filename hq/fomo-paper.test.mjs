@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHmac} from 'node:crypto';
 import {
   ensureFomoPaperTables,stepFomoPaper,readFomoPaper,resetFomoPaper,
-  evaluateRugcheck,evaluateGoplus,checkTokenSafety
+  evaluateRugcheck,evaluateGoplus,checkTokenSafety,updateFomoPaperConfig
 } from './fomo-paper.mjs';
 import {handle} from './worker.mjs';
 
@@ -148,4 +148,72 @@ test('FOMO paper endpoints stay admin-only and reset requires same origin',async
   const reset=await handle(new Request('https://aztekkdigital.com/admin/atlas/fomo-paper/reset',{method:'POST',headers:{Cookie:cookie,Origin:'https://aztekkdigital.com'}}),env);
   assert.equal(reset.status,200);
   assert.equal((await reset.json()).paper.cash,500);
+});
+
+test('paused FOMO paper still exits open positions and skips new entries',async()=>{
+  const db=wrap(new DatabaseSync(':memory:'));
+  const env={ATLAS_HQ_BACKEND_ORIGIN:'https://aztekk-atlas-hq-engine.onrender.com',ATLAS_HQ_SERVICE_TOKEN:'fake-only-token-1234567890-1234567890'};
+  await ensureFomoPaperTables(db);
+  await db.prepare('UPDATE fomo_paper_account SET cash=475, updated_at_ms=? WHERE id=1').bind(Date.now()).run();
+  await db.prepare(`INSERT INTO fomo_paper_positions
+    (mint,symbol,pair_address,status,entry_usd,entry_price,tokens,entry_fee_usd,current_price,safety_note,quote_source,opened_at_ms)
+    VALUES (?,?,?,'OPEN',25,1,25,0,1,'RUGCHECK_OK','jupiter',?)`).bind(MINT,'BONK',PAIR,Date.now()-1000).run();
+  await updateFomoPaperConfig(db,{enabled:false});
+  await stepFomoPaper(db,env,async url=>{
+    const href=String(url);
+    if(href.includes('lite-api.jup.ag'))return json({outAmount:String(Math.round(32*1e6)),outUsdValue:32});
+    if(href.includes('dexscreener.com'))return json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:String(32/25),liquidity:{usd:85000},baseToken:{address:MINT,decimals:0}}]});
+    if(href.includes('/v1/fomo'))return json({pools:[{name:'NEW',address:PAIR,mint:MINT,symbol:'NEW',liquidity:85000}]});
+    return json({pools:[]});
+  },Date.now());
+  let paper=await readFomoPaper(db);
+  assert.equal(paper.enabled,false);
+  assert.equal(paper.account.enabled,false);
+  assert.equal(paper.open_positions.length,0);
+  assert.equal(paper.closed_trades[0].exit_reason,'TAKE_PROFIT');
+
+  const db2=wrap(new DatabaseSync(':memory:'));
+  await updateFomoPaperConfig(db2,{enabled:false});
+  await stepFomoPaper(db2,env,marketFetch());
+  paper=await readFomoPaper(db2);
+  assert.equal(paper.open_positions.length,0);
+  assert.equal(paper.cash,500);
+});
+
+test('FOMO paper config and preset reset stay admin-only and same-origin checked',async()=>{
+  const secret='fixture-not-a-real-admin-credential-55720';
+  const token='a'.repeat(43);
+  const hash=createHmac('sha256',secret).update('aztekk-hq-session:'+token).digest('hex');
+  const sqlite=new DatabaseSync(':memory:');
+  sqlite.exec('CREATE TABLE hq_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+  sqlite.prepare('INSERT INTO hq_sessions (token_hash,expires) VALUES (?,?)').run(hash,Math.floor(Date.now()/1000)+3600);
+  const db=wrap(sqlite);
+  await resetFomoPaper(db);
+  const env={HQ_ADMIN_PASSWORD:secret,DB:db,ASSETS:{fetch(){return new Response('public');}}};
+  const cookie='__Host-aztekk_hq='+token;
+  assert.equal((await handle(new Request('https://aztekkdigital.com/admin/atlas/fomo-paper/config',{method:'POST'}),env)).status,401);
+  assert.equal((await handle(new Request('https://aztekkdigital.com/admin/atlas/fomo-paper/config',{method:'POST',headers:{Cookie:cookie,Origin:'https://evil.example'}}),env)).status,403);
+  const bad=await handle(new Request('https://aztekkdigital.com/admin/atlas/fomo-paper/config',{
+    method:'POST',headers:{Cookie:cookie,Origin:'https://aztekkdigital.com','Content-Type':'application/json'},
+    body:JSON.stringify({enabled:'paused'})
+  }),env);
+  assert.equal(bad.status,400);
+  const paused=await handle(new Request('https://aztekkdigital.com/admin/atlas/fomo-paper/config',{
+    method:'POST',headers:{Cookie:cookie,Origin:'https://aztekkdigital.com','Content-Type':'application/json'},
+    body:JSON.stringify({enabled:false})
+  }),env);
+  assert.equal(paused.status,200);
+  assert.equal((await paused.json()).paper.enabled,false);
+  const read=await handle(new Request('https://aztekkdigital.com/admin/atlas/fomo-paper.json',{headers:{Cookie:cookie}}),env);
+  const payload=await read.json();
+  assert.equal(payload.enabled,false);
+  assert.equal(payload.account.enabled,false);
+  const reset=await handle(new Request('https://aztekkdigital.com/admin/atlas/fomo-paper/reset',{
+    method:'POST',headers:{Cookie:cookie,Origin:'https://aztekkdigital.com','Content-Type':'application/json'},
+    body:JSON.stringify({starting_balance:1000})
+  }),env);
+  assert.equal(reset.status,200);
+  const paper=(await reset.json()).paper;
+  assert.equal(paper.cash,1000);
+  assert.equal(paper.starting_balance,1000);
 });

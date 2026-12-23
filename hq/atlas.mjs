@@ -274,7 +274,64 @@ const html = `<!doctype html>
 <div class="modes"><button id="runDiagnostics" type="button">Read current research snapshot</button></div><p id="diagStatus" role="status" class="intro"></p><div id="diagRows" class="scan-grid"></div></details>
 <footer>Atlas HQ · Trade signals · Manual execution on Kalshi</footer></div>
 <details class="appearance"><summary>Atlas appearance</summary><label>Private background <input id="themeFile" type="file" accept="image/png,image/gif,image/webp"></label><p id="themeStatus" class="intro" role="status">PNG, GIF or WebP, up to 750 KB. Saved only in this private dashboard.</p></details>
-</main></body></html>`;
+</main>
+<aside id="paperGui" class="paper-gui" data-open="false" data-desk="oracle" aria-label="Paper Trader HUD">
+<button type="button" id="paperGuiToggle" class="paper-gui-pill" aria-expanded="false" aria-controls="paperGuiPanel">
+<span id="paperGuiDot" class="paper-gui-dot" data-on="true" aria-hidden="true"></span>
+<span class="paper-gui-kicker">PAPER</span>
+<strong id="paperGuiBalance" class="num">$500.00</strong>
+<span id="paperGuiPnl" class="num" data-tone="muted">+$0.00</span>
+<span class="paper-gui-chevron" aria-hidden="true"></span>
+</button>
+<div id="paperGuiPanel" class="paper-gui-panel" hidden>
+<div class="paper-gui-head"><p class="eyebrow">$0 SIM · PAPER TRADER</p><span id="paperGuiStatus" class="tag">AUTO ON</span></div>
+<div class="paper-gui-tabs" role="tablist" aria-label="Paper desks">
+<button type="button" id="paperGuiTabOracle" class="paper-gui-tab" aria-pressed="true">Oracle 15m</button>
+<button type="button" id="paperGuiTabFomo" class="paper-gui-tab" aria-pressed="false">FOMO Sol</button>
+</div>
+<div class="paper-gui-stats">
+<article><p class="eyebrow">BALANCE</p><strong id="paperGuiStatBalance" class="num">$500.00</strong></article>
+<article><p class="eyebrow">NET P&amp;L / ROI</p><strong id="paperGuiStatPnl" class="num">+$0.00 · 0%</strong></article>
+<article><p class="eyebrow">WIN RATE</p><strong id="paperGuiStatWin" class="num">0/0</strong></article>
+<article><p class="eyebrow">OPEN</p><strong id="paperGuiStatOpen" class="num">0</strong></article>
+<article><p class="eyebrow">MAX DD</p><strong id="paperGuiStatDd" class="num">$0.00</strong></article>
+</div>
+<div id="paperGuiOracleControls" class="paper-gui-controls">
+<button type="button" id="paperGuiAuto" class="paper-gui-auto" aria-pressed="true">Auto-Paper: ON</button>
+<div class="paper-gui-size" role="group" aria-label="Oracle sizing mode">
+<button type="button" id="paperGuiKelly" class="paper-gui-chip" aria-pressed="true">Quarter-Kelly (5% cap)</button>
+<button type="button" id="paperGuiFixed" class="paper-gui-chip" aria-pressed="false">Fixed Stake</button>
+</div>
+<div id="paperGuiStakes" class="paper-gui-stakes" hidden>
+<button type="button" class="paper-gui-chip" data-stake="10" aria-pressed="false">$10</button>
+<button type="button" class="paper-gui-chip" data-stake="25" aria-pressed="true">$25</button>
+<button type="button" class="paper-gui-chip" data-stake="50" aria-pressed="false">$50</button>
+</div>
+<div class="paper-gui-presets" role="group" aria-label="Oracle bankroll presets">
+<button type="button" class="paper-gui-chip" data-paper-preset="100">$100</button>
+<button type="button" class="paper-gui-chip" data-paper-preset="500">$500</button>
+<button type="button" class="paper-gui-chip" data-paper-preset="1000">$1,000</button>
+<button type="button" id="paperGuiReset" class="paper-gui-chip">Reset</button>
+</div>
+</div>
+<div id="paperGuiFomoControls" class="paper-gui-controls" hidden>
+<button type="button" id="paperGuiFomoAuto" class="paper-gui-auto" aria-pressed="true">Auto-Paper: ON</button>
+<div class="paper-gui-fomo-meta">
+<span id="paperGuiFomoCash" class="num">Cash $500.00</span>
+<span id="paperGuiFomoEquity" class="num">Equity $500.00</span>
+<span id="paperGuiFomoRugs" class="num">Rugs dodged 0</span>
+</div>
+<div class="paper-gui-presets" role="group" aria-label="FOMO bankroll presets">
+<button type="button" class="paper-gui-chip" data-fomo-preset="100">$100</button>
+<button type="button" class="paper-gui-chip" data-fomo-preset="500">$500</button>
+<button type="button" class="paper-gui-chip" data-fomo-preset="1000">$1,000</button>
+<button type="button" id="paperGuiFomoReset" class="paper-gui-chip">Reset</button>
+</div>
+</div>
+<div id="paperGuiFeed" class="paper-gui-feed" aria-label="Recent paper activity"></div>
+</div>
+</aside>
+</body></html>`;
 
 const css = `
 :root{color-scheme:dark;--bg:#090B0E;--card:#111419;--card-2:#141820;--line:rgba(255,255,255,.07);--text:#F4F7FB;--muted:#93A0B5;--emerald:#3DDC97;--rose:#FF6B8A;--amber:#F5C16C;--slate:#9AA6B8;--focus:#8EB6FF;font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
@@ -310,7 +367,7 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .scan-strip h2{margin:0;font-size:.82rem;letter-spacing:.08em;color:var(--muted)}
 .scan-strip .scan-status,.scan-strip article>p:not(.scan-prob),.scan-strip button{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .scan-strip article{position:relative}
-.scan-price,.price,.num,#clock,#gap,#prob,#lean,#book,#edge,#kelly,#ticketAsk,#ticketCeiling,#ticketStake,#scoreboardRate,#scoreboardWinRate,#scoreboardResolved,#scoreboardSitOuts,#scoreboardStreak,#paperBalance,#paperPnl,#paperDrawdown,#paperTrades,#fomoPaperCash,#fomoPaperEquity,#fomoPaperPnl,#fomoPaperOpenCount,.advisor-locked{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.scan-price,.price,.num,#clock,#gap,#prob,#lean,#book,#edge,#kelly,#ticketAsk,#ticketCeiling,#ticketStake,#scoreboardRate,#scoreboardWinRate,#scoreboardResolved,#scoreboardSitOuts,#scoreboardStreak,#paperBalance,#paperPnl,#paperDrawdown,#paperTrades,#fomoPaperCash,#fomoPaperEquity,#fomoPaperPnl,#fomoPaperOpenCount,#paperGuiBalance,#paperGuiPnl,#paperGuiStatBalance,#paperGuiStatPnl,#paperGuiStatWin,#paperGuiStatOpen,#paperGuiStatDd,#paperGuiFomoCash,#paperGuiFomoEquity,#paperGuiFomoRugs,.advisor-locked{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .scan-price{font-weight:700;font-size:1.2rem}
 .scan-prob{color:var(--muted);font-size:.85rem;margin:0}
 .scan-pill{justify-self:start}
@@ -396,7 +453,32 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .controls label{display:grid;gap:6px;flex:1 1 145px;font-size:.82rem;color:var(--muted)}
 .modes{margin:12px 0}.parity{margin-top:12px}.scan-grid details summary,.appearance summary{cursor:pointer}
 .appearance{margin:18px 0;color:var(--muted);font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance input{font:inherit;max-width:100%}
-footer{font-size:.75rem;padding:12px 0 24px}
+footer{font-size:.75rem;padding:12px 0 88px}
+.paper-gui{position:fixed;z-index:40;right:18px;bottom:18px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:8px;max-width:min(380px,calc(100vw - 24px));pointer-events:none}
+.paper-gui>*{pointer-events:auto}
+.paper-gui-pill,.paper-gui-tab,.paper-gui-auto,.paper-gui-chip{cursor:pointer;border:1px solid var(--line);background:rgba(14,18,24,.92);color:var(--text);font:650 12px system-ui}
+.paper-gui-pill{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px 8px 10px;border-radius:999px;background:rgba(12,15,20,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 40px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.05)}
+.paper-gui-kicker{font:700 .62rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;color:var(--muted)}
+.paper-gui-dot{width:8px;height:8px;border-radius:50%;background:var(--slate);box-shadow:0 0 0 4px rgba(154,166,184,.12)}
+.paper-gui-dot[data-on=true]{background:var(--emerald);box-shadow:0 0 10px rgba(61,220,151,.55)}
+.paper-gui-chevron{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-135deg);margin:4px 2px 0 2px}
+.paper-gui[data-open=true] .paper-gui-chevron{transform:rotate(45deg);margin-top:-2px}
+.paper-gui-pill strong{font-size:.92rem}
+.paper-gui-pill [data-tone=good],.paper-gui-stat-good,#paperGuiPnl[data-tone=good],#paperGuiStatPnl[data-tone=good]{color:var(--emerald)}
+.paper-gui-pill [data-tone=bad],#paperGuiPnl[data-tone=bad],#paperGuiStatPnl[data-tone=bad]{color:var(--rose)}
+.paper-gui-panel{width:min(348px,calc(100vw - 24px));padding:10px;border:1px solid var(--line);border-radius:18px;background:rgba(12,15,20,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 18px 50px rgba(0,0,0,.45);display:grid;gap:8px}
+.paper-gui-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.paper-gui-tabs,.paper-gui-size,.paper-gui-stakes,.paper-gui-presets,.paper-gui-fomo-meta{display:flex;flex-wrap:wrap;gap:6px}
+.paper-gui-tab,.paper-gui-chip,.paper-gui-auto{min-height:34px;padding:6px 10px;border-radius:999px}
+.paper-gui-tab[aria-pressed=true],.paper-gui-chip[aria-pressed=true],.paper-gui-auto[aria-pressed=true]{background:#1C2430;border-color:rgba(142,182,255,.35);color:#fff}
+.paper-gui-auto[aria-pressed=false]{color:var(--slate)}
+.paper-gui-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.paper-gui-stats article{background:#0E1218;border-radius:12px;padding:7px 9px}
+.paper-gui-stats strong{display:block;margin-top:3px;font-size:.82rem}
+.paper-gui-controls{display:grid;gap:8px}
+.paper-gui-fomo-meta{color:var(--muted);font-size:.75rem}
+.paper-gui-feed{display:grid;gap:6px}
+.paper-gui-feed .paper-fill{padding:7px 9px;font-size:.72rem}
 @media(min-width:760px){.scan-strip{grid-template-columns:repeat(4,1fr)}}
 @media(min-width:980px){
 .bento{grid-template-columns:repeat(12,1fr)}
@@ -405,7 +487,11 @@ footer{font-size:.75rem;padding:12px 0 24px}
 .bento-score,.bento-paper{grid-column:span 6}
 .bento-radar{grid-column:1/-1}
 }
-@media(max-width:720px){.metrics,.score-grid,.ticket-metrics{grid-template-columns:1fr}.ticket-metrics article:last-child{grid-column:auto}.topbar{border-radius:16px}.card{padding:12px}}
+@media(max-width:720px){.metrics,.score-grid,.ticket-metrics{grid-template-columns:1fr}.ticket-metrics article:last-child{grid-column:auto}.topbar{border-radius:16px}.card{padding:12px}
+.paper-gui{left:10px;right:10px;bottom:10px;max-width:none;justify-items:stretch}
+.paper-gui-pill{width:100%;justify-content:space-between;border-radius:16px}
+.paper-gui-panel{width:100%;max-height:min(62vh,520px);overflow:auto;border-radius:18px}
+}
 @media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.advisor:before,.chart-card:before{filter:none}}
 `;
 
@@ -600,9 +686,11 @@ function paintScoreboard(data){
   latest.onclick=()=>openReplay(data.latest_replay);
  }
  paintPaper(data?.paper);
+ paintPaperGui();
 }
 function moneyUsd(v){return Number.isFinite(v)?dollars.format(v):'—';}
 function paintPaper(paper){
+ lastOraclePaper=paper||lastOraclePaper;
  if(!by('paperBalance'))return;
  const start=Number(paper?.starting_balance);
  const balance=Number(paper?.balance);
@@ -615,7 +703,7 @@ function paintPaper(paper){
  by('paperTrades').textContent=String(Number(paper?.open_trades)||0)+' / '+String(Number(paper?.trades)||0);
  by('paperState').textContent=Number.isFinite(start)?'Virtual bankroll '+dollars.format(start)+' · paper fills only':'Quarter-Kelly paper fills lock with ENTER calls. No real-money execution.';
  const list=by('paperRecent');
- if(!list)return;
+ if(!list){paintPaperGui();return;}
  list.replaceChildren();
  for(const item of paper?.recent_trades||[]){
   const row=document.createElement('div');
@@ -631,6 +719,7 @@ function paintPaper(paper){
   empty.textContent='No paper fills yet. SIT OUT and WAIT never enter.';
   list.append(empty);
  }
+ paintPaperGui();
 }
 function paintFomoPaper(data){
  if(!by('fomoPaperCash'))return;
@@ -666,6 +755,8 @@ function paintFomoPaper(data){
   row.dataset.tone='muted';
   row.textContent=(item.symbol||'TOKEN')+' · '+(item.reason||'REJECTED');
  });
+ lastFomoPaper=data||lastFomoPaper;
+ paintPaperGui();
 }
 async function refreshFomoPaper(){
  try{
@@ -675,12 +766,218 @@ async function refreshFomoPaper(){
   paintFomoPaper(await res.json());
  }catch{}
 }
-async function resetPaper(path,refresh){
+async function resetPaper(path,refresh,starting){
  try{
-  const res=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+  const body=Number.isFinite(Number(starting))?{starting_balance:Number(starting)}:{};
+  const res=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(res.status===401){location.assign('/admin/');return;}
   if(res.ok)await refresh();
  }catch{}
+}
+const PAPER_GUI_KEY='atlas_paper_gui_open';
+let lastOraclePaper=null,lastFomoPaper=null,paperGuiDesk='oracle',paperGuiTimer=null;
+function paperGuiMobile(){
+ try{
+  if(typeof window!=='undefined'&&Number.isFinite(window.innerWidth)&&window.innerWidth>0)return window.innerWidth<=720;
+  if(typeof matchMedia==='function'){
+   const mq=matchMedia('(max-width:720px)');
+   return mq&&mq.media==='(max-width:720px)'&&!!mq.matches;
+  }
+ }catch{}
+ return false;
+}
+function readPaperGuiOpen(){
+ try{
+  const raw=localStorage.getItem(PAPER_GUI_KEY);
+  if(raw==='1'||raw==='true')return true;
+  if(raw==='0'||raw==='false')return false;
+ }catch{}
+ return !paperGuiMobile();
+}
+function writePaperGuiOpen(open){
+ try{localStorage.setItem(PAPER_GUI_KEY,open?'1':'0');}catch{}
+}
+function signedMoney(v){
+ if(!Number.isFinite(v))return '$0.00';
+ return (v>=0?'+':'')+dollars.format(v);
+}
+function paperTone(v){return v>0?'good':v<0?'bad':'muted';}
+function setPaperGuiOpen(open){
+ const gui=by('paperGui'), panel=by('paperGuiPanel'), toggle=by('paperGuiToggle');
+ if(!gui||!panel||!toggle)return;
+ gui.dataset.open=open?'true':'false';
+ panel.hidden=!open;
+ toggle.setAttribute('aria-expanded',String(!!open));
+ writePaperGuiOpen(!!open);
+}
+function setPaperGuiDesk(desk){
+ paperGuiDesk=desk==='fomo'?'fomo':'oracle';
+ const gui=by('paperGui');
+ if(gui)gui.dataset.desk=paperGuiDesk;
+ if(by('paperGuiTabOracle'))by('paperGuiTabOracle').setAttribute('aria-pressed',String(paperGuiDesk==='oracle'));
+ if(by('paperGuiTabFomo'))by('paperGuiTabFomo').setAttribute('aria-pressed',String(paperGuiDesk==='fomo'));
+ if(by('paperGuiOracleControls'))by('paperGuiOracleControls').hidden=paperGuiDesk!=='oracle';
+ if(by('paperGuiFomoControls'))by('paperGuiFomoControls').hidden=paperGuiDesk!=='fomo';
+ paintPaperGui();
+}
+function fomoWinLoss(data){
+ let wins=0,losses=0;
+ for(const row of data?.closed_trades||[]){
+  const pnl=Number(row.pnl_usd);
+  if(pnl>0)wins++;
+  else if(pnl<0)losses++;
+ }
+ return {wins,losses};
+}
+function fomoDrawdown(data){
+ const start=Number(data?.starting_balance);
+ let equity=Number.isFinite(start)?start:500,peak=equity,maxDd=0;
+ const closed=[...(data?.closed_trades||[])].slice().reverse();
+ for(const row of closed){
+  equity+=Number(row.pnl_usd)||0;
+  if(equity>peak)peak=equity;
+  const dd=peak-equity;
+  if(dd>maxDd)maxDd=dd;
+ }
+ return maxDd;
+}
+function paintPaperGui(){
+ if(!by('paperGuiToggle'))return;
+ const oracle=lastOraclePaper||{};
+ const fomo=lastFomoPaper||{};
+ const desk=paperGuiDesk;
+ const enabled=desk==='fomo'?fomo.enabled!==false:oracle.enabled!==false;
+ const balance=desk==='fomo'?Number(fomo.equity??fomo.cash):Number(oracle.balance);
+ const pnl=desk==='fomo'?Number(fomo.total_pnl):Number(oracle.total_pnl);
+ const start=desk==='fomo'?Number(fomo.starting_balance):Number(oracle.starting_balance);
+ const roi=desk==='fomo'?(Number.isFinite(start)&&start?pnl/start:0):Number(oracle.roi);
+ if(by('paperGuiDot'))by('paperGuiDot').dataset.on=enabled?'true':'false';
+ if(by('paperGuiBalance'))by('paperGuiBalance').textContent=moneyUsd(Number.isFinite(balance)?balance:500);
+ if(by('paperGuiPnl')){
+  by('paperGuiPnl').textContent=signedMoney(Number.isFinite(pnl)?pnl:0);
+  by('paperGuiPnl').dataset.tone=paperTone(Number.isFinite(pnl)?pnl:0);
+ }
+ if(by('paperGuiStatus'))by('paperGuiStatus').textContent=enabled?'AUTO ON':'PAUSED';
+ if(by('paperGuiStatBalance'))by('paperGuiStatBalance').textContent=moneyUsd(Number.isFinite(balance)?balance:500);
+ if(by('paperGuiStatPnl')){
+  const roiText=Number.isFinite(roi)?(100*roi).toFixed(1)+'%':'0%';
+  by('paperGuiStatPnl').textContent=signedMoney(Number.isFinite(pnl)?pnl:0)+' · '+roiText;
+  by('paperGuiStatPnl').dataset.tone=paperTone(Number.isFinite(pnl)?pnl:0);
+ }
+ if(desk==='fomo'){
+  const {wins,losses}=fomoWinLoss(fomo);
+  if(by('paperGuiStatWin'))by('paperGuiStatWin').textContent=wins+'/'+losses;
+  if(by('paperGuiStatOpen'))by('paperGuiStatOpen').textContent=String((fomo.open_positions||[]).length);
+  if(by('paperGuiStatDd'))by('paperGuiStatDd').textContent=moneyUsd(fomoDrawdown(fomo));
+  if(by('paperGuiFomoAuto')){
+   by('paperGuiFomoAuto').setAttribute('aria-pressed',String(enabled));
+   by('paperGuiFomoAuto').textContent=enabled?'Auto-Paper: ON':'Auto-Paper: PAUSED';
+  }
+  if(by('paperGuiFomoCash'))by('paperGuiFomoCash').textContent='Cash '+moneyUsd(Number(fomo.cash));
+  if(by('paperGuiFomoEquity'))by('paperGuiFomoEquity').textContent='Equity '+moneyUsd(Number(fomo.equity));
+  if(by('paperGuiFomoRugs'))by('paperGuiFomoRugs').textContent='Rugs dodged '+String((fomo.rejections||[]).length);
+ }else{
+  const wins=Number(oracle.wins)||0, losses=Number(oracle.losses)||0;
+  if(by('paperGuiStatWin'))by('paperGuiStatWin').textContent=wins+'/'+losses;
+  if(by('paperGuiStatOpen'))by('paperGuiStatOpen').textContent=String(Number(oracle.open_trades)||0);
+  if(by('paperGuiStatDd'))by('paperGuiStatDd').textContent=moneyUsd(Number(oracle.max_drawdown)||0);
+  const kelly=oracle.sizing_mode!=='fixed';
+  if(by('paperGuiAuto')){
+   by('paperGuiAuto').setAttribute('aria-pressed',String(enabled));
+   by('paperGuiAuto').textContent=enabled?'Auto-Paper: ON':'Auto-Paper: PAUSED';
+  }
+  if(by('paperGuiKelly'))by('paperGuiKelly').setAttribute('aria-pressed',String(kelly));
+  if(by('paperGuiFixed'))by('paperGuiFixed').setAttribute('aria-pressed',String(!kelly));
+  if(by('paperGuiStakes'))by('paperGuiStakes').hidden=kelly;
+  const stake=Number(oracle.fixed_stake)||25;
+  if(typeof document.querySelectorAll==='function'){
+   for(const btn of document.querySelectorAll('#paperGuiStakes [data-stake]'))btn.setAttribute('aria-pressed',String(Number(btn.dataset.stake)===stake));
+  }
+ }
+ const feed=by('paperGuiFeed');
+ if(!feed||typeof document.createElement!=='function')return;
+ feed.replaceChildren();
+ const rows=[];
+ if(desk==='fomo'){
+  for(const item of fomo.open_positions||[])rows.push({label:(item.symbol||'TOKEN')+' · OPEN · '+moneyUsd(item.entry_usd),tone:'muted',pnl:null});
+  for(const item of fomo.closed_trades||[])rows.push({label:(item.symbol||'TOKEN')+' · '+(item.exit_reason||'CLOSED'),tone:paperTone(Number(item.pnl_usd)),pnl:Number(item.pnl_usd)});
+ }else{
+  for(const item of oracle.recent_trades||[]){
+   const pnlItem=Number(item.paper_pnl);
+   rows.push({
+    label:(item.asset||'')+' '+(item.locked_call||'')+' · '+moneyUsd(item.paper_stake)+(item.open?' · OPEN':''),
+    tone:item.open?'muted':paperTone(pnlItem),
+    pnl:item.open?null:pnlItem
+   });
+  }
+ }
+ for(const item of rows.slice(0,4)){
+  const row=document.createElement('div');
+  row.className='paper-fill';
+  row.dataset.tone=item.tone;
+  row.textContent=item.label+(Number.isFinite(item.pnl)?' · '+signedMoney(item.pnl):'');
+  feed.append(row);
+ }
+ if(!feed.children.length){
+  const empty=document.createElement('p');
+  empty.className='intro';
+  empty.textContent=desk==='fomo'?'No FOMO paper fills yet.':'No Oracle paper fills yet.';
+  feed.append(empty);
+ }
+}
+async function postPaperJson(path,body){
+ try{
+  const res=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  if(res.status===401){location.assign('/admin/');return null;}
+  if(!res.ok)return null;
+  return await res.json();
+ }catch{return null;}
+}
+async function refreshPaperGui(){
+ await refreshScoreboard();
+ await refreshFomoPaper();
+ paintPaperGui();
+}
+function bindPaperGui(){
+ if(!by('paperGuiToggle'))return;
+ setPaperGuiOpen(readPaperGuiOpen());
+ setPaperGuiDesk('oracle');
+ by('paperGuiToggle').onclick=()=>setPaperGuiOpen(by('paperGui')?.dataset.open!=='true');
+ if(by('paperGuiTabOracle'))by('paperGuiTabOracle').onclick=()=>setPaperGuiDesk('oracle');
+ if(by('paperGuiTabFomo'))by('paperGuiTabFomo').onclick=()=>setPaperGuiDesk('fomo');
+ if(by('paperGuiAuto'))by('paperGuiAuto').onclick=async()=>{
+  const next=!(lastOraclePaper?.enabled!==false);
+  const data=await postPaperJson('/admin/atlas/paper/config',{enabled:next});
+  if(data?.paper){lastOraclePaper=data.paper;paintPaper(data.paper);}
+  else await refreshScoreboard();
+ };
+ if(by('paperGuiFomoAuto'))by('paperGuiFomoAuto').onclick=async()=>{
+  const next=!(lastFomoPaper?.enabled!==false);
+  const data=await postPaperJson('/admin/atlas/fomo-paper/config',{enabled:next});
+  if(data?.paper){lastFomoPaper=data.paper;paintFomoPaper(data.paper);}
+  else await refreshFomoPaper();
+ };
+ if(by('paperGuiKelly'))by('paperGuiKelly').onclick=async()=>{
+  const data=await postPaperJson('/admin/atlas/paper/config',{sizing_mode:'kelly'});
+  if(data?.paper){lastOraclePaper=data.paper;paintPaper(data.paper);}
+ };
+ if(by('paperGuiFixed'))by('paperGuiFixed').onclick=async()=>{
+  const data=await postPaperJson('/admin/atlas/paper/config',{sizing_mode:'fixed',fixed_stake:Number(lastOraclePaper?.fixed_stake)||25});
+  if(data?.paper){lastOraclePaper=data.paper;paintPaper(data.paper);}
+ };
+ if(typeof document.querySelectorAll==='function'){
+  for(const btn of document.querySelectorAll('#paperGuiStakes [data-stake]'))btn.onclick=async()=>{
+   const data=await postPaperJson('/admin/atlas/paper/config',{sizing_mode:'fixed',fixed_stake:Number(btn.dataset.stake)});
+   if(data?.paper){lastOraclePaper=data.paper;paintPaper(data.paper);}
+  };
+  for(const btn of document.querySelectorAll('[data-paper-preset]'))btn.onclick=()=>resetPaper('/admin/atlas/paper/reset',refreshPaperGui,Number(btn.dataset.paperPreset));
+  for(const btn of document.querySelectorAll('[data-fomo-preset]'))btn.onclick=()=>resetPaper('/admin/atlas/fomo-paper/reset',refreshPaperGui,Number(btn.dataset.fomoPreset));
+ }
+ if(by('paperGuiReset'))by('paperGuiReset').onclick=()=>resetPaper('/admin/atlas/paper/reset',refreshPaperGui,Number(lastOraclePaper?.starting_balance)||500);
+ if(by('paperGuiFomoReset'))by('paperGuiFomoReset').onclick=()=>resetPaper('/admin/atlas/fomo-paper/reset',refreshPaperGui,Number(lastFomoPaper?.starting_balance)||500);
+ if(typeof document.addEventListener==='function'){
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&by('paperGui')?.dataset.open==='true')setPaperGuiOpen(false);});
+ }
 }
 function svgNode(name,attrs){
  const el=document.createElementNS('http://www.w3.org/2000/svg',name);
@@ -1384,9 +1681,10 @@ if(by('atlasBankroll')){
 if(by('replayClose'))by('replayClose').onclick=()=>{by('replayDrawer').hidden=true;};
 if(by('paperReset'))by('paperReset').onclick=()=>resetPaper('/admin/atlas/paper/reset',refreshScoreboard);
 if(by('fomoPaperReset'))by('fomoPaperReset').onclick=()=>resetPaper('/admin/atlas/fomo-paper/reset',refreshFomoPaper);
+bindPaperGui();
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stopScanner();if(full){stopFinance();stopFomo();}else refresh();}
- else if(!full){refresh();runScanner();refreshScoreboard();}
+ else if(!full){refresh();runScanner();refreshScoreboard();refreshFomoPaper();}
  else setTerminal(terminalView);
 });
 const BG_MODE_KEY='atlas_bg_mode';
@@ -1492,7 +1790,9 @@ const media=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:
 if(media?.matches){themeImg.dataset.animated='true';}
 runScanner();
 refreshScoreboard();
+refreshFomoPaper();
 scoreTimer=setInterval(refreshScoreboard,60000);
+paperGuiTimer=setInterval(refreshPaperGui,15000);
 refresh();
 `;
 
