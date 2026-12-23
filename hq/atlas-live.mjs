@@ -121,6 +121,56 @@ function radarSources(data,experimental){
     kelly:sanitizeKelly(data?.kelly??experimental?.kelly??(finite(data?.kelly_yes)!==null||finite(data?.kelly_no)!==null?{yes:data.kelly_yes,no:data.kelly_no}:null))
   };
 }
+const lockedCalls=new Set(['YES','NO','SIT_OUT']);
+const advisorActions=new Set(['ENTER_YES','ENTER_NO','WAIT','SIT_OUT']);
+const sitOutFlagNames=['chop_box','flat_open','thin_session','wide_spread','low_volume'];
+function sanitizeReason(value){
+  if(typeof value!=='string')return null;
+  if(/<\/?[a-z]/i.test(value))return null;
+  const cleaned=value.replace(/[^\w\s.,:%+\-\/()¢·<>]/g,'').replace(/\s+/g,' ').trim().slice(0,80);
+  return cleaned||null;
+}
+function sanitizeSitOutFlags(raw){
+  const flags={};
+  for(const key of sitOutFlagNames)flags[key]=raw?.[key]===true;
+  return flags;
+}
+function sanitizeMarketFlow(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))
+    return {yes_open_mid:null,yes_drift_cents:null,smart_money:null,spread_cents:null,volume:null};
+  const drift=finite(raw.yes_drift_cents), spread=finite(raw.spread_cents), volume=finite(raw.volume);
+  return {
+    yes_open_mid:finite(raw.yes_open_mid),
+    yes_drift_cents:drift,
+    smart_money:raw.smart_money==='YES'||raw.smart_money==='NO'?raw.smart_money:null,
+    spread_cents:spread!==null&&spread>=0?spread:null,
+    volume:volume!==null&&volume>=0?volume:null
+  };
+}
+export function sanitizeAdvisor(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+  if(!lockedCalls.has(raw.locked_call)||!advisorActions.has(raw.action))return null;
+  const lockedAt=finite(raw.locked_at_ms);
+  const hour=raw.session_utc_hour;
+  const reasons=[];
+  if(Array.isArray(raw.reasons)){
+    for(const item of raw.reasons){
+      const text=sanitizeReason(item);
+      if(text)reasons.push(text);
+      if(reasons.length===4)break;
+    }
+  }
+  return {
+    locked_call:raw.locked_call,
+    locked_at_ms:lockedAt!==null&&lockedAt>0?lockedAt:null,
+    action:raw.action,
+    reasons,
+    sit_out_flags:sanitizeSitOutFlags(raw.sit_out_flags),
+    market_flow:sanitizeMarketFlow(raw.market_flow),
+    session_utc_hour:Number.isInteger(hour)&&hour>=0&&hour<=23?hour:null,
+    open_move_pct:finite(raw.open_move_pct)
+  };
+}
 export function sanitizeAtlas(data,asset,now=Date.now()){
   const {index,experimental,market}=data??{};
   if(data?.schema!==1||data.mode!=='live'||data.asset!==asset||!fresh(data.observed_at_ms)||
@@ -161,7 +211,8 @@ export function sanitizeAtlas(data,asset,now=Date.now()){
     transport:data.transport==='rest'?'rest':'websocket',
     pre_reversal:radar.pre,bocpd:radar.bocpd,early_warning:radar.early||radar.pre?.early_warning===true,
     jump_share:radar.jump,lead_lag:radar.lead!==null&&Math.abs(radar.lead)<=30?radar.lead:null,
-    confirmed:radar.confirmed,ev:radar.ev,kelly:radar.kelly};
+    confirmed:radar.confirmed,ev:radar.ev,kelly:radar.kelly,
+    advisor:sanitizeAdvisor(data.advisor??experimental?.advisor)};
 }
 async function readJson(response){
   if(!/^application\/json\b/i.test(response.headers.get('Content-Type')??'')||!response.body)return null;
