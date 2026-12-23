@@ -88,12 +88,27 @@ function factorNumber(data,experimental,name,keys){
   }
   return null;
 }
+function confirmedReason(value){
+  if(typeof value!=='string')return null;
+  if(/<\/?[a-z]/i.test(value))return null;
+  const cleaned=value.replace(/[^\w\s.,:%+\-\/()¢·<>]/g,'').replace(/\s+/g,' ').trim().slice(0,80);
+  return cleaned||null;
+}
 function sanitizeConfirmed(raw){
   if(!raw||typeof raw!=='object')return null;
   const meta=unit(raw.meta_label), conformal=finite(raw.conformal_nonconformity);
   const aware=raw.reversal_aware===true?true:raw.reversal_aware===false?false:null;
-  if(meta===null&&conformal===null&&aware===null)return null;
-  return {meta_label:meta,conformal_nonconformity:conformal!==null&&conformal>=0&&conformal<=4?conformal:null,reversal_aware:aware};
+  // Backend confirmed_call uses status "eligible"|"abstain". eligible/confirmed/pass
+  // booleans are accepted when a future snapshot sends them directly.
+  const status=raw.status==='eligible'||raw.status==='abstain'?raw.status:null;
+  const eligible=raw.eligible===true||status==='eligible';
+  const confirmed=raw.confirmed===true;
+  const pass=raw.pass===true;
+  const pick=['YES','NO'].includes(raw.pick)?raw.pick:null;
+  const reason=confirmedReason(raw.reason);
+  if(meta===null&&conformal===null&&aware===null&&!status&&!eligible&&!confirmed&&!pass&&!pick&&!reason)return null;
+  return {meta_label:meta,conformal_nonconformity:conformal!==null&&conformal>=0&&conformal<=4?conformal:null,
+    reversal_aware:aware,status,eligible,confirmed,pass,pick,reason};
 }
 function sanitizeEdge(raw,yesKey,noKey){
   if(finite(raw)!==null)return {net:finite(raw)};
