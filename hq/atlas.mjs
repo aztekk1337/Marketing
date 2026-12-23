@@ -111,9 +111,10 @@ export const atlasRapPlaylist=[
   {id:'NLZRYQMLDW4',title:'DNA.',artist:'Kendrick Lamar'},
   {id:'l0U7SxXHkPY',title:'Life Is Good',artist:'Future'}
 ];
-export function atlasRapEmbedUrl(id){
+export function atlasRapEmbedUrl(id, origin){
   const safe=String(id||'').replace(/[^A-Za-z0-9_-]/g,'');
-  return 'https://www.youtube-nocookie.com/embed/'+safe+'?autoplay=1&mute=1&controls=0&loop=1&playlist='+safe+'&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1';
+  const host=typeof origin==='string'&&origin.indexOf('https://')===0?origin:'';
+  return 'https://www.youtube-nocookie.com/embed/'+safe+'?autoplay=1&mute=1&controls=0&loop=1&playlist='+safe+'&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&enablejsapi=1'+(host?'&origin='+encodeURIComponent(host):'');
 }
 export function pickAtlasRapVideo(playlist,avoidId,rand){
   const list=Array.isArray(playlist)?playlist.filter(v=>v&&typeof v.id==='string'&&v.id):[];
@@ -127,7 +128,7 @@ export function pickAtlasRapVideo(playlist,avoidId,rand){
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/lightweight-charts.js" defer></script><script src="/admin/atlas/atlas.js" defer></script></head>
-<body><div class="atlas-atmosphere" aria-hidden="true"><iframe id="bgVideo" class="atlas-bg-video" title="Muted rap music video background" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" aria-hidden="true" tabindex="-1"></iframe><div class="atlas-scrim"></div><img id="themeImage" alt="" hidden></div><main>
+<body><div class="atlas-atmosphere" aria-hidden="true"><iframe id="bgVideo" class="atlas-bg-video" title="Muted rap music video background" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" aria-hidden="true" tabindex="-1"></iframe><div class="atlas-scrim"></div><img id="themeImage" alt="" hidden></div><main>
 <header class="topbar" aria-label="Atlas command bar">
 <a class="brand" href="/admin/">Aztekk HQ</a>
 <div class="asset-pills" role="tablist" aria-label="Oracle assets">
@@ -338,8 +339,8 @@ const css = `
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--text)}
 .atlas-atmosphere{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 12% -10%,rgba(61,220,151,.08),transparent 42%),radial-gradient(ellipse at 90% 0%,rgba(142,182,255,.07),transparent 38%),var(--bg)}
-.atlas-atmosphere iframe.atlas-bg-video{position:fixed;top:50%;left:50%;min-width:100vw;min-height:100vh;width:177.78vh;height:56.25vw;border:0;pointer-events:none;transform:translate(-50%,-50%) scale(1.06)}
-.atlas-scrim{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(7,9,13,.22) 0%,rgba(7,9,13,.72) 62%,rgba(7,9,13,.9) 100%),rgba(7,9,13,.72)}
+.atlas-atmosphere iframe.atlas-bg-video{position:fixed;top:50%;left:50%;z-index:0;min-width:100vw;min-height:100vh;width:max(100vw,177.78vh);height:max(100vh,56.25vw);border:0;pointer-events:none;transform:translate(-50%,-50%) scale(1.06)}
+.atlas-scrim{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,rgba(7,9,13,.22) 0%,rgba(7,9,13,.48) 65%,rgba(7,9,13,.68) 100%)}
 .atlas-atmosphere img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;opacity:.16;filter:saturate(.7) contrast(1.05)}
 main{position:relative;z-index:1;max-width:1280px;margin:auto;padding:16px clamp(14px,3vw,28px) 32px}
 a{color:#B9CCFF;text-underline-offset:3px}a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
@@ -362,7 +363,7 @@ select{min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radi
 aside{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;color:#D5DEEA;line-height:1.5}
 .scan-strip{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0}
 .scan-strip article,.card,article{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:14px 16px;min-width:0}
-.card,.scan-strip article,aside,.replay-drawer,.appearance{background:rgba(17,20,25,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card,.scan-strip article,aside,.replay-drawer,.appearance{background:rgba(17,20,25,.70);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .scan-strip article{background:var(--card-2);display:grid;gap:8px;cursor:pointer;padding:12px 14px}
 .scan-strip h2{margin:0;font-size:.82rem;letter-spacing:.08em;color:var(--muted)}
 .scan-strip .scan-status,.scan-strip article>p:not(.scan-prob),.scan-strip button{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -1714,7 +1715,7 @@ function ensureBgFrame(){
  frame.id='bgVideo';
  frame.className='atlas-bg-video';
  frame.title='Muted rap music video background';
- frame.setAttribute('allow','autoplay; encrypted-media');
+ frame.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
  frame.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
  frame.setAttribute('aria-hidden','true');
  frame.tabIndex=-1;
@@ -1743,14 +1744,38 @@ function syncBgToggle(){
  btn.setAttribute('aria-pressed',String(on));
  btn.textContent=on?'BG: Video':'BG: Off';
 }
+function atlasEmbedOrigin(){
+ try{
+  const origin=globalThis.location&&globalThis.location.origin;
+  return typeof origin==='string'&&origin.indexOf('https://')===0?origin:'';
+ }catch{return '';}
+}
+function hideThemeImage(){
+ const img=by('themeImage');
+ if(!img)return;
+ img.hidden=true;
+}
+function loadThemeImage(bust){
+ const img=by('themeImage');
+ if(!img)return;
+ if(readBgMode()==='video'){
+  img.hidden=true;
+  return;
+ }
+ const next='/admin/atlas/background'+(bust?'?updated='+bust:'');
+ if(img.getAttribute('src')!==next)img.src=next;
+ else if(img.complete&&img.naturalWidth)img.hidden=false;
+}
 function mountBgVideo(shuffle){
  syncBgToggle();
  if(readBgMode()!=='video'){
   removeBgFrame();
   currentBgId='';
   showBgTrack(null);
+  loadThemeImage();
   return;
  }
+ hideThemeImage();
  const avoid=shuffle?(currentBgId||readLastBgId()):readLastBgId();
  const video=pickAtlasRapVideo(RAP_PLAYLIST,avoid);
  if(!video)return;
@@ -1759,9 +1784,12 @@ function mountBgVideo(shuffle){
  currentBgId=video.id;
  writeLastBgId(video.id);
  frame.hidden=false;
- frame.src=atlasRapEmbedUrl(video.id);
+ frame.src=atlasRapEmbedUrl(video.id,atlasEmbedOrigin());
  showBgTrack(video);
 }
+const themeImg=by('themeImage'),themeStatus=by('themeStatus');
+themeImg.onload=()=>{themeImg.hidden=readBgMode()==='video';};
+themeImg.onerror=()=>{themeImg.hidden=true;};
 if(by('bgShuffle'))by('bgShuffle').onclick=()=>{
  if(readBgMode()!=='video'){writeBgMode('video');}
  mountBgVideo(true);
@@ -1771,10 +1799,6 @@ if(by('bgToggle'))by('bgToggle').onclick=()=>{
  mountBgVideo(false);
 };
 mountBgVideo(false);
-const themeImg=by('themeImage'),themeStatus=by('themeStatus');
-themeImg.onload=()=>{themeImg.hidden=false;};
-themeImg.onerror=()=>{themeImg.hidden=true;};
-themeImg.src='/admin/atlas/background';
 by('themeFile').onchange=async()=>{
  const choice=by('themeFile').files?.[0];if(!choice)return;
  if(choice.size>768000){themeStatus.textContent='Choose an image under 750 KB.';return;}
@@ -1783,7 +1807,10 @@ by('themeFile').onchange=async()=>{
   const r=await fetch('/admin/atlas/background',{method:'PUT',signal:AbortSignal.timeout(12000),credentials:'same-origin',headers:{'Content-Type':choice.type},body:choice});
   if(r.status===401){location.assign('/admin/');return;}
   if(!r.ok){const info=await r.json().catch(()=>null);throw Error(info?.error||'Background could not be saved.');}
-  const imgType=(await r.json()).type;themeImg.dataset.animated=String(imgType!=='image/png');themeImg.src='/admin/atlas/background?updated='+Date.now();themeStatus.textContent='Background saved to private Atlas HQ.';
+  const imgType=(await r.json()).type;themeImg.dataset.animated=String(imgType!=='image/png');
+  if(readBgMode()==='video'){writeBgMode('off');mountBgVideo(false);}
+  loadThemeImage(Date.now());
+  themeStatus.textContent='Background saved to private Atlas HQ.';
  }catch(e){themeStatus.textContent=e?.message||'Background could not be saved.';}
 };
 const media=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');

@@ -178,7 +178,7 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  assert.match(html,/aria-label="Atlas terminal"/);
  assert.match(html,/Open old Atlas separately/);
  assert.match(html,/<iframe\b[^>]*id="bgVideo"/);
- assert.match(html,/allow="autoplay; encrypted-media"/);
+ assert.match(html,/allow="autoplay; encrypted-media; picture-in-picture"/);
  assert.match(html,/referrerpolicy="strict-origin-when-cross-origin"/);
  assert.doesNotMatch(html,/<iframe\b[^>]*streamlit/i);
  assert.match(html,/Open old Atlas separately/);
@@ -925,9 +925,13 @@ test('rap background playlist IDs stay embeddable and the mute loop URL never en
   ids.add(video.id);
   const url=atlasRapEmbedUrl(video.id);
   assert.equal(url.startsWith('https://www.youtube-nocookie.com/embed/'+video.id+'?'),true);
-  for(const flag of ['autoplay=1','mute=1','loop=1','controls=0','playlist='+video.id,'playsinline=1'])
+  for(const flag of ['autoplay=1','mute=1','loop=1','controls=0','playlist='+video.id,'playsinline=1','enablejsapi=1'])
    assert.equal(url.includes(flag),true,flag+' missing from '+url);
-  assert.doesNotMatch(url,/mute=0|unmute|autoplay=0/);
+  assert.doesNotMatch(url,/mute=0|unmute|autoplay=0|origin=/);
+  const withOrigin=atlasRapEmbedUrl(video.id,'https://aztekkdigital.com');
+  assert.equal(withOrigin.includes('enablejsapi=1'),true);
+  assert.equal(withOrigin.includes('origin='+encodeURIComponent('https://aztekkdigital.com')),true);
+  assert.doesNotMatch(atlasRapEmbedUrl(video.id,'http://localhost'),/origin=/);
  }
  assert.equal(ids.size,atlasRapPlaylist.length);
  const first=pickAtlasRapVideo(atlasRapPlaylist,'tvTRZJ-4EyI',()=>0);
@@ -991,8 +995,11 @@ test('jsdom Shuffle BG rotates the muted iframe and BG: Off removes it',async()=
   assert.match(src,/autoplay=1/);
   assert.match(src,/mute=1/);
   assert.match(src,/loop=1/);
+  assert.match(src,/playsinline=1/);
+  assert.match(src,/enablejsapi=1/);
+  assert.match(src,/origin=/);
   assert.doesNotMatch(src,/mute=0/);
-  assert.equal(frame.getAttribute('allow'),'autoplay; encrypted-media');
+  assert.equal(frame.getAttribute('allow'),'autoplay; encrypted-media; picture-in-picture');
   assert.equal(frame.getAttribute('aria-hidden'),'true');
   assert.equal(String(frame.getAttribute('tabindex')),'-1');
   const firstId=src.match(/embed\/([A-Za-z0-9_-]{11})/)[1];
@@ -1012,5 +1019,30 @@ test('jsdom Shuffle BG rotates the muted iframe and BG: Off removes it',async()=
   assert.equal(get('bgToggle').textContent,'BG: Video');
   assert.ok(window.document.getElementById('bgVideo'));
   assert.match(window.document.getElementById('bgVideo').getAttribute('src'),/mute=1/);
+ }finally{stop();}
+});
+
+test('jsdom keeps #themeImage hidden while BG: Video is active even if the wallpaper loads',async()=>{
+ const {window,get,stop}=await atlasDom(async()=>Response.json(liveTick()));
+ try{
+  await waitForText(get,'prob',/YES 21\.9%/);
+  const img=get('themeImage');
+  assert.equal(get('bgToggle').textContent,'BG: Video');
+  assert.equal(img.hidden,true);
+  assert.equal(img.getAttribute('src'),null);
+  img.src='/admin/atlas/background';
+  img.dispatchEvent(new window.Event('load'));
+  assert.equal(img.hidden,true);
+  get('bgToggle').onclick();
+  assert.equal(get('bgToggle').textContent,'BG: Off');
+  assert.equal(img.hidden,true);
+  assert.match(img.getAttribute('src')||img.src,/\/admin\/atlas\/background/);
+  img.dispatchEvent(new window.Event('load'));
+  assert.equal(img.hidden,false);
+  get('bgToggle').onclick();
+  assert.equal(get('bgToggle').textContent,'BG: Video');
+  assert.equal(img.hidden,true);
+  img.dispatchEvent(new window.Event('load'));
+  assert.equal(img.hidden,true);
  }finally{stop();}
 });

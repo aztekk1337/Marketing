@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chartPivots,chartPoints,serveAtlas,maxPlusEvAskCents,kalshiMarketUrl,tradeCallLabel,livePollDelay} from './atlas.mjs';
+import {chartPivots,chartPoints,serveAtlas,maxPlusEvAskCents,kalshiMarketUrl,tradeCallLabel,livePollDelay,atlasRapEmbedUrl} from './atlas.mjs';
 import {sanitizeAtlas} from './atlas-live.mjs';
 
 const chart=(...prices)=>prices.map((value,i)=>({value,time_ms:5000*i}));
@@ -67,9 +67,21 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(await serve(''),/id="bgToggle"/);
   assert.match(await serve(''),/Shuffle BG/);
   assert.match(await serve('atlas.css'),/atlas-bg-video/);
-  assert.match(await serve('atlas.css'),/backdrop-filter:blur\(14px\)/);
+  assert.match(await serve('atlas.css'),/width:max\(100vw,177\.78vh\)/);
+  assert.match(await serve('atlas.css'),/height:max\(100vh,56\.25vw\)/);
+  assert.match(await serve('atlas.css'),/min-width:100vw/);
+  assert.match(await serve('atlas.css'),/min-height:100vh/);
+  assert.match(await serve('atlas.css'),/backdrop-filter:blur\(12px\)/);
+  assert.match(await serve('atlas.css'),/rgba\(17,20,25,\.70\)/);
+  const css=await serve('atlas.css');
+  assert.match(css,/\.atlas-scrim\{[^}]*radial-gradient\(ellipse at center,rgba\(7,9,13,\.22\) 0%,rgba\(7,9,13,\.48\) 65%,rgba\(7,9,13,\.68\) 100%\)/);
+  assert.doesNotMatch(css,/\.atlas-scrim\{[^}]*rgba\(7,9,13,\.72\)/);
+  assert.doesNotMatch(css,/\.atlas-scrim\{[^}]*\),rgba\(7,9,13,\.72\)/);
   assert.match(js,/mute=1/);
+  assert.match(js,/enablejsapi=1/);
+  assert.match(js,/playsinline=1/);
   assert.match(js,/atlas_bg_mode/);
+  assert.match(js,/readBgMode\(\)==='video'/);
   assert.match(await serve(''),/MODEL PROBABILITY/);
   assert.match(await serve(''),/LIVE BIAS/);
   assert.doesNotMatch(await serve(''),/Experimental estimate|Not a confirmed call|Live lean · Experimental/);
@@ -125,6 +137,14 @@ test('a 5-second-old official tick stays fresh and an 11-second-old tick is stal
   const aged=sanitizeAtlas({...snap,index:{status:'fresh',source_ms:now-11000,value:45030,series:[{time_ms:now-11000,value:45030}]}},'BTC',now);
   assert.equal(aged.status,'waiting');
   assert.equal(aged.yes,null);
+});
+test('rap embed URL stays muted, inline, and JS-API ready with an optional https origin',()=>{
+  const url=atlasRapEmbedUrl('tvTRZJ-4EyI');
+  for(const flag of ['autoplay=1','mute=1','playsinline=1','loop=1','enablejsapi=1'])
+    assert.equal(url.includes(flag),true,flag+' missing from '+url);
+  assert.doesNotMatch(url,/origin=/);
+  const withOrigin=atlasRapEmbedUrl('tvTRZJ-4EyI','https://aztekkdigital.com');
+  assert.equal(withOrigin.includes('origin='+encodeURIComponent('https://aztekkdigital.com')),true);
 });
 test('livePollDelay never returns 0',()=>{
   assert.equal(livePollDelay(),1000);
