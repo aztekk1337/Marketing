@@ -6,7 +6,7 @@ import {atlasBackground} from './atlas-background.mjs';
 import { handle } from './worker.mjs';
 import { JSDOM } from 'jsdom';
 import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan,sanitizeDiagnostics,sanitizeAdvisor,kalshiFee,kalshiNetEv,cappedQuarterKelly } from './atlas-live.mjs';
-import { serveAtlas, confirmationPassed, tradeCallLabel, maxPlusEvAskCents, clampBankrollUsd, suggestedTicketSize, kalshiMarketUrl, atlasRapPlaylist, atlasRapEmbedUrl, pickAtlasRapVideo } from './atlas.mjs';
+import { serveAtlas, confirmationPassed, tradeCallLabel, maxPlusEvAskCents, clampBankrollUsd, suggestedTicketSize, kalshiMarketUrl, livePollDelay, atlasRapPlaylist, atlasRapEmbedUrl, pickAtlasRapVideo } from './atlas.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -139,8 +139,19 @@ test('live proxy allowlists HTTPS and discards stale values', async()=>{
     market:{asset:"BTC",ticker:"KXBTC15M-FIXTURE",target:"45000",open:new Date(now-300000).toISOString(),close:new Date(now+600000).toISOString()},experimental:{yes:.62},
     index:{status:"fresh",source_ms:now-1500,value:45030,series:[{time_ms:now-1500,value:45030}]}};
   assert.equal(sanitizeAtlas(snap,"BTC",now).yes,.62);
-  const stale={...snap,index:{...snap.index,source_ms:now-3501}};
-  assert.equal(sanitizeAtlas(stale,"BTC",now).yes,null);
+  const five=sanitizeAtlas({...snap,observed_at_ms:now-5000,index:{status:"fresh",source_ms:now-5000,value:45030,series:[{time_ms:now-5000,value:45030}]}},"BTC",now);
+  assert.equal(five.status,"fresh");
+  assert.equal(five.yes,.62);
+  assert.ok(five.valid_for_ms>0);
+  const stale={...snap,observed_at_ms:now-11000,index:{status:"fresh",source_ms:now-11000,value:45030,series:[{time_ms:now-11000,value:45030}]}};
+  assert.equal(sanitizeAtlas(stale,"BTC",now),null);
+  const aged=sanitizeAtlas({...snap,index:{status:"fresh",source_ms:now-11000,value:45030,series:[{time_ms:now-11000,value:45030}]}},"BTC",now);
+  assert.equal(aged.status,"waiting");
+  assert.equal(aged.yes,null);
+  assert.equal(aged.valid_for_ms,0);
+  const skewed=sanitizeAtlas({...snap,observed_at_ms:now+1500,index:{status:"fresh",source_ms:now+1500,value:45030,series:[{time_ms:now+1500,value:45030}]}},"BTC",now);
+  assert.equal(skewed.status,"fresh");
+  assert.equal(sanitizeAtlas({...snap,index:{status:"fresh",source_ms:now+2001,value:45030,series:[{time_ms:now+2001,value:45030}]}},"BTC",now).status,"waiting");
   const url=new URL("https://aztekkdigital.com/admin/atlas/live?asset=BTC");
   const mocked=async(target,init)=>{
     assert.equal(target,origin+"/v1/oracle?asset=BTC");
@@ -767,6 +778,37 @@ test('jsdom trade ticket renders CONFIRMED YES, WAIT, and per-asset Kalshi links
   assert.equal(get('kalshiLink').getAttribute('href'),'https://kalshi.com/markets/kxxrp15m');
   await new Promise(r=>setTimeout(r,40));
  }finally{stop();}
+});
+
+test('livePollDelay never returns 0 and keeps a minimum interval',()=>{
+  assert.equal(livePollDelay(false,0),1000);
+  assert.equal(livePollDelay(false,Date.now()),1000);
+  assert.equal(livePollDelay(true,Date.now()),1500);
+  assert.equal(livePollDelay(true,0),4000);
+  for(const args of [[false,0],[false,1],[true,0],[true,1],[true,Date.now()]])
+    assert.ok(livePollDelay(...args)>=1000);
+  assert.doesNotMatch(awaitedJs,/left<=0\)return 0/);
+  assert.match(awaitedJs,/function livePollDelay\(held=false,stamp=0\)/);
+  assert.match(awaitedJs,/livePollDelay\(held,stamp\)/);
+});
+
+test('jsdom keeps a 5-second-old official tick LIVE and does not flash DELAYED after a slow poll',async()=>{
+  const {get,stop}=await atlasDom(async()=>{
+    await new Promise(r=>setTimeout(r,400));
+    const now=Date.now();
+    return Response.json(liveTick({
+      source_ms:now-5000,valid_for_ms:200,yes:0.219,lean:'NO',
+      series:[{time_ms:now-5000,value:47416.14}]
+    }));
+  });
+  try{
+    await waitForText(get,'status',/LIVE/);
+    assert.notEqual(get('status').textContent,'DELAYED');
+    assert.match(get('prob').textContent,/YES 21\.9%/);
+    await new Promise(r=>setTimeout(r,500));
+    assert.match(get('status').textContent,/LIVE/);
+    assert.notEqual(get('status').textContent,'DELAYED');
+  }finally{stop();}
 });
 
 test('live Oracle UI copy has no experimental estimate framing',async()=>{
