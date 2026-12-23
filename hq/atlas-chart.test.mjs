@@ -26,6 +26,10 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.doesNotMatch(js,/setTimeout\(runScanner,2200\)/);
   assert.match(js,/function livePollDelay/);
   assert.match(js,/function expireLive/);
+  assert.match(js,/function holdReading/);
+  assert.match(await serve(''),/Pre-reversal Radar/);
+  assert.match(await serve(''),/id="earlyWarn"/);
+  assert.match(await serve('atlas.css'),/\.held/);
 });
 test('Lightweight Charts points keep the latest tick in each second and break gaps over 3s',()=>{
   const now=1_700_000_000_000;
