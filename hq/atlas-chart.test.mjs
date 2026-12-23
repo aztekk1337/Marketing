@@ -43,6 +43,13 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(await serve(''),/id="ticketAsk"/);
   assert.match(await serve(''),/id="atlasBankroll"/);
   assert.match(await serve(''),/id="kalshiLink"/);
+  assert.match(await serve(''),/id="bgShuffle"/);
+  assert.match(await serve(''),/id="bgToggle"/);
+  assert.match(await serve(''),/Shuffle BG/);
+  assert.match(await serve('atlas.css'),/atlas-bg-video/);
+  assert.match(await serve('atlas.css'),/backdrop-filter:blur\(14px\)/);
+  assert.match(js,/mute=1/);
+  assert.match(js,/atlas_bg_mode/);
   assert.match(await serve(''),/MODEL PROBABILITY/);
   assert.match(await serve(''),/LIVE BIAS/);
   assert.doesNotMatch(await serve(''),/Experimental estimate|Not a confirmed call|Live lean · Experimental/);
