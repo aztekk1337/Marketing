@@ -28,6 +28,6 @@
     "ATLAS_HQ_BACKEND_ORIGIN": "https://aztekk-atlas-hq-engine.onrender.com"
   },
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    "crons": ["*/1 * * * *"]
   }
 }

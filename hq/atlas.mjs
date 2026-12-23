@@ -258,6 +258,7 @@ const html = `<!doctype html>
 </button>
 <div id="paperGuiPanel" class="paper-gui-panel" hidden>
 <div class="paper-gui-head"><p class="eyebrow">$0 SIM · PAPER TRADER</p><span id="paperGuiStatus" class="tag">AUTO ON</span></div>
+<p id="paperGuiBg" class="intro" role="status">BG runner · waiting</p>
 <div class="paper-gui-tabs" role="tablist" aria-label="Paper desks">
 <button type="button" id="paperGuiTabOracle" class="paper-gui-tab" aria-pressed="true">Oracle 15m</button>
 <button type="button" id="paperGuiTabFomo" class="paper-gui-tab" aria-pressed="false">FOMO Sol</button>
@@ -805,6 +806,7 @@ function paintScoreboard(data){
   latest.hidden=!data?.latest_replay;
   latest.onclick=()=>openReplay(data.latest_replay);
  }
+ if(data?.background)lastBackground=data.background;
  paintPaper(data?.paper);
  lastOracleBrain=data?.brain||lastOracleBrain;
  paintPaperGui();
@@ -822,7 +824,7 @@ function paintPaper(paper){
  by('paperPnl').textContent=(Number.isFinite(pnl)?((pnl>=0?'+':'')+dollars.format(pnl)):'$0.00')+' · '+(Number.isFinite(roi)?(100*roi).toFixed(1)+'%':'0%');
  by('paperDrawdown').textContent=moneyUsd(Number.isFinite(dd)?dd:0);
  by('paperTrades').textContent=String(Number(paper?.open_trades)||0)+' / '+String(Number(paper?.trades)||0);
- by('paperState').textContent=Number.isFinite(start)?'Virtual bankroll '+dollars.format(start)+' · paper fills only':'Quarter-Kelly paper fills lock with ENTER calls. No real-money execution.';
+ by('paperState').textContent=(Number.isFinite(start)?'Virtual bankroll '+dollars.format(start)+' · paper fills only':'Quarter-Kelly paper fills lock with ENTER calls. No real-money execution.')+' · '+bgRunnerLabel(lastBackground);
  const list=by('paperRecent');
  if(!list){paintPaperGui();return;}
  list.replaceChildren();
@@ -850,7 +852,7 @@ function paintFomoPaper(data){
  by('fomoPaperPnl').textContent=Number.isFinite(pnl)?((pnl>=0?'+':'')+dollars.format(pnl)):'$0.00';
  const open=data?.open_positions||[];
  by('fomoPaperOpenCount').textContent=String(open.length);
- by('fomoPaperState').textContent=open.length?open.length+' open paper position'+(open.length===1?'':'s')+' · safety-gated entries':'Virtual cash starts at $500. Entries wait for the token safety gate.';
+ by('fomoPaperState').textContent=(open.length?open.length+' open paper position'+(open.length===1?'':'s')+' · safety-gated entries':'Virtual cash starts at $500. Entries wait for the token safety gate.')+' · '+bgRunnerLabel(data?.background||lastBackground);
  const fill=(id,rows,empty,render)=>{
   const list=by(id);if(!list)return;
   list.replaceChildren();
@@ -877,6 +879,7 @@ function paintFomoPaper(data){
   row.textContent=(item.symbol||'TOKEN')+' · '+(item.reason||'REJECTED');
  });
  lastFomoPaper=data||lastFomoPaper;
+ if(data?.background)lastBackground=data.background;
  paintPaperGui();
 }
 async function refreshFomoPaper(){
@@ -896,7 +899,16 @@ async function resetPaper(path,refresh,starting){
  }catch{}
 }
 const PAPER_GUI_KEY='atlas_paper_gui_open';
-let lastOraclePaper=null,lastFomoPaper=null,lastOracleBrain=null,paperGuiDesk='oracle',paperGuiTimer=null;
+let lastOraclePaper=null,lastFomoPaper=null,lastOracleBrain=null,lastBackground=null,paperGuiDesk='oracle',paperGuiTimer=null;
+function bgRunnerLabel(bg){
+ const at=Number(bg?.last_run_ms);
+ if(!Number.isFinite(at)||at<=0)return 'BG runner · waiting';
+ const ago=Math.max(0,Date.now()-at);
+ const mins=Math.max(1,Math.round(ago/60000));
+ const when=ago<45000?'just now':mins===1?'1m ago':mins+'m ago';
+ const state=bg?.ok===false?'error':ago>5*60000?'stale':'active';
+ return 'BG runner · '+state+' · '+when;
+}
 function paperGuiMobile(){
  try{
   if(typeof window!=='undefined'&&Number.isFinite(window.innerWidth)&&window.innerWidth>0)return window.innerWidth<=720;
@@ -979,6 +991,7 @@ function paintPaperGui(){
   by('paperGuiPnl').dataset.tone=paperTone(Number.isFinite(pnl)?pnl:0);
  }
  if(by('paperGuiStatus'))by('paperGuiStatus').textContent=enabled?'AUTO ON':'PAUSED';
+ if(by('paperGuiBg'))by('paperGuiBg').textContent=bgRunnerLabel(lastBackground);
  if(by('paperGuiStatBalance'))by('paperGuiStatBalance').textContent=moneyUsd(Number.isFinite(balance)?balance:500);
  if(by('paperGuiStatPnl')){
   const roiText=Number.isFinite(roi)?(100*roi).toFixed(1)+'%':'0%';
