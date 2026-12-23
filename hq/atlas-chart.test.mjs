@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chartPivots,serveAtlas} from './atlas.mjs';
+import {chartPivots,chartPoints,serveAtlas} from './atlas.mjs';
 
 const chart=(...prices)=>prices.map((value,i)=>({value,time_ms:5000*i}));
 test('nearest confirmed high and low bracket the last sample',()=>{
@@ -18,4 +18,39 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   const js=await serve('atlas.js');
   assert.match(js,/for\(const id of \['range','levels'\]\).*if\(lastChart\)draw\(lastChart\)/);
   assert.match(js,/by\('levelTools'\).hidden=s.mode!=='live'\|\|!!s.spot/);
+  assert.match(js,/LightweightCharts/);
+  assert.match(js,/createChart/);
+  assert.match(js,/AreaSeries/);
+  assert.doesNotMatch(js,/createElementNS/);
+  assert.match(js,/c\.timer=setTimeout\(\(\)=>refreshMarket\(asset\),1000\)/);
+  assert.doesNotMatch(js,/setTimeout\(runScanner,2200\)/);
+  assert.match(js,/function livePollDelay/);
+  assert.match(js,/function expireLive/);
+});
+test('Lightweight Charts points keep the latest tick in each second and break gaps over 3s',()=>{
+  const now=1_700_000_000_000;
+  const live=chartPoints([
+    {time_ms:now,value:100},
+    {time_ms:now+400,value:101},
+    {time_ms:now+4500,value:102}
+  ],true,false,60,now+4500);
+  assert.deepEqual(live.points,[
+    {time:Math.floor((now+400)/1000),value:101},
+    {time:Math.floor((now+400)/1000)+1},
+    {time:Math.floor((now+4500)/1000),value:102}
+  ]);
+  const sample=chartPoints([{value:1},{value:2},{value:3}],false,false,2,now);
+  assert.equal(sample.values.length,2);
+  assert.equal(sample.points.length,2);
+  assert.equal(sample.points[1].time,sample.points[0].time+1);
+});
+test('vendored Lightweight Charts stays on the private Atlas origin',async()=>{
+  const url=new URL('https://atlas.example/admin/atlas/lightweight-charts.js');
+  const body=await serveAtlas(new Request(url),url,{}).text();
+  assert.match(body,/TradingView Lightweight Charts/);
+  assert.match(body,/Apache License 2.0/);
+  assert.match(body,/LightweightCharts/);
+  const html=await serveAtlas(new Request('https://atlas.example/admin/atlas/'),new URL('https://atlas.example/admin/atlas/'),{}).text();
+  assert.match(html,/\/admin\/atlas\/lightweight-charts\.js/);
+  assert.doesNotMatch(html,/unpkg|cdn\.jsdelivr|s3\.tradingview|tradingview\.com\/widget/);
 });

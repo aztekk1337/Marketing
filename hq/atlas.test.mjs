@@ -24,7 +24,7 @@ test('unlisted page, JS, CSS and data do not render without a session',async()=>
     assert.equal(result.headers.get('location'),'/admin/');
     assert.equal(await result.text(),'');
   }
-  for(const route of ['atlas.css','atlas.js','snapshot','not-found']){
+  for(const route of ['atlas.css','atlas.js','lightweight-charts.js','snapshot','not-found']){
     const result=await req('/admin/atlas/'+route,{signed:false});
     assert.equal(result.status,401);
     assert.ok(result.headers.get('cache-control').includes('no-store'));
@@ -37,6 +37,11 @@ test('signed-in preview assets and samples; stale scenario has no forecast',asyn
   result=await req('/admin/atlas/atlas.js');
   assert.match(result.headers.get('content-type'),/javascript/);
   assert.doesNotThrow(()=>new Script(awaitedJs));
+  result=await req('/admin/atlas/lightweight-charts.js');
+  assert.match(result.headers.get('content-type'),/javascript/);
+  assert.match(await result.text(),/TradingView Lightweight Charts/);
+  assert.equal((await req('/admin/atlas/lightweight-charts.js',{host:'other.example'})).status,404);
+  assert.equal(await (await req('/admin/atlas/lightweight-charts.js',{method:'HEAD'})).text(),'');
   for(const mode of ['socket','rest','stale']){
     const body=await (await req('/admin/atlas/snapshot?scenario='+mode)).json();
     assert.equal(body.mode,'preview');
@@ -81,6 +86,44 @@ test('browser controls update the chart, range, fallback label and stale estimat
   assert.equal(get('prob').textContent,'—');
   assert.match(get('movement').textContent,/held/);
 });
+test('live Oracle refresh does not blank the estimate during the normal poll gap',async()=>{
+  const cells=new Map();
+  const mock=()=>({textContent:'',style:{},dataset:{},value:'',hidden:false,checked:true,attrs:{},children:[],classList:{toggle(){}},firstElementChild:{lastChild:{}},lastElementChild:{lastChild:{}},
+    setAttribute(k,v){this.attrs[k]=v;},append(...children){this.children.push(...children);},
+    replaceChildren(...children){this.children=children;},addEventListener(event,cb){this[event]=cb;}});
+  const doc={hidden:false,addEventListener(){},getElementById(id){if(!cells.has(id))cells.set(id,mock());return cells.get(id);},createElement:mock,createElementNS:mock};
+  const get=doc.getElementById.bind(doc);
+  get('scenario').value='live';get('range').value='60';
+  let reads=0;
+  const context={document:doc,AbortController,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},performance,
+    fetch:async path=>{
+      if(String(path).includes('/live?')){
+        reads++;
+        if(reads>1)await new Promise(r=>setTimeout(r,250));
+        const now=Date.now();
+        return Response.json({mode:'live',status:'fresh',asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:47555.94,value:47416.14,
+          source_ms:now,valid_for_ms:700,remaining:532000,yes:0.219,lean:'NO',transport:'websocket',
+          series:[{time_ms:now,value:47416.14}],book:{},leviathan:null});
+      }
+      return req(path);
+    },location:{assign(){assert.fail('session should be present');}}};
+  await new Script(awaitedJs).runInNewContext(context);
+  get('scenario').value='live';
+  await get('scenario').change();
+  assert.equal(get('prob').textContent,'YES 21.9% · NO 78.1%');
+  assert.equal(get('lean').textContent,'NO');
+  await new Promise(r=>setTimeout(r,850));
+  assert.equal(get('prob').textContent,'YES 21.9% · NO 78.1%','estimate should stay visible while the next read is in flight');
+  assert.notEqual(get('reason').textContent,'Waiting for another fresh tick.');
+  assert.doesNotMatch(get('movement').textContent,/Forecast paused/);
+  await new Promise(r=>setTimeout(r,400));
+  assert.ok(reads>=2);
+  assert.equal(get('prob').textContent,'YES 21.9% · NO 78.1%');
+  assert.match(awaitedJs,/livePollDelay/);
+  assert.match(awaitedJs,/expireLive/);
+  doc.hidden=true;
+  await new Script('refresh()').runInNewContext(context);
+});
 
 test('live proxy allowlists HTTPS and discards stale values', async()=>{
   const origin="https://aztekk-fixture.onrender.com";
@@ -122,7 +165,11 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  assert.match(html,/aria-label="Atlas terminal"/);
  assert.match(html,/Open old Atlas separately/);
  assert.doesNotMatch(html,/<iframe\b/i);
+ assert.match(html,/lightweight-charts\.js/);
+ assert.match(html,/Charting by TradingView Lightweight Charts/);
  assert.match(page.headers.get('content-security-policy'),/frame-src 'none'/);
+ assert.match(page.headers.get('content-security-policy'),/script-src 'self'/);
+ assert.doesNotMatch(page.headers.get('content-security-policy'),/unsafe-inline|tradingview|unpkg|cdn/);
  const js=await (await req('/admin/atlas/atlas.js')).text();
  assert.doesNotThrow(()=>new Script(js));
  assert.doesNotMatch(js,/streamlit\.app|createElement\('iframe'\)/);
@@ -131,27 +178,114 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  assert.match(js,/fetch\('\/admin\/atlas\/live\?asset='\+asset/);
 });
 
-test('scanner flags stale rows and opens the correct native chart',async()=>{
- const calls=[], nodes=new Map(), timers=[];
+function scannerHarness({fetchLive,timers}={}){
+ const calls=[], nodes=new Map();
  const mock=()=>({textContent:'',style:{},dataset:{},value:'',hidden:false,attrs:{},children:[],classList:{toggle(){}},firstElementChild:{lastChild:{}},lastElementChild:{lastChild:{}},
  setAttribute(k,v){this.attrs[k]=v;},append(...a){this.children.push(...a);},replaceChildren(...a){this.children=a;},addEventListener(){}});
  const get=id=>{if(!nodes.has(id))nodes.set(id,mock());return nodes.get(id);};
- const document={addEventListener(){},getElementById:get,createElement:mock,createElementNS:mock};
+ const document={hidden:false,addEventListener(){},getElementById:get,createElement:mock,createElementNS:mock};
  get('scenario').value='socket';get('range').value='60';
- const context={document,AbortController,performance,setInterval:()=>0,clearInterval(){},setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},
- fetch:async path=>{calls.push(path);if(path.includes('/live?')){
- const asset=path.split('asset=')[1];
- return Response.json({asset,value:45100,source_ms:Date.now(),valid_for_ms:asset==='BTC'?2500:0,status:asset==='BTC'?'fresh':'waiting'});
- }return req(path);},location:{assign(){assert.fail('session required');}}};
+ const context={document,AbortController,performance,setInterval:()=>0,clearInterval(){},
+ setTimeout:timers?.setTimeout??setTimeout,clearTimeout:timers?.clearTimeout??clearTimeout,
+ fetch:async (path,init)=>{calls.push(path);if(String(path).includes('/live?'))return fetchLive(path,init);return req(path);},
+ location:{assign(){assert.fail('session required');}}};
+ return {calls,get,document,context,liveCalls:()=>calls.filter(x=>String(x).includes('/live?'))};
+}
+async function waitFor(check,ms=1500){
+ const start=Date.now();
+ while(Date.now()-start<ms){if(check())return;await new Promise(r=>setTimeout(r,15));}
+ assert.fail('timed out waiting for scanner state');
+}
+test('scanner flags stale rows and opens the correct native chart',async()=>{
+ const timers=[];
+ const {calls,get,context,liveCalls}=scannerHarness({
+  timers:{setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){}},
+  fetchLive:async path=>{
+   const asset=path.split('asset=')[1];
+   return Response.json({asset,value:45100,source_ms:Date.now(),valid_for_ms:asset==='BTC'?2500:0,status:asset==='BTC'?'fresh':'waiting'});
+  }
+ });
  await new Script(awaitedJs).runInNewContext(context);
  await new Script('full=true; runScanner()').runInNewContext(context);
- assert.deepEqual(calls.filter(x=>x.includes('/live?')).map(x=>x.split('=')[1]),['BTC','ETH','SOL','XRP']);
+ await waitFor(()=>liveCalls().length===4&&/^LIVE/.test(get('scanner').children[0].children[2].textContent));
+ assert.deepEqual(liveCalls().map(x=>x.split('=')[1]),['BTC','ETH','SOL','XRP']);
  assert.match(get('scanner').children[0].children[2].textContent,/^LIVE/);
  assert.match(get('scanner').children[1].children[2].textContent,/Waiting/);
  get('scanner').children[2].children[4].onclick();
  assert.equal(get('scenario').value,'sol');
  assert.equal(get('quick').attrs['aria-pressed'],'true');
  assert.match(get('scanner').children[0].children[2].textContent,/Delayed/);
+ assert.doesNotMatch(awaitedJs,/setTimeout\(runScanner,2200\)/);
+ assert.doesNotMatch(awaitedJs,/Promise\.all\(Object\.entries\(scanCards\)/);
+ assert.match(awaitedJs,/c\.timer=setTimeout\(\(\)=>refreshMarket\(asset\),1000\)/);
+});
+test('each Oracle market refreshes on its own loop without waiting for slower markets',async()=>{
+ let releaseEth;
+ const ethGate=new Promise(resolve=>{releaseEth=resolve;});
+ const counts={BTC:0,ETH:0,SOL:0,XRP:0};
+ const {get,context,liveCalls}=scannerHarness({
+  fetchLive:async path=>{
+   const asset=path.split('asset=')[1];
+   counts[asset]++;
+   if(asset==='ETH'&&counts.ETH===1)await ethGate;
+   return Response.json({asset,value:45100,source_ms:Date.now(),valid_for_ms:2500,status:'fresh',ticker:'KX'+asset+'15M-FIXTURE'});
+  }
+ });
+ await new Script(awaitedJs).runInNewContext(context);
+ await new Script('full=true; runScanner()').runInNewContext(context);
+ await waitFor(()=>counts.BTC>=1&&counts.SOL>=1&&counts.XRP>=1&&/^LIVE/.test(get('scanner').children[0].children[2].textContent));
+ assert.equal(counts.ETH,1);
+ await waitFor(()=>counts.BTC>=2,2200);
+ assert.ok(counts.BTC>=2,'BTC should refresh again while ETH is still in flight');
+ assert.equal(counts.ETH,1);
+ assert.match(get('scanner').children[0].children[2].textContent,/^LIVE/);
+ releaseEth();
+ await waitFor(()=>counts.ETH>=1&&/^LIVE/.test(get('scanner').children[1].children[2].textContent));
+ await new Script('stopScanner()').runInNewContext(context);
+ const afterStop=liveCalls().length;
+ await new Promise(r=>setTimeout(r,1100));
+ assert.equal(liveCalls().length,afterStop);
+});
+test('scanner stop, hidden tab and view switch abort in-flight market reads',async()=>{
+ const pending=[];
+ const {document,get,context,liveCalls}=scannerHarness({
+  fetchLive:(path,init)=>new Promise((resolve,reject)=>{
+   const abort=()=>reject(Object.assign(new Error('aborted'),{name:'AbortError'}));
+   if(init?.signal?.aborted)return abort();
+   init?.signal?.addEventListener('abort',abort,{once:true});
+   pending.push({path,resolve,signal:init?.signal});
+  })
+ });
+ await new Script(awaitedJs).runInNewContext(context);
+ await new Script('full=true; runScanner()').runInNewContext(context);
+ await waitFor(()=>liveCalls().length===4&&pending.length===4);
+ await new Script('stopScanner()').runInNewContext(context);
+ assert.ok(pending.every(p=>p.signal.aborted));
+ assert.match(get('scanner').children[0].children[2].textContent,/Waiting|Delayed/);
+ const stopped=liveCalls().length;
+ await new Promise(r=>setTimeout(r,1100));
+ assert.equal(liveCalls().length,stopped);
+
+ pending.length=0;
+ await new Script('runScanner()').runInNewContext(context);
+ await waitFor(()=>pending.length===4);
+ document.hidden=true;
+ await new Script('stopScanner()').runInNewContext(context);
+ assert.ok(pending.every(p=>p.signal.aborted));
+ const hidden=liveCalls().length;
+ await new Promise(r=>setTimeout(r,1100));
+ assert.equal(liveCalls().length,hidden);
+
+ document.hidden=false;
+ pending.length=0;
+ await new Script('runScanner()').runInNewContext(context);
+ await waitFor(()=>pending.length===4);
+ await new Script("setTerminal('finance')").runInNewContext(context);
+ assert.ok(pending.every(p=>p.signal.aborted));
+ const switched=liveCalls().length;
+ await new Promise(r=>setTimeout(r,1100));
+ assert.equal(liveCalls().length,switched);
+ await new Script('stopFinance()').runInNewContext(context);
 });
 
 test('private modules and wallpaper are not accessible while signed out',async()=>{
