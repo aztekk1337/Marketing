@@ -180,7 +180,7 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  assert.match(html,/aria-label="Atlas terminal"/);
  assert.match(html,/Open old Atlas separately/);
  assert.match(html,/<video\b[^>]*id="bgVideo"/);
- assert.match(html,/autoplay muted loop playsinline preload="auto"/);
+ assert.match(html,/autoplay muted loop playsinline preload="metadata"/);
  assert.match(html,/<source src="\/media\/atlas-bg\.mp4" type="video\/mp4">/);
  assert.doesNotMatch(html,/<iframe\b/);
  assert.match(html,/name="referrer" content="strict-origin-when-cross-origin"/);

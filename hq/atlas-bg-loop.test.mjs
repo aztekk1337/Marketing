@@ -75,7 +75,7 @@ test('native background markup is a muted looping MP4 with no YouTube iframe API
   const css=await (await req('/admin/atlas/atlas.css')).text();
   const page=await req('/admin/atlas/');
   assert.equal(atlasBgVideoSrc,'/media/atlas-bg.mp4');
-  assert.match(html,/<video id="bgVideo" class="atlas-bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"><source src="\/media\/atlas-bg\.mp4" type="video\/mp4"><\/video>/);
+  assert.match(html,/<video id="bgVideo" class="atlas-bg-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"><source src="\/media\/atlas-bg\.mp4" type="video\/mp4"><\/video>/);
   assert.doesNotMatch(html,/<iframe\b|youtube|Shuffle BG|id="bgShuffle"|id="bgTrack"/);
   assert.doesNotMatch(js,/youtube|iframe_api|enablejsapi|postMessage|playVideo|RAP_PLAYLIST/);
   assert.match(js,/function kickAtlasBgPlayback/);
