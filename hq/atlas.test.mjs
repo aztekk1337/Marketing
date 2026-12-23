@@ -291,7 +291,7 @@ test('scanner stop, hidden tab and view switch abort in-flight market reads',asy
 });
 
 test('private modules and wallpaper are not accessible while signed out',async()=>{
- for(const path of ['finance','fomo','background'])assert.equal((await req('/admin/atlas/'+path,{signed:false})).status,401);
+ for(const path of ['finance','fomo','background','fomo-paper.json','paper/reset','fomo-paper/reset'])assert.equal((await req('/admin/atlas/'+path,{signed:false})).status,401);
  for(const path of ['finance','fomo'])assert.equal((await req('/admin/atlas/'+path,{method:'POST'})).status,405);
 });
 test('Finance and FOMO proxy suppress stale data and drop unrecognized fields',()=>{
@@ -528,7 +528,8 @@ async function atlasDom(fetchLive,fetchScoreboard){
   if(String(path).includes('/live?'))return fetchLive(path,init);
   if(String(path).includes('/spot'))return Response.json({price:45000,time:Date.now(),ttl:15000});
   if(String(path).includes('/background'))return new Response(null,{status:404});
-  if(String(path).includes('/scoreboard.json'))return fetchScoreboard?fetchScoreboard(path):Response.json({resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null});
+  if(String(path).includes('/scoreboard.json'))return fetchScoreboard?fetchScoreboard(path):Response.json({resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null,paper:{starting_balance:500,balance:500,total_pnl:0,roi:0,max_drawdown:0,trades:0,wins:0,losses:0,open_trades:0,recent_trades:[]}});
+  if(String(path).includes('/fomo-paper.json'))return Response.json({starting_balance:500,cash:500,equity:500,total_pnl:0,open_positions:[],closed_trades:[],rejections:[]});
   return req(String(path).startsWith('http')?new URL(path).pathname+new URL(path).search:path);
  };
  window.AbortController=AbortController;

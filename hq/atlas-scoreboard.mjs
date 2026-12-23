@@ -14,7 +14,12 @@ const TABLE_SQL=`CREATE TABLE IF NOT EXISTS atlas_cycle_outcomes (
   call_ev REAL,
   replay_points TEXT
 )`;
-const EXTRA_COLUMNS=['target_price REAL','call_ask REAL','call_ev REAL','replay_points TEXT'];
+const PAPER_ACCOUNT_SQL=`CREATE TABLE IF NOT EXISTS atlas_paper_account (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  starting_balance REAL DEFAULT 500,
+  reset_at_ms INTEGER
+)`;
+const EXTRA_COLUMNS=['target_price REAL','call_ask REAL','call_ev REAL','replay_points TEXT','paper_stake REAL','paper_contracts INTEGER','paper_fee REAL','paper_pnl REAL'];
 const lockedCalls=new Set(['YES','NO','SIT_OUT']);
 const enterActions=new Set(['ENTER_YES','ENTER_NO']);
 const tickerOk=/^KX[A-Z0-9-]{4,90}$/;
@@ -23,9 +28,60 @@ const kalshiMarket='https://api.elections.kalshi.com/trade-api/v2/markets/';
 const ready=new WeakSet();
 const REPLAY_GAP_MS=15000;
 const REPLAY_MAX=60;
+const PAPER_START=500;
+const PAPER_MIN=50;
+const PAPER_MAX=100000;
 let lastLazyResolve=0;
 
 export function resetScoreboardThrottle(){lastLazyResolve=0;}
+
+export function kalshiPaperFee(price){
+  if(!Number.isFinite(price)||price<=0||price>=1)return null;
+  return Math.ceil(0.07*price*(1-price)*100)/100;
+}
+
+export function cappedQuarterKelly(fair,ask){
+  const fee=kalshiPaperFee(ask);
+  if(fee===null||!Number.isFinite(fair)||fair<0||fair>1)return null;
+  const cost=ask+fee;
+  if(!(cost>0&&cost<1))return 0;
+  const edge=fair-cost;
+  if(!(edge>0))return 0;
+  return Math.min(0.05,(edge/(1-cost))/4);
+}
+
+export function clampPaperStart(value){
+  const n=Number(value);
+  if(!Number.isFinite(n))return PAPER_START;
+  return Math.min(PAPER_MAX,Math.max(PAPER_MIN,n));
+}
+
+export function paperEntryPlan({locked,action,ask,fair,ev,balance}){
+  if(locked!=='YES'&&locked!=='NO')return null;
+  if(action!=='ENTER_YES'&&action!=='ENTER_NO')return null;
+  if(locked==='YES'&&action!=='ENTER_YES')return null;
+  if(locked==='NO'&&action!=='ENTER_NO')return null;
+  if(!Number.isFinite(ask)||!(ask>0&&ask<1))return null;
+  const bank=Number.isFinite(balance)&&balance>0?balance:PAPER_START;
+  const kelly=cappedQuarterKelly(fair,ask);
+  let fraction=null;
+  if(Number.isFinite(kelly)&&kelly>0)fraction=Math.min(0.05,kelly);
+  else if(!Number.isFinite(kelly)&&Number.isFinite(ev)&&ev>0)fraction=0.02;
+  if(!(fraction>0))return null;
+  const stakeBudget=bank*fraction;
+  const contracts=Math.floor(stakeBudget/ask);
+  if(!(contracts>0))return null;
+  const feeEach=kalshiPaperFee(ask);
+  if(feeEach===null)return null;
+  return {paper_stake:contracts*ask,paper_contracts:contracts,paper_fee:contracts*feeEach,fraction};
+}
+
+export function paperSettlementPnl({locked,outcome,ask,contracts,fee}){
+  if(!(contracts>0)||!Number.isFinite(ask)||(outcome!=='YES'&&outcome!=='NO'))return null;
+  const paid=Number.isFinite(fee)?fee:0;
+  if(locked===outcome)return contracts*(1-ask)-paid;
+  return -(contracts*ask+paid);
+}
 
 export async function ensureScoreboardTable(db){
   if(!db||typeof db.prepare!=='function')return false;
@@ -34,6 +90,8 @@ export async function ensureScoreboardTable(db){
   for(const column of EXTRA_COLUMNS){
     try{await db.prepare('ALTER TABLE atlas_cycle_outcomes ADD COLUMN '+column).run();}catch{}
   }
+  await db.prepare(PAPER_ACCOUNT_SQL).run();
+  await db.prepare('INSERT OR IGNORE INTO atlas_paper_account (id,starting_balance,reset_at_ms) VALUES (1,?,0)').bind(PAPER_START).run();
   ready.add(db);
   return true;
 }
@@ -58,6 +116,15 @@ function callEvOf(snapshot,locked){
   if(locked==='YES')return finite(ev?.yes)??finite(ev?.net);
   if(locked==='NO')return finite(ev?.no)??finite(ev?.net);
   return finite(ev?.net);
+}
+
+function fairOf(snapshot,locked){
+  const yes=finite(snapshot?.yes);
+  if(yes===null)return null;
+  const p=yes>1?yes/100:yes;
+  if(locked==='YES')return p;
+  if(locked==='NO')return 1-p;
+  return null;
 }
 
 export function parseReplayPoints(raw){
@@ -95,6 +162,36 @@ function replayStamp(snapshot,now){
   return finite(snapshot?.source_ms)??finite(snapshot?.observed_at_ms)??now;
 }
 
+async function readPaperAccount(db){
+  const row=await db.prepare('SELECT starting_balance, reset_at_ms FROM atlas_paper_account WHERE id=1').first();
+  return {
+    starting_balance:finite(row?.starting_balance)??PAPER_START,
+    reset_at_ms:finite(row?.reset_at_ms)??0
+  };
+}
+
+function afterReset(row,resetAt){
+  const stamp=finite(row?.locked_at_ms)??finite(row?.updated_at_ms)??0;
+  return stamp>=resetAt;
+}
+
+export async function paperBalance(db){
+  const account=await readPaperAccount(db);
+  const {results}=await db.prepare(`SELECT paper_pnl, locked_at_ms, updated_at_ms FROM atlas_cycle_outcomes
+    WHERE paper_pnl IS NOT NULL AND outcome IN ('YES','NO')`).all();
+  let pnl=0;
+  for(const row of results||[]){
+    if(!afterReset(row,account.reset_at_ms))continue;
+    pnl+=finite(row.paper_pnl)??0;
+  }
+  return { ...account, balance:account.starting_balance+pnl, total_pnl:pnl };
+}
+
+async function freezePaperEntry(db,snapshot,locked,action,ask,ev,now){
+  const {balance}=await paperBalance(db);
+  return paperEntryPlan({locked,action,ask,fair:fairOf(snapshot,locked),ev,balance});
+}
+
 export async function recordCycle(db,snapshot,now=Date.now()){
   try{
     if(!await ensureScoreboardTable(db))return;
@@ -110,18 +207,20 @@ export async function recordCycle(db,snapshot,now=Date.now()){
     const target=finite(snapshot.target);
     const stamp=replayStamp(snapshot,now);
     const price=finite(snapshot.value);
-    const existing=await db.prepare('SELECT locked_call, action, call_ask, call_ev, replay_points FROM atlas_cycle_outcomes WHERE ticker=?').bind(ticker).first();
+    const existing=await db.prepare('SELECT locked_call, action, call_ask, call_ev, replay_points, paper_contracts FROM atlas_cycle_outcomes WHERE ticker=?').bind(ticker).first();
     const points=appendReplayPoint(existing?.replay_points,stamp,price);
     const replay=JSON.stringify(points);
     if(!existing){
       const directional=locked==='YES'||locked==='NO';
+      const ask=directional?callAskOf(snapshot,locked):null;
+      const ev=directional?callEvOf(snapshot,locked):null;
+      const paper=await freezePaperEntry(db,snapshot,locked,action,ask,ev,now);
       await db.prepare(`INSERT INTO atlas_cycle_outcomes
-        (ticker,asset,locked_call,action,prob_yes,locked_at_ms,close_time,outcome,resolved_at_ms,updated_at_ms,target_price,call_ask,call_ev,replay_points)
-        VALUES (?,?,?,?,?,?,?,NULL,NULL,?,?,?,?,?)`).bind(
+        (ticker,asset,locked_call,action,prob_yes,locked_at_ms,close_time,outcome,resolved_at_ms,updated_at_ms,target_price,call_ask,call_ev,replay_points,paper_stake,paper_contracts,paper_fee,paper_pnl)
+        VALUES (?,?,?,?,?,?,?,NULL,NULL,?,?,?,?,?,?,?,?,NULL)`).bind(
           ticker,asset,locked,action,prob,lockedAt,closeTime,now,target,
-          directional?callAskOf(snapshot,locked):null,
-          directional?callEvOf(snapshot,locked):null,
-          replay
+          ask,ev,replay,
+          paper?.paper_stake??null,paper?.paper_contracts??null,paper?.paper_fee??null
         ).run();
       return;
     }
@@ -131,12 +230,19 @@ export async function recordCycle(db,snapshot,now=Date.now()){
     const firstLock=(nextLock==='YES'||nextLock==='NO')&&existing.call_ask==null;
     const nextAsk=existing.call_ask!=null?existing.call_ask:(firstLock?callAskOf(snapshot,nextLock):null);
     const nextEv=existing.call_ev!=null?existing.call_ev:(firstLock||((nextLock==='YES'||nextLock==='NO')&&existing.call_ev==null)?callEvOf(snapshot,nextLock):null);
+    let paperStake=null,paperContracts=null,paperFee=null;
+    if(existing.paper_contracts==null){
+      const paper=await freezePaperEntry(db,snapshot,nextLock,nextAction,nextAsk,nextEv,now);
+      if(paper){paperStake=paper.paper_stake;paperContracts=paper.paper_contracts;paperFee=paper.paper_fee;}
+    }
     await db.prepare(`UPDATE atlas_cycle_outcomes SET
       locked_call=?, action=?, prob_yes=COALESCE(?,prob_yes), locked_at_ms=COALESCE(locked_at_ms,?),
       close_time=COALESCE(?,close_time), target_price=COALESCE(target_price,?),
-      call_ask=COALESCE(call_ask,?), call_ev=COALESCE(call_ev,?), replay_points=?, updated_at_ms=?
+      call_ask=COALESCE(call_ask,?), call_ev=COALESCE(call_ev,?), replay_points=?, updated_at_ms=?,
+      paper_stake=COALESCE(paper_stake,?), paper_contracts=COALESCE(paper_contracts,?), paper_fee=COALESCE(paper_fee,?)
       WHERE ticker=? AND outcome IS NULL`).bind(
-        nextLock,nextAction,prob,lockedAt,closeTime,target,nextAsk,nextEv,replay,now,ticker
+        nextLock,nextAction,prob,lockedAt,closeTime,target,nextAsk,nextEv,replay,now,
+        paperStake,paperContracts,paperFee,ticker
       ).run();
   }catch{}
 }
@@ -165,7 +271,7 @@ export async function resolvePendingCycles(db,fetcher=fetch,now=Date.now()){
   try{
     if(!await ensureScoreboardTable(db))return 0;
     const iso=new Date(now).toISOString();
-    const {results}=await db.prepare(`SELECT ticker FROM atlas_cycle_outcomes
+    const {results}=await db.prepare(`SELECT ticker, locked_call, call_ask, paper_contracts, paper_fee FROM atlas_cycle_outcomes
       WHERE outcome IS NULL AND close_time IS NOT NULL AND close_time < ?
       ORDER BY close_time ASC LIMIT 10`).bind(iso).all();
     let resolved=0;
@@ -173,8 +279,12 @@ export async function resolvePendingCycles(db,fetcher=fetch,now=Date.now()){
       if(!tickerOk.test(row?.ticker??''))continue;
       const outcome=await readMarket(row.ticker,fetcher);
       if(!outcome)continue;
-      await db.prepare(`UPDATE atlas_cycle_outcomes SET outcome=?, resolved_at_ms=?, updated_at_ms=?
-        WHERE ticker=? AND outcome IS NULL`).bind(outcome,now,now,row.ticker).run();
+      const pnl=paperSettlementPnl({
+        locked:row.locked_call,outcome,ask:finite(row.call_ask),
+        contracts:Number(row.paper_contracts)||0,fee:finite(row.paper_fee)
+      });
+      await db.prepare(`UPDATE atlas_cycle_outcomes SET outcome=?, resolved_at_ms=?, updated_at_ms=?, paper_pnl=COALESCE(paper_pnl,?)
+        WHERE ticker=? AND outcome IS NULL`).bind(outcome,now,now,pnl,row.ticker).run();
       resolved++;
     }
     return resolved;
@@ -219,8 +329,64 @@ export async function readReplay(db,ticker){
   }catch{return null;}
 }
 
+function emptyPaper(starting=PAPER_START){
+  return {starting_balance:starting,balance:starting,total_pnl:0,roi:0,max_drawdown:0,trades:0,wins:0,losses:0,open_trades:0,recent_trades:[]};
+}
+
+export async function readPaperScoreboard(db){
+  try{
+    if(!await ensureScoreboardTable(db))return emptyPaper();
+    const account=await readPaperAccount(db);
+    const {results}=await db.prepare(`SELECT ticker,asset,locked_call,action,outcome,call_ask,paper_stake,paper_contracts,paper_fee,paper_pnl,locked_at_ms,updated_at_ms,resolved_at_ms
+      FROM atlas_cycle_outcomes WHERE paper_contracts IS NOT NULL AND paper_contracts>0
+      ORDER BY COALESCE(resolved_at_ms,locked_at_ms,updated_at_ms) ASC, ticker ASC`).all();
+    const rows=(results||[]).filter(row=>afterReset(row,account.reset_at_ms));
+    let wins=0,losses=0,open=0,pnl=0,equity=account.starting_balance,peak=account.starting_balance,maxDd=0;
+    const settled=[];
+    for(const row of rows){
+      if(row.outcome==='YES'||row.outcome==='NO'){
+        const tradePnl=finite(row.paper_pnl)??0;
+        pnl+=tradePnl;
+        equity+=tradePnl;
+        if(equity>peak)peak=equity;
+        const dd=peak-equity;
+        if(dd>maxDd)maxDd=dd;
+        if(correctCall(row.locked_call,row.outcome))wins++;
+        else losses++;
+        settled.push(row);
+      }else open++;
+    }
+    const recent=rows.slice().reverse().slice(0,8).map(row=>({
+      ticker:row.ticker,asset:row.asset,locked_call:row.locked_call,action:row.action,
+      outcome:row.outcome??null,call_ask:finite(row.call_ask),
+      paper_stake:finite(row.paper_stake),paper_contracts:Number(row.paper_contracts)||0,
+      paper_fee:finite(row.paper_fee),paper_pnl:finite(row.paper_pnl),
+      open:row.outcome!=='YES'&&row.outcome!=='NO'
+    }));
+    const start=account.starting_balance;
+    return {
+      starting_balance:start,
+      balance:start+pnl,
+      total_pnl:pnl,
+      roi:start?pnl/start:0,
+      max_drawdown:maxDd,
+      trades:wins+losses,
+      wins,losses,
+      open_trades:open,
+      recent_trades:recent
+    };
+  }catch{return emptyPaper();}
+}
+
+export async function resetPaperAccount(db,starting,now=Date.now()){
+  if(!await ensureScoreboardTable(db))return emptyPaper();
+  const start=clampPaperStart(starting??PAPER_START);
+  await db.prepare('INSERT INTO atlas_paper_account (id,starting_balance,reset_at_ms) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET starting_balance=excluded.starting_balance, reset_at_ms=excluded.reset_at_ms').bind(start,now).run();
+  return readPaperScoreboard(db);
+}
+
 export async function readScoreboard(db){
-  const empty={resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null};
+  const empty={resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null,paper:emptyPaper()};
   try{
     if(!await ensureScoreboardTable(db))return empty;
     const {results}=await db.prepare(`SELECT ticker,asset,locked_call,action,outcome,close_time,resolved_at_ms,target_price,call_ask,call_ev,locked_at_ms,replay_points
@@ -254,7 +420,8 @@ export async function readScoreboard(db){
         close_time:row.close_time,
         has_replay:parseReplayPoints(row.replay_points).length>0,
         replay:replayPayload(row)
-      }))
+      })),
+      paper:await readPaperScoreboard(db)
     };
   }catch{return empty;}
 }
@@ -275,6 +442,25 @@ export async function serveAtlasScoreboard(request,env,headers,ctx,fetcher=fetch
   const body=await readScoreboard(env?.DB);
   if(request.method==='HEAD')return new Response(null,{status:200,headers:{...headers,'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'}});
   return json(body);
+}
+
+async function readResetBody(request){
+  if(!request.body)return {};
+  try{
+    const raw=await request.text();
+    if(!raw)return {};
+    const data=JSON.parse(raw);
+    return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
+  }catch{return {};}
+}
+
+export async function serveAtlasPaperReset(request,env,headers,originOkay){
+  const json=(data,status=200)=>Response.json(data,{status,headers:{...headers,'Cache-Control':'private, no-store'}});
+  if(request.method!=='POST')return json({error:'Method not allowed'},405);
+  if(!originOkay)return json({error:'Invalid origin'},403);
+  const body=await readResetBody(request);
+  const paper=await resetPaperAccount(env?.DB,body.starting_balance);
+  return json({ok:true,paper});
 }
 
 export function pingAtlasBackend(env,fetcher=fetch){

@@ -38,6 +38,10 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(await serve(''),/id="replayDrawer"/);
   assert.match(await serve(''),/id="latestReplay"/);
   assert.match(await serve(''),/Live Verified Scoreboard/);
+  assert.match(await serve(''),/Paper Auto-Trader \(\$500 Sim\)/);
+  assert.match(await serve(''),/Solana FOMO Paper Bot \(\$500 Sim\)/);
+  assert.match(await serve(''),/id="paperReset"/);
+  assert.match(await serve(''),/id="fomoPaperReset"/);
   assert.match(await serve(''),/id="earlyWarn"/);
   assert.match(await serve(''),/id="tradeTicket"/);
   assert.match(await serve(''),/id="ticketAsk"/);

@@ -16,5 +16,47 @@ CREATE TABLE IF NOT EXISTS atlas_cycle_outcomes (
   target_price REAL,
   call_ask REAL,
   call_ev REAL,
-  replay_points TEXT
+  replay_points TEXT,
+  paper_stake REAL,
+  paper_contracts INTEGER,
+  paper_fee REAL,
+  paper_pnl REAL
+);
+CREATE TABLE IF NOT EXISTS atlas_paper_account (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  starting_balance REAL DEFAULT 500,
+  reset_at_ms INTEGER
+);
+CREATE TABLE IF NOT EXISTS fomo_paper_account (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  starting_balance REAL NOT NULL,
+  cash REAL NOT NULL,
+  updated_at_ms INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fomo_paper_positions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mint TEXT NOT NULL,
+  symbol TEXT NOT NULL,
+  pair_address TEXT,
+  status TEXT NOT NULL,
+  entry_usd REAL NOT NULL,
+  entry_price REAL NOT NULL,
+  tokens REAL NOT NULL,
+  entry_fee_usd REAL NOT NULL,
+  current_price REAL,
+  exit_price REAL,
+  exit_fee_usd REAL,
+  pnl_usd REAL,
+  exit_reason TEXT,
+  safety_note TEXT,
+  quote_source TEXT,
+  opened_at_ms INTEGER NOT NULL,
+  closed_at_ms INTEGER
+);
+CREATE TABLE IF NOT EXISTS fomo_paper_rejections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mint TEXT NOT NULL,
+  symbol TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  checked_at_ms INTEGER NOT NULL
 );
