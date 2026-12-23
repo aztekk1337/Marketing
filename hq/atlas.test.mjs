@@ -6,7 +6,8 @@ import {atlasBackground} from './atlas-background.mjs';
 import { handle } from './worker.mjs';
 import { JSDOM } from 'jsdom';
 import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan,sanitizeDiagnostics,sanitizeAdvisor,kalshiFee,kalshiNetEv,cappedQuarterKelly } from './atlas-live.mjs';
-import { serveAtlas, confirmationPassed, tradeCallLabel, maxPlusEvAskCents, clampBankrollUsd, suggestedTicketSize, kalshiMarketUrl, livePollDelay, atlasRapPlaylist, atlasRapEmbedUrl, pickAtlasRapVideo } from './atlas.mjs';
+import { serveAtlas, confirmationPassed, tradeCallLabel, maxPlusEvAskCents, clampBankrollUsd, suggestedTicketSize, kalshiMarketUrl, livePollDelay, atlasBgVideoSrc } from './atlas.mjs';
+import {statSync,readFileSync} from 'node:fs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -178,9 +179,10 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  const page=await req('/admin/atlas/'), html=await page.text();
  assert.match(html,/aria-label="Atlas terminal"/);
  assert.match(html,/Open old Atlas separately/);
- assert.match(html,/<iframe\b[^>]*id="bgVideo"/);
- assert.match(html,/allow="autoplay; encrypted-media; picture-in-picture"/);
- assert.match(html,/referrerpolicy="strict-origin-when-cross-origin"/);
+ assert.match(html,/<video\b[^>]*id="bgVideo"/);
+ assert.match(html,/autoplay muted loop playsinline preload="auto"/);
+ assert.match(html,/<source src="\/media\/atlas-bg\.mp4" type="video\/mp4">/);
+ assert.doesNotMatch(html,/<iframe\b/);
  assert.match(html,/name="referrer" content="strict-origin-when-cross-origin"/);
  assert.equal(page.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
  assert.equal((await req('/admin/atlas/atlas.css')).headers.get('referrer-policy'),'strict-origin-when-cross-origin');
@@ -193,11 +195,12 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  assert.match(html,/data-fx="on"/);
  assert.match(html,/lightweight-charts\.js/);
  assert.match(html,/Charting by TradingView Lightweight Charts/);
- assert.match(page.headers.get('content-security-policy'),/frame-src https:\/\/www\.youtube-nocookie\.com/);
+ assert.match(page.headers.get('content-security-policy'),/media-src 'self'/);
+ assert.match(page.headers.get('content-security-policy'),/frame-src 'none'/);
  assert.match(page.headers.get('content-security-policy'),/script-src 'self'/);
  assert.match(page.headers.get('content-security-policy'),/style-src 'self'/);
  assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
- assert.doesNotMatch(page.headers.get('content-security-policy'),/unsafe-inline|tradingview|unpkg|cdn|frame-src 'none'/);
+ assert.doesNotMatch(page.headers.get('content-security-policy'),/unsafe-inline|tradingview|unpkg|cdn|youtube/);
  const js=await (await req('/admin/atlas/atlas.js')).text();
  assert.doesNotThrow(()=>new Script(js));
  assert.doesNotMatch(js,/streamlit\.app/);
@@ -928,29 +931,13 @@ test('jsdom scoreboard pills open the Round Replay drawer with call-time KPIs',a
  }finally{stop();}
 });
 
-test('rap background playlist IDs stay embeddable and the mute loop URL never enables audio',()=>{
- assert.equal(atlasRapPlaylist.length,1);
- assert.deepEqual(atlasRapPlaylist.map(video=>video.id),['wAJjc-1lxg8']);
- const ids=new Set();
- for(const video of atlasRapPlaylist){
-  assert.match(video.id,/^[A-Za-z0-9_-]{11}$/);
-  assert.ok(video.title&&video.artist);
-  ids.add(video.id);
-  const url=atlasRapEmbedUrl(video.id);
-  assert.equal(url.startsWith('https://www.youtube-nocookie.com/embed/'+video.id+'?'),true);
-  for(const flag of ['autoplay=1','mute=1','loop=1','controls=0','playlist='+video.id,'playsinline=1','enablejsapi=1'])
-   assert.equal(url.includes(flag),true,flag+' missing from '+url);
-  assert.doesNotMatch(url,/mute=0|unmute|autoplay=0|origin=/);
-  const withOrigin=atlasRapEmbedUrl(video.id,'https://aztekkdigital.com');
-  assert.equal(withOrigin.includes('enablejsapi=1'),true);
-  assert.equal(withOrigin.includes('origin='+encodeURIComponent('https://aztekkdigital.com')),true);
-  assert.doesNotMatch(atlasRapEmbedUrl(video.id,'http://localhost'),/origin=/);
- }
- assert.equal(ids.size,1);
- assert.equal(pickAtlasRapVideo(atlasRapPlaylist,null,()=>0).id,'wAJjc-1lxg8');
- assert.equal(pickAtlasRapVideo(atlasRapPlaylist,'wAJjc-1lxg8',()=>0).id,'wAJjc-1lxg8');
- assert.equal(pickAtlasRapVideo(atlasRapPlaylist,'wAJjc-1lxg8',()=>0.99).id,'wAJjc-1lxg8');
- assert.equal(pickAtlasRapVideo([],'wAJjc-1lxg8',()=>0),null);
+test('native Atlas background MP4 is a muted looping same-origin asset under the Cloudflare size limit',()=>{
+ assert.equal(atlasBgVideoSrc,'/media/atlas-bg.mp4');
+ const file=new URL('../static-site/media/atlas-bg.mp4',import.meta.url);
+ const bytes=readFileSync(file);
+ assert.equal(bytes.subarray(4,8).toString(),'ftyp');
+ assert.ok(bytes.length>1_000_000 && bytes.length<25*1024*1024);
+ assert.equal(statSync(file).size,bytes.length);
 });
 
 test('jsdom paper GUI toggles, switches desks, pauses, and resets bankroll presets',async()=>{
@@ -999,87 +986,69 @@ test('jsdom paper GUI toggles, switches desks, pauses, and resets bankroll prese
  }finally{stop();}
 });
 
-test('jsdom Shuffle BG keeps the single muted iframe looping and BG: Off removes it',async()=>{
+test('jsdom native MP4 background stays muted and looping and BG: Static removes it',async()=>{
  const {window,get,stop}=await atlasDom(async()=>Response.json(liveTick()));
  try{
   await waitForText(get,'prob',/YES 21\.9%/);
-  const frame=get('bgVideo');
-  assert.ok(frame);
-  const src=frame.getAttribute('src')||frame.src;
-  assert.match(src,/^https:\/\/www\.youtube-nocookie\.com\/embed\/wAJjc-1lxg8\?/);
-  assert.match(src,/autoplay=1/);
-  assert.match(src,/mute=1/);
-  assert.match(src,/loop=1/);
-  assert.match(src,/playlist=wAJjc-1lxg8/);
-  assert.match(src,/playsinline=1/);
-  assert.match(src,/enablejsapi=1/);
-  assert.match(src,/origin=/);
-  assert.doesNotMatch(src,/mute=0/);
-  assert.equal(frame.getAttribute('allow'),'autoplay; encrypted-media; picture-in-picture');
-  assert.equal(frame.getAttribute('aria-hidden'),'true');
-  assert.equal(String(frame.getAttribute('tabindex')),'-1');
-  const firstId=src.match(/embed\/([A-Za-z0-9_-]{11})/)[1];
-  assert.equal(firstId,'wAJjc-1lxg8');
-  assert.equal(atlasRapPlaylist.some(v=>v.id===firstId),true);
-  get('bgShuffle').onclick();
-  const next=get('bgVideo');
-  const nextSrc=next.getAttribute('src')||next.src;
-  const nextId=nextSrc.match(/embed\/([A-Za-z0-9_-]{11})/)[1];
-  assert.equal(nextId,'wAJjc-1lxg8');
-  assert.match(nextSrc,/mute=1/);
-  assert.match(nextSrc,/loop=1/);
-  assert.match(nextSrc,/playlist=wAJjc-1lxg8/);
-  assert.match(get('bgTrack').textContent,/Chuckyy/);
-  assert.match(get('bgTrack').textContent,/Welcome To The 'Raq/);
-  get('bgShuffle').onclick();
-  const again=get('bgVideo').getAttribute('src')||get('bgVideo').src;
-  assert.equal(again.match(/embed\/([A-Za-z0-9_-]{11})/)[1],'wAJjc-1lxg8');
+  const video=get('bgVideo');
+  assert.ok(video);
+  assert.equal(video.tagName,'VIDEO');
+  assert.equal(video.muted,true);
+  assert.equal(video.loop,true);
+  assert.equal(video.hasAttribute('playsinline'),true);
+  assert.equal(video.getAttribute('aria-hidden'),'true');
+  assert.equal(String(video.getAttribute('tabindex')),'-1');
+  const source=video.querySelector('source');
+  assert.equal(source.getAttribute('src'),'/media/atlas-bg.mp4');
+  assert.equal(source.getAttribute('type'),'video/mp4');
+  assert.equal(get('bgShuffle'),null);
+  assert.equal(get('bgTrack'),null);
   get('bgToggle').onclick();
-  assert.equal(get('bgToggle').textContent,'BG: Off');
+  assert.equal(get('bgToggle').textContent,'BG: Static');
   assert.equal(window.localStorage.getItem('atlas_bg_mode'),'off');
   assert.equal(window.document.getElementById('bgVideo'),null);
   get('bgToggle').onclick();
   assert.equal(get('bgToggle').textContent,'BG: Video');
-  assert.ok(window.document.getElementById('bgVideo'));
-  assert.match(window.document.getElementById('bgVideo').getAttribute('src'),/embed\/wAJjc-1lxg8\?/);
-  assert.match(window.document.getElementById('bgVideo').getAttribute('src'),/mute=1/);
+  const again=window.document.getElementById('bgVideo');
+  assert.ok(again);
+  assert.equal(again.tagName,'VIDEO');
+  assert.equal(again.muted,true);
+  assert.equal(again.querySelector('source').getAttribute('src'),'/media/atlas-bg.mp4');
  }finally{stop();}
 });
 
-test('served Atlas JS playlist contains only the confirmed single background video',async()=>{
+test('served Atlas JS uses the native MP4 loop and never talks to YouTube',async()=>{
  const js=await (await req('/admin/atlas/atlas.js')).text();
  const html=await (await req('/admin/atlas/')).text();
- assert.match(js,/const RAP_PLAYLIST=\[\{"id":"wAJjc-1lxg8","title":"Welcome To The 'Raq","artist":"Chuckyy"\}\]/);
- assert.doesNotMatch(js,/tvTRZJ-4EyI|6ONRf7h3Mdk|XUqRem0W8L8|PsO6ZnUZI0g|Kbj2Zss-5GY|HmAsUQEFYGI|xvZqHgFz51I|oCveByMXd_0|_WCD3Z9UmJ4|Dst9gZkq1a8|NLZRYQMLDW4|l0U7SxXHkPY/);
- assert.match(js,/loop=1&playlist=/);
- assert.match(js,/function pickAtlasRapVideo/);
+ assert.match(js,/const ATLAS_BG_VIDEO_SRC="\/media\/atlas-bg\.mp4"/);
  assert.match(js,/function kickAtlasBgPlayback/);
+ assert.match(js,/bgVideo\.play\(\)\.catch\(\(\)=>\{\}\)/);
+ assert.match(js,/bgVideo\.muted=true/);
+ assert.doesNotMatch(js,/youtube|iframe_api|enablejsapi|postMessage|RAP_PLAYLIST|pickAtlasRapVideo/);
+ assert.doesNotMatch(html,/youtube|Shuffle BG|id="bgShuffle"|id="bgTrack"/);
  assert.doesNotMatch(html,/\sstyle="/);
  assert.doesNotMatch(js,/\sstyle="/);
 });
 
-test('jsdom first tap posts mute and playVideo to the nocookie iframe',async()=>{
+test('jsdom first tap remutes and plays the native background video',async()=>{
  const {window,get,stop}=await atlasDom(async()=>Response.json(liveTick()));
  try{
   await waitForText(get,'prob',/YES 21\.9%/);
-  const frame=get('bgVideo');
-  const posts=[];
-  frame.contentWindow.postMessage=(message,origin)=>posts.push({message:String(message),origin:String(origin)});
+  get('bgToggle').onclick();
+  get('bgToggle').onclick();
+  const video=get('bgVideo');
+  let plays=0;
+  video.muted=false;
+  video.play=()=>{plays+=1;return Promise.resolve();};
   window.document.dispatchEvent(new window.Event('pointerdown'));
-  assert.ok(posts.length>=2);
-  assert.equal(posts.some(row=>/"event":"listening"/.test(row.message)&&/"id":"bgVideo"/.test(row.message)),true);
-  assert.equal(posts.some(row=>/"func":"addEventListener"/.test(row.message)&&/"onStateChange"/.test(row.message)),true);
-  assert.equal(posts.some(row=>/"func":"setLoop"/.test(row.message)&&/"args":\[true\]/.test(row.message)),true);
-  assert.equal(posts.some(row=>/"func":"mute"/.test(row.message)),true);
-  assert.equal(posts.some(row=>/"func":"playVideo"/.test(row.message)),true);
-  assert.equal(posts.every(row=>row.origin==='https://www.youtube-nocookie.com'),true);
-  const kicked=posts.length;
+  assert.equal(video.muted,true);
+  assert.ok(plays>=1);
   window.document.dispatchEvent(new window.Event('click'));
-  assert.equal(posts.length,kicked);
+  assert.equal(video.muted,true);
+  assert.ok(plays>=1);
   const js=await (await req('/admin/atlas/atlas.js')).text();
   assert.match(js,/function kickAtlasBgPlayback/);
-  assert.match(js,/atlasBgPlayerCommand\('playVideo'\)/);
-  assert.match(js,/https:\/\/www\.youtube-nocookie\.com/);
+  assert.match(js,/bgVideo\.play\(\)\.catch\(\(\)=>\{\}\)/);
  }finally{stop();}
 });
 
@@ -1095,7 +1064,7 @@ test('jsdom keeps #themeImage hidden while BG: Video is active even if the wallp
   img.dispatchEvent(new window.Event('load'));
   assert.equal(img.hidden,true);
   get('bgToggle').onclick();
-  assert.equal(get('bgToggle').textContent,'BG: Off');
+  assert.equal(get('bgToggle').textContent,'BG: Static');
   assert.equal(img.hidden,true);
   assert.match(img.getAttribute('src')||img.src,/\/admin\/atlas\/background/);
   img.dispatchEvent(new window.Event('load'));

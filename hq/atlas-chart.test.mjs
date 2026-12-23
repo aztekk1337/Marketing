@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chartPivots,chartPoints,serveAtlas,maxPlusEvAskCents,kalshiMarketUrl,tradeCallLabel,livePollDelay,atlasRapEmbedUrl} from './atlas.mjs';
+import {chartPivots,chartPoints,serveAtlas,maxPlusEvAskCents,kalshiMarketUrl,tradeCallLabel,livePollDelay,atlasBgVideoSrc} from './atlas.mjs';
 import {sanitizeAtlas} from './atlas-live.mjs';
 
 const chart=(...prices)=>prices.map((value,i)=>({value,time_ms:5000*i}));
@@ -63,14 +63,14 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(await serve(''),/id="ticketAsk"/);
   assert.match(await serve(''),/id="atlasBankroll"/);
   assert.match(await serve(''),/id="kalshiLink"/);
-  assert.match(await serve(''),/id="bgShuffle"/);
+  assert.doesNotMatch(await serve(''),/id="bgShuffle"/);
   assert.match(await serve(''),/id="bgToggle"/);
-  assert.match(await serve(''),/Shuffle BG/);
+  assert.doesNotMatch(await serve(''),/Shuffle BG/);
+  assert.match(await serve(''),/<video\b[^>]*id="bgVideo"/);
   assert.match(await serve('atlas.css'),/atlas-bg-video/);
-  assert.match(await serve('atlas.css'),/width:max\(100vw,177\.78vh\)/);
-  assert.match(await serve('atlas.css'),/height:max\(100vh,56\.25vw\)/);
-  assert.match(await serve('atlas.css'),/min-width:100vw/);
-  assert.match(await serve('atlas.css'),/min-height:100vh/);
+  assert.match(await serve('atlas.css'),/object-fit:cover/);
+  assert.match(await serve('atlas.css'),/position:fixed;inset:0/);
+  assert.match(await serve('atlas.css'),/pointer-events:none/);
   assert.match(await serve('atlas.css'),/backdrop-filter:blur\(12px\) saturate\(145%\)/);
   assert.match(await serve('atlas.css'),/rgba\(10,14,22,\.24\)/);
   const css=await serve('atlas.css');
@@ -86,10 +86,9 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(js,/layout:\{background:\{type:'solid',color:'transparent'\}/);
   assert.doesNotMatch(js,/color:'#111419'/);
   assert.match(js,/function kickAtlasBgPlayback/);
-  assert.match(js,/playVideo/);
-  assert.match(js,/mute=1/);
-  assert.match(js,/enablejsapi=1/);
-  assert.match(js,/playsinline=1/);
+  assert.match(js,/bgVideo\.play\(\)\.catch\(\(\)=>\{\}\)/);
+  assert.match(js,/\/media\/atlas-bg\.mp4/);
+  assert.match(js,/playsInline=true/);
   assert.match(js,/atlas_bg_mode/);
   assert.match(js,/readBgMode\(\)==='video'/);
   assert.match(await serve(''),/MODEL PROBABILITY/);
@@ -148,13 +147,8 @@ test('a 5-second-old official tick stays fresh and an 11-second-old tick is stal
   assert.equal(aged.status,'waiting');
   assert.equal(aged.yes,null);
 });
-test('rap embed URL stays muted, inline, and JS-API ready with an optional https origin',()=>{
-  const url=atlasRapEmbedUrl('wAJjc-1lxg8');
-  for(const flag of ['autoplay=1','mute=1','playsinline=1','loop=1','playlist=wAJjc-1lxg8','enablejsapi=1'])
-    assert.equal(url.includes(flag),true,flag+' missing from '+url);
-  assert.doesNotMatch(url,/origin=/);
-  const withOrigin=atlasRapEmbedUrl('wAJjc-1lxg8','https://aztekkdigital.com');
-  assert.equal(withOrigin.includes('origin='+encodeURIComponent('https://aztekkdigital.com')),true);
+test('native background video source stays a same-origin muted MP4 path',()=>{
+  assert.equal(atlasBgVideoSrc,'/media/atlas-bg.mp4');
 });
 test('livePollDelay never returns 0',()=>{
   assert.equal(livePollDelay(),1000);

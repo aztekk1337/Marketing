@@ -95,7 +95,8 @@ test('Atlas intro markup, glass CSS, CSP, and boot hooks stay inline-style free'
   assert.match(page.headers.get('content-security-policy'),/script-src 'self'/);
   assert.match(page.headers.get('content-security-policy'),/style-src 'self'/);
   assert.match(page.headers.get('content-security-policy'),/connect-src 'self'/);
-  assert.match(page.headers.get('content-security-policy'),/frame-src https:\/\/www\.youtube-nocookie\.com/);
+  assert.match(page.headers.get('content-security-policy'),/media-src 'self'/);
+  assert.match(page.headers.get('content-security-policy'),/frame-src 'none'/);
   assert.doesNotMatch(page.headers.get('content-security-policy'),/unsafe-inline/);
   assert.match(css,/\.atlas-intro\{[^}]*z-index:80/);
   assert.match(css,/\.atlas-intro-card\{[^}]*backdrop-filter:blur\(10px\) saturate\(145%\)/);
@@ -110,7 +111,8 @@ test('Atlas intro markup, glass CSS, CSP, and boot hooks stay inline-style free'
   assert.match(js,/sessionStorage\.getItem\(ATLAS_INTRO_KEY\)/);
   assert.match(js,/sessionStorage\.setItem\(ATLAS_INTRO_KEY,'1'\)/);
   assert.match(html,/id="bgVideo"/);
-  assert.match(html,/referrerpolicy="strict-origin-when-cross-origin"/);
+  assert.match(html,/<video\b[^>]*id="bgVideo"/);
+  assert.match(html,/\/media\/atlas-bg\.mp4/);
   assert.match(html,/class="atlas-scrim"/);
   assert.match(html,/id="paperGuiBrain"/);
   assert.match(html,/Brain &amp; Arena/);
@@ -194,14 +196,13 @@ test('jsdom skip tap also kicks muted background video playback',async()=>{
   const {window,get,stop}=await introDom();
   try{
     await waitFor(()=>get('bgVideo'));
-    const frame=get('bgVideo');
-    const posts=[];
-    frame.contentWindow.postMessage=(message,origin)=>posts.push({message:String(message),origin:String(origin)});
+    const video=get('bgVideo');
+    let plays=0;
+    video.muted=false;
+    video.play=()=>{plays+=1;return Promise.resolve();};
     get('atlasIntro').dispatchEvent(new window.Event('pointerdown',{bubbles:true}));
-    assert.ok(posts.length>=2);
-    assert.equal(posts.some(row=>/"event":"listening"/.test(row.message)),true);
-    assert.equal(posts.some(row=>/"func":"mute"/.test(row.message)),true);
-    assert.equal(posts.some(row=>/"func":"playVideo"/.test(row.message)),true);
+    assert.equal(video.muted,true);
+    assert.ok(plays>=1);
     get('atlasIntro').dispatchEvent(new window.MouseEvent('click',{bubbles:true}));
     assert.equal(get('atlasIntro').hidden,true);
   }finally{stop();}
