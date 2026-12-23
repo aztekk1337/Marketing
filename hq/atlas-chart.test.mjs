@@ -149,11 +149,11 @@ test('a 5-second-old official tick stays fresh and an 11-second-old tick is stal
   assert.equal(aged.yes,null);
 });
 test('rap embed URL stays muted, inline, and JS-API ready with an optional https origin',()=>{
-  const url=atlasRapEmbedUrl('tvTRZJ-4EyI');
-  for(const flag of ['autoplay=1','mute=1','playsinline=1','loop=1','enablejsapi=1'])
+  const url=atlasRapEmbedUrl('wAJjc-1lxg8');
+  for(const flag of ['autoplay=1','mute=1','playsinline=1','loop=1','playlist=wAJjc-1lxg8','enablejsapi=1'])
     assert.equal(url.includes(flag),true,flag+' missing from '+url);
   assert.doesNotMatch(url,/origin=/);
-  const withOrigin=atlasRapEmbedUrl('tvTRZJ-4EyI','https://aztekkdigital.com');
+  const withOrigin=atlasRapEmbedUrl('wAJjc-1lxg8','https://aztekkdigital.com');
   assert.equal(withOrigin.includes('origin='+encodeURIComponent('https://aztekkdigital.com')),true);
 });
 test('livePollDelay never returns 0',()=>{

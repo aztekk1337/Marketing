@@ -99,18 +99,7 @@ export function chartPoints(samples, timed, spot, windowSeconds, now=Date.now())
 
 // Verified 2026-12-23: YouTube oEmbed 200 + youtube-nocookie embed playableInEmbed true.
 export const atlasRapPlaylist=[
-  {id:'tvTRZJ-4EyI',title:'HUMBLE.',artist:'Kendrick Lamar'},
-  {id:'6ONRf7h3Mdk',title:'SICKO MODE',artist:'Travis Scott'},
-  {id:'XUqRem0W8L8',title:"God's Plan",artist:'Drake'},
-  {id:'PsO6ZnUZI0g',title:'Stronger',artist:'Kanye West'},
-  {id:'Kbj2Zss-5GY',title:'Praise The Lord (Da Shine)',artist:'A$AP Rocky'},
-  {id:'HmAsUQEFYGI',title:'EARFQUAKE',artist:'Tyler, the Creator'},
-  {id:'xvZqHgFz51I',title:'Mask Off',artist:'Future'},
-  {id:'oCveByMXd_0',title:'Magnolia',artist:'Playboi Carti'},
-  {id:'_WCD3Z9UmJ4',title:'Superhero (Heroes & Villains)',artist:'Metro Boomin'},
-  {id:'Dst9gZkq1a8',title:'goosebumps',artist:'Travis Scott'},
-  {id:'NLZRYQMLDW4',title:'DNA.',artist:'Kendrick Lamar'},
-  {id:'l0U7SxXHkPY',title:'Life Is Good',artist:'Future'}
+  {id:'wAJjc-1lxg8',title:"Welcome To The 'Raq",artist:'Chuckyy'}
 ];
 export function atlasRapEmbedUrl(id, origin){
   const safe=String(id||'').replace(/[^A-Za-z0-9_-]/g,'');
