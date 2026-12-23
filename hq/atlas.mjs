@@ -65,6 +65,11 @@ export function kalshiMarketUrl(asset){
   const series={BTC:'kxbtc15m',ETH:'kxeth15m',SOL:'kxsol15m',XRP:'kxxrp15m'}[String(asset||'BTC').toUpperCase()]||'kxbtc15m';
   return 'https://kalshi.com/markets/'+series;
 }
+export function livePollDelay(held=false,stamp=0){
+  if(held&&!stamp)return 4000;
+  if(held)return 1500;
+  return 1000;
+}
 
 // Map Oracle/spot/sample ticks onto Lightweight Charts UTC seconds.
 export function chartPoints(samples, timed, spot, windowSeconds, now=Date.now()){
@@ -416,6 +421,7 @@ ${maxPlusEvAskCents.toString()}
 ${clampBankrollUsd.toString()}
 ${suggestedTicketSize.toString()}
 ${kalshiMarketUrl.toString()}
+${livePollDelay.toString()}
 ${atlasRapEmbedUrl.toString()}
 ${pickAtlasRapVideo.toString()}
 const RAP_PLAYLIST=${JSON.stringify(atlasRapPlaylist)};
@@ -1048,12 +1054,6 @@ function expireLive(){
  if(activeRequest&&performance.now()<freshUntil+1500){expires=setTimeout(expireLive,50);return;}
  holdReading('Waiting for another fresh tick.');
 }
-function livePollDelay(){
- if(held&&!stamp)return 4000;
- const left=freshUntil-performance.now();
- if(!Number.isFinite(left)||left<=0)return 0;
- return Math.min(1000,Math.max(0,left-300));
-}
 setInterval(()=>{
  if(full)return;
  if(closeAt&&Date.now()>=closeAt)clearReading('Contract closed. Waiting for the next market.');
@@ -1118,7 +1118,8 @@ async function refresh(){
  return;
  }
  if(!live){render(sample);return;}
-      const valid=sample.status==='fresh'&&sample.valid_for_ms>performance.now()-started;
+      const elapsed=performance.now()-started;
+      const valid=sample.status==='fresh'&&sample.valid_for_ms>0;
       if(ticker&&sample.ticker&&ticker!==sample.ticker)clearReading('New market');
       ticker=sample.ticker||ticker;
       // Display only. Never count retained points toward model warmup.
@@ -1146,15 +1147,15 @@ async function refresh(){
         label:valid?'LIVE · '+(sample.transport==='rest'?'REST':'SOCKET'):'WAITING',
         source:sample.ticker,reason:heldEstimate?'Last known · delayed':valid?(yes===null?(sample.warmup!=null?'Warming up · '+sample.warmup+' / 30 ticks':'Waiting for verified forecast inputs.'):'Live trade call · Manual execution on Kalshi.'):'Waiting for a fresh official index.'});
       if(heldEstimate){by('prob').classList.toggle('held',true);by('lean').classList.toggle('held',true);}
-      if(valid)contract({...sample,yes:sample.yes??(lastEstimate?lastEstimate.yes/100:null),lean:sample.lean||lastLean||null},performance.now()-started);
+      if(valid)contract({...sample,yes:sample.yes??(lastEstimate?lastEstimate.yes/100:null),lean:sample.lean||lastLean||null},elapsed);
       else holdReading('Waiting for a fresh official index.');
       if(valid){
-        const left=Math.max(0,sample.valid_for_ms-(performance.now()-started));
+        const left=Math.max(1000,sample.valid_for_ms-elapsed);
         freshUntil=performance.now()+left;
-        expires=setTimeout(expireLive,left);
+        expires=setTimeout(expireLive,Math.max(1500,left));
       }
     }
-  }catch(e){if(activeRequest===controller){clearFlow();pause('Feed unavailable. Retrying…');}}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,spot?2500:livePollDelay());}
+  }catch(e){if(activeRequest===controller){clearFlow();pause('Feed unavailable. Retrying…');}}finally{clearTimeout(timeout);if(live&&!document.hidden&&activeRequest===controller)timer=setTimeout(refresh,spot?2500:livePollDelay(held,stamp));}
 }
 const watchAssets={BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'};
 const scanCards={};
@@ -1218,20 +1219,20 @@ async function refreshMarket(asset){
   if(c.controller!==ctl)return;
   if(res.status===401){location.assign('/admin/');return;}
   if(!res.ok){const problem=await res.json().catch(()=>null);throw Error(problem?.error==='Backend authorization unavailable'?'Backend connection needs attention':'Waiting for official index');}
-  const data=await res.json(),left=data.valid_for_ms-(performance.now()-start);
+  const data=await res.json(),elapsed=performance.now()-start,left=Math.max(1000,data.valid_for_ms-elapsed);
   if(c.controller!==ctl)return;
   if(data.ticker&&c.contract&&data.ticker!==c.contract){
    c.stamp=0;
    if(c.price.textContent&&c.price.textContent!=='—'){c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';paintScanAdvisor(c,null,true);}
   }
   c.contract=data.ticker||c.contract;
-  if(data.asset!==asset||data.status!=='fresh'||!(left>0)||!Number.isFinite(data.value)||!Number.isFinite(data.source_ms)||data.source_ms<c.stamp)throw Error('Waiting for official index');
+  if(data.asset!==asset||data.status!=='fresh'||!(data.valid_for_ms>0)||!Number.isFinite(data.value)||!Number.isFinite(data.source_ms)||data.source_ms<c.stamp)throw Error('Waiting for official index');
   c.stamp=data.source_ms;c.price.textContent=dollars.format(data.value);c.price.classList.toggle('held',false);
   c.time.textContent='Index updated '+new Date(c.stamp).toLocaleTimeString();
   c.status.textContent='LIVE · '+(data.transport==='rest'?'official REST':'official live feed');
   paintScanAdvisor(c,data,false);
   clearTimeout(c.expiry);
-  c.expiry=setTimeout(()=>{c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';paintScanAdvisor(c,null,true);},left);
+  c.expiry=setTimeout(()=>{c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';paintScanAdvisor(c,null,true);},Math.max(1500,left));
  }catch(err){if(c.controller===ctl){clearTimeout(c.expiry);const heldPrice=c.price.textContent&&c.price.textContent!=='—';if(heldPrice){c.price.classList.toggle('held',true);paintScanAdvisor(c,null,true);}c.status.textContent=heldPrice||c.stamp?'Last known · delayed':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
  finally{
   clearTimeout(deadline);

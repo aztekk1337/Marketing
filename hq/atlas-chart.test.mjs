@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chartPivots,chartPoints,serveAtlas,maxPlusEvAskCents,kalshiMarketUrl,tradeCallLabel} from './atlas.mjs';
+import {chartPivots,chartPoints,serveAtlas,maxPlusEvAskCents,kalshiMarketUrl,tradeCallLabel,livePollDelay} from './atlas.mjs';
+import {sanitizeAtlas} from './atlas-live.mjs';
 
 const chart=(...prices)=>prices.map((value,i)=>({value,time_ms:5000*i}));
 test('nearest confirmed high and low bracket the last sample',()=>{
@@ -28,6 +29,10 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(js,/function livePollDelay/);
   assert.match(js,/function expireLive/);
   assert.match(js,/function holdReading/);
+  assert.match(js,/sample\.status==='fresh'&&sample\.valid_for_ms>0/);
+  assert.match(js,/Math\.max\(1000,sample\.valid_for_ms-elapsed\)/);
+  assert.match(js,/Math\.max\(1500,left\)/);
+  assert.doesNotMatch(js,/left<=0\)return 0/);
   assert.match(await serve(''),/Pre-reversal Radar/);
   assert.match(await serve(''),/Call &amp; Entry Advisor/);
   assert.match(await serve(''),/id="advisorAction"/);
@@ -93,6 +98,30 @@ test('Lightweight Charts points keep the latest tick in each second and break ga
   assert.equal(sample.values.length,2);
   assert.equal(sample.points.length,2);
   assert.equal(sample.points[1].time,sample.points[0].time+1);
+});
+test('a 5-second-old official tick stays fresh and an 11-second-old tick is stale',()=>{
+  const now=Date.now();
+  const snap={schema:1,mode:'live',asset:'BTC',transport:'websocket',observed_at_ms:now-200,
+    market:{asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:'45000',open:new Date(now-300000).toISOString(),close:new Date(now+600000).toISOString()},
+    experimental:{yes:.62},
+    index:{status:'fresh',source_ms:now-5000,value:45030,series:[{time_ms:now-5000,value:45030}]}};
+  const live=sanitizeAtlas({...snap,observed_at_ms:now-5000},'BTC',now);
+  assert.equal(live.status,'fresh');
+  assert.equal(live.yes,.62);
+  assert.ok(live.valid_for_ms>=4000);
+  const stale=sanitizeAtlas({...snap,observed_at_ms:now-11000,index:{status:'fresh',source_ms:now-11000,value:45030,series:[{time_ms:now-11000,value:45030}]}},'BTC',now);
+  assert.equal(stale,null);
+  const aged=sanitizeAtlas({...snap,index:{status:'fresh',source_ms:now-11000,value:45030,series:[{time_ms:now-11000,value:45030}]}},'BTC',now);
+  assert.equal(aged.status,'waiting');
+  assert.equal(aged.yes,null);
+});
+test('livePollDelay never returns 0',()=>{
+  assert.equal(livePollDelay(),1000);
+  assert.equal(livePollDelay(false,123),1000);
+  assert.equal(livePollDelay(true,123),1500);
+  assert.equal(livePollDelay(true,0),4000);
+  assert.ok(livePollDelay(true,0)>0);
+  assert.ok(livePollDelay(false,0)>0);
 });
 test('vendored Lightweight Charts stays on the private Atlas origin',async()=>{
   const url=new URL('https://atlas.example/admin/atlas/lightweight-charts.js');

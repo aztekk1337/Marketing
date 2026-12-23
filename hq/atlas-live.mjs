@@ -187,17 +187,19 @@ export function sanitizeAdvisor(raw){
     open_move_pct:finite(raw.open_move_pct)
   };
 }
+const INDEX_FRESH_MS=10000;
+const CLOCK_SKEW_MS=2000;
 export function sanitizeAtlas(data,asset,now=Date.now()){
   const {index,experimental,market}=data??{};
   if(data?.schema!==1||data.mode!=='live'||data.asset!==asset||!fresh(data.observed_at_ms)||
-     data.observed_at_ms>now||now-data.observed_at_ms>3500||!index||
+     data.observed_at_ms>now+CLOCK_SKEW_MS||now-data.observed_at_ms>INDEX_FRESH_MS||!index||
      !Array.isArray(index.series)||market?.asset!==asset||
      typeof market.ticker!=='string'||!/^KX[A-Z0-9-]{4,90}$/.test(market.ticker))return null;
   const target=Number(market.target);
   if(!Number.isFinite(target)||target<=0)return null;
-  const series=index.series.slice(-90).filter(p=>fresh(p?.time_ms)&&p.time_ms<=now&&fresh(p.value)&&p.value>0)
+  const series=index.series.slice(-90).filter(p=>fresh(p?.time_ms)&&p.time_ms<=now+CLOCK_SKEW_MS&&fresh(p.value)&&p.value>0)
     .map(({time_ms,value})=>({time_ms,value})).sort((a,b)=>a.time_ms-b.time_ms);
-  const live=index.status==='fresh'&&fresh(index.source_ms)&&index.source_ms<=now&&now-index.source_ms<=3000&&
+  const live=index.status==='fresh'&&fresh(index.source_ms)&&index.source_ms<=now+CLOCK_SKEW_MS&&now-index.source_ms<=INDEX_FRESH_MS&&
     fresh(index.value)&&index.value>0&&series.at(-1)?.time_ms===index.source_ms&&series.at(-1)?.value===index.value;
   const close=Date.parse(market.close),open=Date.parse(market.open);
   if(!(open<=now&&now<close&&close-open===900000))return null;
@@ -222,7 +224,7 @@ export function sanitizeAtlas(data,asset,now=Date.now()){
   return {mode:'live',asset,target,series,book,lean,reversal,remaining:close-now,
     warmup:Number.isInteger(experimental?.warmup)?experimental.warmup:null,status:live?'fresh':'waiting',ticker:market.ticker,
     observed_at_ms:data.observed_at_ms,source_ms:live?index.source_ms:null,
-    valid_for_ms:live?Math.max(0,Math.min(close-now,3000-(now-index.source_ms))):0,
+    valid_for_ms:live?Math.max(0,Math.min(close-now,INDEX_FRESH_MS-Math.max(0,now-index.source_ms))):0,
     value:live?index.value:null,yes,leviathan:sanitizeLeviathan(data.leviathan,now),
     transport:data.transport==='rest'?'rest':'websocket',
     pre_reversal:radar.pre,bocpd:radar.bocpd,early_warning:radar.early||radar.pre?.early_warning===true,
