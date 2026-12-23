@@ -106,8 +106,11 @@ export function atlasRapEmbedUrl(id, origin){
   const host=typeof origin==='string'&&origin.indexOf('https://')===0?origin:'';
   return 'https://www.youtube-nocookie.com/embed/'+safe+'?autoplay=1&mute=1&controls=0&loop=1&playlist='+safe+'&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&enablejsapi=1'+(host?'&origin='+encodeURIComponent(host):'');
 }
-export function atlasBgPlayerCommand(func){
-  return JSON.stringify({event:'command',func:String(func||'playVideo'),args:[]});
+export function atlasBgPlayerCommand(func,args){
+  return JSON.stringify({event:'command',func:String(func||'playVideo'),args:Array.isArray(args)?args:[]});
+}
+export function atlasBgListenCommand(id='bgVideo'){
+  return JSON.stringify({event:'listening',id:String(id||'bgVideo')});
 }
 export function pickAtlasRapVideo(playlist,avoidId,rand){
   const list=Array.isArray(playlist)?playlist.filter(v=>v&&typeof v.id==='string'&&v.id):[];
@@ -334,6 +337,16 @@ const html = `<!doctype html>
 <div id="paperGuiFeed" class="paper-gui-feed" aria-label="Recent paper activity"></div>
 </div>
 </aside>
+<div id="atlasIntro" class="atlas-intro" hidden role="dialog" aria-modal="true" aria-labelledby="atlasIntroTitle" aria-describedby="atlasIntroStatus">
+<div class="atlas-intro-card">
+<p class="atlas-intro-kicker">AZTEKK HQ</p>
+<h1 id="atlasIntroTitle" class="atlas-intro-title">ATLAS</h1>
+<p class="atlas-intro-sub">PROJECT ORACLE</p>
+<div class="atlas-intro-bar" aria-hidden="true"><span class="atlas-intro-bar-fill"></span></div>
+<p id="atlasIntroStatus" class="atlas-intro-status">Connecting live feeds…</p>
+<button type="button" id="atlasIntroSkip" class="atlas-intro-skip">Skip</button>
+</div>
+</div>
 </body></html>`;
 
 const css = `
@@ -577,6 +590,30 @@ html[data-fx=on][data-weather=cloudy] button,html[data-fx=on][data-weather=cloud
 html[data-fx=on] .topbar::after,html[data-fx=on] .card::after,html[data-fx=on] .paper-gui-panel::after,.fx-flake,.fx-drop{animation:none}
 .fx-flake,.fx-drop{opacity:.4}
 }
+.atlas-intro{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px 16px;background:rgba(5,7,11,.34);pointer-events:auto}
+.atlas-intro[hidden]{display:none!important;pointer-events:none}
+.atlas-intro.is-leaving{opacity:0;pointer-events:none;transition:opacity .32s ease}
+.atlas-intro-card{width:min(420px,100%);padding:28px 24px 22px;border:1px solid rgba(255,255,255,.38);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.04) 42%,rgba(10,14,22,.28) 100%);backdrop-filter:blur(10px) saturate(145%);-webkit-backdrop-filter:blur(10px) saturate(145%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 0 22px rgba(255,255,255,.1),0 18px 48px rgba(0,0,0,.22);text-align:center}
+.atlas-intro-kicker{margin:0;font:700 .7rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.18em;color:var(--muted)}
+.atlas-intro-title{margin:.28rem 0 0;font-size:clamp(2.4rem,8vw,3.4rem);letter-spacing:.16em;font-weight:750;line-height:1}
+.atlas-intro-sub{margin:.45rem 0 0;font:700 .72rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;color:#D6E4FF}
+.atlas-intro-bar{margin:22px auto 0;width:min(240px,78%);height:3px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.atlas-intro-bar-fill{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,rgba(142,182,255,.35),#8EB6FF 42%,#3DDC97);box-shadow:0 0 10px rgba(142,182,255,.45)}
+.atlas-intro.is-on .atlas-intro-bar-fill{animation:atlasIntroFill 2.2s linear forwards}
+.atlas-intro-status{margin:12px 0 0;font:650 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:var(--muted)}
+.atlas-intro-skip{margin-top:16px;min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:var(--glass-btn);color:#F8FAFC;font:650 13px system-ui;cursor:pointer}
+.atlas-intro.is-on:not(.is-leaving){animation:atlasIntroFailsafe 3.4s forwards}
+@keyframes atlasIntroFill{from{width:0}to{width:100%}}
+@keyframes atlasIntroFailsafe{0%,88%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden;pointer-events:none}}
+@media(max-width:720px){
+.atlas-intro{padding:18px 12px}
+.atlas-intro-card{padding:22px 16px 18px;border-radius:18px;backdrop-filter:blur(8px) saturate(140%);-webkit-backdrop-filter:blur(8px) saturate(140%)}
+.atlas-intro-title{letter-spacing:.12em}
+}
+@media(prefers-reduced-motion:reduce){
+.atlas-intro,.atlas-intro.is-on,.atlas-intro-bar-fill,.atlas-intro.is-on .atlas-intro-bar-fill{animation:none;transition:none}
+.atlas-intro{display:none!important;pointer-events:none}
+}
 `;
 
 const js = `
@@ -594,6 +631,7 @@ ${kalshiMarketUrl.toString()}
 ${livePollDelay.toString()}
 ${atlasRapEmbedUrl.toString()}
 ${atlasBgPlayerCommand.toString()}
+${atlasBgListenCommand.toString()}
 ${pickAtlasRapVideo.toString()}
 ${classifyHoliday.toString()}
 const RAP_PLAYLIST=${JSON.stringify(atlasRapPlaylist)};
@@ -1504,6 +1542,7 @@ function clearReading(reason){
  lastAdvisor=null;lastTicketSnap=null;paintAdvisor(null,false);
 }
 async function refresh(){
+  if(typeof document==='undefined'||typeof document.getElementById!=='function'||!document.getElementById('scenario'))return;
   activeRequest?.abort();activeRequest=null;clearTimeout(timer);
  if(full)return;
   const mode=by('scenario').value,spot=mode==='spot',live=['live','eth','sol','xrp'].includes(mode)||spot;
@@ -1522,6 +1561,7 @@ async function refresh(){
   try{
     const started=performance.now();
     const res=await fetch(spot?'/admin/atlas/spot':live?'/admin/atlas/live?asset='+asset:'/admin/atlas/snapshot?scenario='+encodeURIComponent(by('scenario').value),{signal:controller.signal,cache:'no-store',credentials:'same-origin'});
+    if(typeof document==='undefined'||typeof document.getElementById!=='function'||!document.getElementById('scenario'))return;
     if(res.status===401){location.assign('/admin/');return;}
     if(activeRequest!==controller)return;
     if(!res.ok){
@@ -1529,7 +1569,9 @@ async function refresh(){
       throw Error();
     }
     const sample=await res.json();
+    if(typeof document==='undefined'||typeof document.getElementById!=='function'||!document.getElementById('scenario'))return;
     if(activeRequest===controller){
+      try{noteAtlasIntroReady();}catch{}
       clearTimeout(expires);if(spot){
  const remaining=sample.ttl-(performance.now()-started);
  if(!(remaining>0&&Number.isFinite(sample.price)&&sample.price>0&&Number.isFinite(sample.time)))throw Error();
@@ -1589,7 +1631,7 @@ async function refresh(){
 const watchAssets={BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'};
 const scanCards={};
 function scannerActive(){
- return !document.hidden&&(!full||terminalView==='oracle');
+ try{return typeof document!=='undefined'&&!document.hidden&&(!full||terminalView==='oracle');}catch{return false;}
 }
 function paintScanAdvisor(c,data,heldOn){
  const yes=Number.isFinite(data?.yes)?Math.round(data.yes*1000)/10:c.yes;
@@ -1645,10 +1687,12 @@ async function refreshMarket(asset){
  const deadline=setTimeout(()=>ctl.abort(),6500);
  try{
   const res=await fetch('/admin/atlas/live?asset='+asset,{signal:ctl.signal,cache:'no-store',credentials:'same-origin'});
+  if(typeof document==='undefined'||typeof document.getElementById!=='function')return;
   if(c.controller!==ctl)return;
   if(res.status===401){location.assign('/admin/');return;}
   if(!res.ok){const problem=await res.json().catch(()=>null);throw Error(problem?.error==='Backend authorization unavailable'?'Backend connection needs attention':'Waiting for official index');}
   const data=await res.json(),elapsed=performance.now()-start,left=Math.max(1000,data.valid_for_ms-elapsed);
+  if(typeof document==='undefined'||typeof document.getElementById!=='function')return;
   if(c.controller!==ctl)return;
   if(data.ticker&&c.contract&&data.ticker!==c.contract){
    c.stamp=0;
@@ -1662,7 +1706,7 @@ async function refreshMarket(asset){
   paintScanAdvisor(c,data,false);
   clearTimeout(c.expiry);
   c.expiry=setTimeout(()=>{c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';paintScanAdvisor(c,null,true);},Math.max(1500,left));
- }catch(err){if(c.controller===ctl){clearTimeout(c.expiry);const heldPrice=c.price.textContent&&c.price.textContent!=='—';if(heldPrice){c.price.classList.toggle('held',true);paintScanAdvisor(c,null,true);}c.status.textContent=heldPrice||c.stamp?'Last known · delayed':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
+ }catch(err){if(c.controller===ctl&&typeof document!=='undefined'&&typeof document.getElementById==='function'){clearTimeout(c.expiry);const heldPrice=c.price.textContent&&c.price.textContent!=='—';if(heldPrice){c.price.classList.toggle('held',true);paintScanAdvisor(c,null,true);}c.status.textContent=heldPrice||c.stamp?'Last known · delayed':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
  finally{
   clearTimeout(deadline);
   if(c.controller===ctl&&scannerActive())c.timer=setTimeout(()=>refreshMarket(asset),1000);
@@ -1851,10 +1895,12 @@ function ensureBgFrame(){
  frame.setAttribute('aria-hidden','true');
  frame.tabIndex=-1;
  host.insertBefore(frame,host.firstChild);
+ bindAtlasBgFrame(frame);
  return frame;
 }
 function removeBgFrame(){
  const frame=typeof document.getElementById==='function'?document.getElementById('bgVideo'):null;
+ bgFrameBound=null;
  if(!frame)return;
  if(typeof frame.remove==='function')frame.remove();
  else{frame.hidden=true;frame.removeAttribute?.('src');}
@@ -1867,7 +1913,7 @@ function showBgTrack(video){
  pill.hidden=!label;
  pill.textContent=label;
  clearTimeout(bgTrackTimer);
- if(label)bgTrackTimer=setTimeout(()=>{try{if(by('bgTrack'))by('bgTrack').hidden=true;}catch{}},3200);
+ if(label)bgTrackTimer=setTimeout(()=>{try{const track=by('bgTrack');if(track)track.hidden=true;}catch{}},3200);
 }
 function syncBgToggle(){
  const on=readBgMode()==='video', btn=by('bgToggle');
@@ -1912,10 +1958,12 @@ function mountBgVideo(shuffle){
  if(!video)return;
  const frame=ensureBgFrame();
  if(!frame)return;
+ bindAtlasBgFrame(frame);
  currentBgId=video.id;
  writeLastBgId(video.id);
  frame.hidden=false;
  frame.src=atlasRapEmbedUrl(video.id,atlasEmbedOrigin());
+ handshakeAtlasBgPlayer();
  showBgTrack(video);
 }
 const themeImg=by('themeImage'),themeStatus=by('themeStatus');
@@ -1929,20 +1977,73 @@ if(by('bgToggle'))by('bgToggle').onclick=()=>{
  writeBgMode(readBgMode()==='video'?'off':'video');
  mountBgVideo(false);
 };
-mountBgVideo(false);
-let bgKickDone=false;
+const ATLAS_YT_ORIGIN='https://www.youtube-nocookie.com';
+const ATLAS_BG_LOOP_GAP_MS=800;
+let bgKickDone=false,bgLoopRestartAt=0,bgMessageBound=false,bgFrameBound=null;
+function atlasBgFrame(){
+ try{return typeof document.getElementById==='function'?document.getElementById('bgVideo'):null;}catch{return null;}
+}
+function atlasBgPost(payload){
+ const frame=atlasBgFrame();
+ const win=frame&&frame.contentWindow;
+ if(!win||typeof win.postMessage!=='function')return;
+ try{win.postMessage(typeof payload==='string'?payload:JSON.stringify(payload),ATLAS_YT_ORIGIN);}catch{}
+}
+function handshakeAtlasBgPlayer(){
+ if(readBgMode()!=='video'||!atlasBgFrame())return;
+ atlasBgPost(atlasBgListenCommand('bgVideo'));
+ atlasBgPost(atlasBgPlayerCommand('addEventListener',['onStateChange']));
+ atlasBgPost(atlasBgPlayerCommand('setLoop',[true]));
+ atlasBgPost(atlasBgPlayerCommand('mute'));
+}
+function bindAtlasBgFrame(frame){
+ if(!frame||typeof frame.addEventListener!=='function'||bgFrameBound===frame)return;
+ bgFrameBound=frame;
+ frame.addEventListener('load',handshakeAtlasBgPlayer);
+}
+function parseAtlasBgMessage(data){
+ if(data==null)return null;
+ if(typeof data==='object')return data;
+ if(typeof data!=='string')return null;
+ try{return JSON.parse(data);}catch{return null;}
+}
+function restartAtlasBgLoop(){
+ if(readBgMode()!=='video'||!atlasBgFrame())return;
+ const now=Date.now();
+ if(now-bgLoopRestartAt<ATLAS_BG_LOOP_GAP_MS)return;
+ bgLoopRestartAt=now;
+ atlasBgPost(atlasBgPlayerCommand('mute'));
+ atlasBgPost(atlasBgPlayerCommand('seekTo',[0,true]));
+ atlasBgPost(atlasBgPlayerCommand('playVideo'));
+}
+function onAtlasBgMessage(event){
+ try{
+  if(!event||event.origin!==ATLAS_YT_ORIGIN)return;
+  if(readBgMode()!=='video'||!atlasBgFrame())return;
+  const msg=parseAtlasBgMessage(event.data);
+  if(!msg||typeof msg!=='object')return;
+  const ended=(msg.event==='onStateChange'&&Number(msg.info)===0)||
+   (msg.event==='infoDelivery'&&msg.info&&Number(msg.info.playerState)===0);
+  if(ended)restartAtlasBgLoop();
+ }catch{}
+}
+function bindAtlasBgMessages(){
+ if(bgMessageBound)return;
+ const root=typeof window!=='undefined'?window:globalThis;
+ if(!root||typeof root.addEventListener!=='function')return;
+ root.addEventListener('message',onAtlasBgMessage);
+ bgMessageBound=true;
+}
 function kickAtlasBgPlayback(){
  if(bgKickDone||readBgMode()!=='video')return;
  bgKickDone=true;
- const frame=typeof document.getElementById==='function'?document.getElementById('bgVideo'):null;
- const win=frame&&frame.contentWindow;
- if(!win||typeof win.postMessage!=='function')return;
- const origin='https://www.youtube-nocookie.com';
- try{
-  win.postMessage(atlasBgPlayerCommand('mute'),origin);
-  win.postMessage(atlasBgPlayerCommand('playVideo'),origin);
- }catch{}
+ handshakeAtlasBgPlayer();
+ atlasBgPost(atlasBgPlayerCommand('mute'));
+ atlasBgPost(atlasBgPlayerCommand('playVideo'));
 }
+bindAtlasBgMessages();
+bindAtlasBgFrame(atlasBgFrame());
+mountBgVideo(false);
 if(typeof document.addEventListener==='function'){
  document.addEventListener('pointerdown',kickAtlasBgPlayback,{once:true,passive:true});
  document.addEventListener('click',kickAtlasBgPlayback,{once:true});
@@ -2050,6 +2151,95 @@ applyAtmosphere(lastAtmosphere,readFxMode()==='on');
 loadAtmosphere();
 const media=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');
 if(media?.matches){themeImg.dataset.animated='true';}
+const ATLAS_INTRO_KEY='atlas_intro_seen';
+const ATLAS_INTRO_MS=2200;
+const ATLAS_INTRO_FADE_MS=320;
+const ATLAS_INTRO_READY_MS=1400;
+const ATLAS_INTRO_FAILSAFE_MS=3400;
+let atlasIntroTimer=null,atlasIntroFadeTimer=null,atlasIntroReadyTimer=null,atlasIntroFailsafeTimer=null,atlasIntroDismissed=false,atlasIntroActive=false;
+function atlasIntroReducedMotion(){
+ try{return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}
+}
+function atlasIntroSeen(){
+ try{return sessionStorage.getItem(ATLAS_INTRO_KEY)==='1';}catch{return false;}
+}
+function markAtlasIntroSeen(){
+ try{sessionStorage.setItem(ATLAS_INTRO_KEY,'1');}catch{}
+}
+function hideAtlasIntro(){
+ atlasIntroActive=false;
+ atlasIntroDismissed=true;
+ clearTimeout(atlasIntroTimer);clearTimeout(atlasIntroFadeTimer);clearTimeout(atlasIntroReadyTimer);clearTimeout(atlasIntroFailsafeTimer);
+ atlasIntroTimer=atlasIntroFadeTimer=atlasIntroReadyTimer=atlasIntroFailsafeTimer=null;
+ try{
+  const overlay=by('atlasIntro');
+  if(!overlay)return;
+  overlay.hidden=true;
+  overlay.classList?.remove?.('is-on','is-leaving');
+  overlay.setAttribute?.('aria-hidden','true');
+  overlay.setAttribute?.('aria-modal','false');
+ }catch{}
+}
+function noteAtlasIntroReady(){
+ if(!atlasIntroActive||atlasIntroDismissed)return;
+ const status=by('atlasIntroStatus');
+ if(status)status.textContent='Ready';
+}
+function dismissAtlasIntro(immediate){
+ if(atlasIntroDismissed&&!atlasIntroActive)return;
+ markAtlasIntroSeen();
+ const overlay=by('atlasIntro');
+ const skipMotion=immediate||atlasIntroReducedMotion();
+ atlasIntroActive=false;
+ atlasIntroDismissed=true;
+ clearTimeout(atlasIntroTimer);clearTimeout(atlasIntroReadyTimer);
+ atlasIntroTimer=atlasIntroReadyTimer=null;
+ if(!overlay||skipMotion){hideAtlasIntro();return;}
+ overlay.classList?.add?.('is-leaving');
+ clearTimeout(atlasIntroFadeTimer);
+ atlasIntroFadeTimer=setTimeout(hideAtlasIntro,ATLAS_INTRO_FADE_MS);
+}
+function onAtlasIntroKey(event){
+ if(!atlasIntroActive||atlasIntroDismissed)return;
+ const key=event.key;
+ if(key!=='Escape'&&key!=='Enter'&&key!==' ')return;
+ event.preventDefault();
+ event.stopPropagation();
+ try{kickAtlasBgPlayback();}catch{}
+ dismissAtlasIntro(true);
+}
+function onAtlasIntroSkip(event){
+ try{kickAtlasBgPlayback();}catch{}
+ if(event&&event.type==='click')dismissAtlasIntro(true);
+}
+function startAtlasIntro(){
+ const overlay=by('atlasIntro');
+ if(!overlay)return;
+ if(atlasIntroSeen()||atlasIntroReducedMotion()){
+  markAtlasIntroSeen();
+  hideAtlasIntro();
+  return;
+ }
+ atlasIntroDismissed=false;
+ atlasIntroActive=true;
+ markAtlasIntroSeen();
+ overlay.hidden=false;
+ overlay.classList?.add?.('is-on');
+ overlay.classList?.remove?.('is-leaving');
+ overlay.removeAttribute?.('aria-hidden');
+ overlay.setAttribute?.('aria-modal','true');
+ const status=by('atlasIntroStatus');
+ if(status)status.textContent='Connecting live feeds…';
+ overlay.addEventListener?.('pointerdown',onAtlasIntroSkip,{passive:true});
+ overlay.addEventListener?.('click',onAtlasIntroSkip);
+ const skip=by('atlasIntroSkip');
+ if(skip)skip.addEventListener?.('click',onAtlasIntroSkip);
+ if(typeof document.addEventListener==='function')document.addEventListener('keydown',onAtlasIntroKey,true);
+ atlasIntroReadyTimer=setTimeout(noteAtlasIntroReady,ATLAS_INTRO_READY_MS);
+ atlasIntroTimer=setTimeout(()=>dismissAtlasIntro(false),ATLAS_INTRO_MS);
+ atlasIntroFailsafeTimer=setTimeout(hideAtlasIntro,ATLAS_INTRO_FAILSAFE_MS);
+}
+try{startAtlasIntro();}catch{try{hideAtlasIntro();}catch{}}
 runScanner();
 refreshScoreboard();
 refreshFomoPaper();
