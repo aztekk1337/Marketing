@@ -21,7 +21,8 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(js,/LightweightCharts/);
   assert.match(js,/createChart/);
   assert.match(js,/AreaSeries/);
-  assert.doesNotMatch(js,/createElementNS/);
+  assert.match(js,/function drawReplay/);
+  assert.match(js,/createElementNS/);
   assert.match(js,/c\.timer=setTimeout\(\(\)=>refreshMarket\(asset\),1000\)/);
   assert.doesNotMatch(js,/setTimeout\(runScanner,2200\)/);
   assert.match(js,/function livePollDelay/);
@@ -34,6 +35,9 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(await serve(''),/id="advisorLocked"/);
   assert.match(await serve(''),/id="advisorReasons"/);
   assert.match(await serve(''),/id="advisorFlow"/);
+  assert.match(await serve(''),/id="replayDrawer"/);
+  assert.match(await serve(''),/id="latestReplay"/);
+  assert.match(await serve(''),/Live Verified Scoreboard/);
   assert.match(await serve(''),/id="earlyWarn"/);
   assert.match(js,/advisorAction/);
   assert.match(js,/function paintAdvisor/);

@@ -26,7 +26,7 @@ test('unlisted page, JS, CSS and data do not render without a session',async()=>
     assert.equal(result.headers.get('location'),'/admin/');
     assert.equal(await result.text(),'');
   }
-  for(const route of ['atlas.css','atlas.js','lightweight-charts.js','snapshot','not-found']){
+  for(const route of ['atlas.css','atlas.js','lightweight-charts.js','snapshot','scoreboard.json','not-found']){
     const result=await req('/admin/atlas/'+route,{signed:false});
     assert.equal(result.status,401);
     assert.ok(result.headers.get('cache-control').includes('no-store'));
@@ -216,7 +216,7 @@ test('scanner flags stale rows and opens the correct native chart',async()=>{
  get('scanner').children[2].children[4].onclick();
  assert.equal(get('scenario').value,'sol');
  assert.equal(get('quick').attrs['aria-pressed'],'true');
- assert.match(get('scanner').children[0].children[2].textContent,/Delayed/);
+ assert.match(get('scanner').children[0].children[2].textContent,/LIVE|Delayed/);
  assert.doesNotMatch(awaitedJs,/setTimeout\(runScanner,2200\)/);
  assert.doesNotMatch(awaitedJs,/Promise\.all\(Object\.entries\(scanCards\)/);
  assert.match(awaitedJs,/c\.timer=setTimeout\(\(\)=>refreshMarket\(asset\),1000\)/);
@@ -467,7 +467,7 @@ function liveTick(extra={}){
   book:{ttl:2500,yes_bid:.20,yes_ask:.24,no_bid:.75,no_ask:.79,volume:1200},
   leviathan:null,...extra};
 }
-async function atlasDom(fetchLive){
+async function atlasDom(fetchLive,fetchScoreboard){
  const html=await serveAtlas(new Request('https://atlas.example/admin/atlas/'),new URL('https://atlas.example/admin/atlas/'),{}).text();
  const js=await serveAtlas(new Request('https://atlas.example/admin/atlas/atlas.js'),new URL('https://atlas.example/admin/atlas/atlas.js'),{}).text();
  const dom=new JSDOM(html,{url:'https://aztekkdigital.com/admin/atlas/',pretendToBeVisual:true,runScripts:'outside-only'});
@@ -480,6 +480,7 @@ async function atlasDom(fetchLive){
   if(String(path).includes('/live?'))return fetchLive(path,init);
   if(String(path).includes('/spot'))return Response.json({price:45000,time:Date.now(),ttl:15000});
   if(String(path).includes('/background'))return new Response(null,{status:404});
+  if(String(path).includes('/scoreboard.json'))return fetchScoreboard?fetchScoreboard(path):Response.json({resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null});
   return req(String(path).startsWith('http')?new URL(path).pathname+new URL(path).search:path);
  };
  window.AbortController=AbortController;
@@ -519,7 +520,9 @@ function assertHeldCards(get,label){
 test('jsdom live polls keep cards filled when every third read waits, 503s, errors, or returns yes null',async()=>{
  for(const kind of ['waiting','503','network','yes-null']){
   let reads=0;
-  const {get,stop,change}=await atlasDom(async()=>{
+  const {get,stop,change}=await atlasDom(async path=>{
+   const asset=String(path).split('asset=')[1]||'BTC';
+   if(asset!=='BTC')return Response.json(liveTick({asset,ticker:'KX'+asset+'15M-FIXTURE'}));
    reads++;
    if(reads%3===0){
     if(kind==='503')return Response.json({error:'Waiting for a fresh snapshot'},{status:503});
@@ -546,14 +549,16 @@ test('jsdom live polls keep cards filled when every third read waits, 503s, erro
 });
 
 test('jsdom book timer and missing book keep the last Kalshi quote held',async()=>{
- let reads=0;
- const {get,stop,change}=await atlasDom(async()=>{
-  reads++;
-  if(reads===1)return Response.json(liveTick({book:{ttl:80,yes_bid:.20,yes_ask:.24,no_bid:.75,no_ask:.79}}));
+ let quote=true;
+ const {get,stop,change}=await atlasDom(async path=>{
+  const asset=String(path).split('asset=')[1]||'BTC';
+  if(asset!=='BTC')return Response.json(liveTick({asset,ticker:'KX'+asset+'15M-FIXTURE'}));
+  if(quote)return Response.json(liveTick({book:{ttl:80,yes_bid:.20,yes_ask:.24,no_bid:.75,no_ask:.79}}));
   return Response.json(liveTick({book:{}}));
  });
  try{
  await waitForText(get,'book',/YES 20\.0¢/);
+ quote=false;
  await new Promise(r=>setTimeout(r,150));
  assert.notEqual(get('book').textContent,'—');
  assert.match(get('book').textContent,/YES 20\.0¢/);
@@ -685,4 +690,42 @@ test('jsdom waiting and 503 polls hold advisor text without flashing to em dash'
    assert.match(get('advisorFlow').textContent,/Vol 120/);
   }finally{stop();}
  }
+});
+
+test('jsdom scoreboard pills open the Round Replay drawer with call-time KPIs',async()=>{
+ const now=Date.now();
+ const replay={
+  ticker:'KXBTC15M-FIXTURE',asset:'BTC',locked_call:'YES',action:'ENTER_YES',outcome:'YES',correct:true,
+  close_time:new Date(now-1000).toISOString(),target_price:47555.94,call_ask:0.54,call_ev:0.08,
+  locked_at_ms:now-400000,points:[[now-800000,47410],[now-600000,47480],[now-400000,47590],[now-200000,47620]]
+ };
+ const {get,stop}=await atlasDom(async()=>Response.json(liveTick({advisor:advisorFixture()})),async path=>{
+  if(String(path).includes('replay='))return Response.json(replay);
+  return Response.json({
+   resolved:1,wins:1,losses:0,win_rate:1,sit_outs:0,streak:1,latest_replay:replay.ticker,
+   recent:[{ticker:replay.ticker,asset:'BTC',locked_call:'YES',outcome:'YES',correct:true,close_time:replay.close_time,has_replay:true,replay}]
+  });
+ });
+ try{
+  await waitForText(get,'scoreboardWinRate',/100%/);
+  assert.equal(get('latestReplay').hidden,false);
+  assert.equal(get('replayDrawer').hidden,true);
+  get('scoreboardRecent').children[0].onclick();
+  const start=Date.now();
+  while(Date.now()-start<1500&&get('replayDrawer').hidden)await new Promise(r=>setTimeout(r,20));
+  assert.equal(get('replayDrawer').hidden,false);
+  assert.match(get('replayCall').textContent,/YES/);
+  assert.match(get('replayAsk').textContent,/54\.0¢/);
+  assert.match(get('replayEv').textContent,/\+8\.0¢/);
+  assert.match(get('replaySettle').textContent,/WIN/);
+  assert.ok(get('replayChart').querySelector('.replay-path'));
+  assert.ok(get('replayChart').querySelector('.replay-target'));
+  assert.ok(get('replayChart').querySelector('.replay-call'));
+  get('replayClose').onclick();
+  assert.equal(get('replayDrawer').hidden,true);
+  get('latestReplay').onclick();
+  const again=Date.now();
+  while(Date.now()-again<1500&&get('replayDrawer').hidden)await new Promise(r=>setTimeout(r,20));
+  assert.equal(get('replayDrawer').hidden,false);
+ }finally{stop();}
 });

@@ -57,12 +57,27 @@ export function chartPoints(samples, timed, spot, windowSeconds, now=Date.now())
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/lightweight-charts.js" defer></script><script src="/admin/atlas/atlas.js" defer></script></head>
 <body><div class="atlas-atmosphere" aria-hidden="true"><img id="themeImage" alt="" hidden></div><main>
-<nav aria-label="Workspace"><a href="/admin/">← Aztekk HQ</a><span>OWNER WORKSPACE</span></nav>
+<header class="topbar" aria-label="Atlas command bar">
+<a class="brand" href="/admin/">Aztekk HQ</a>
+<div class="asset-pills" role="tablist" aria-label="Oracle assets">
+<button type="button" class="asset-pill" data-mode="live" aria-pressed="true">BTC</button>
+<button type="button" class="asset-pill" data-mode="eth" aria-pressed="false">ETH</button>
+<button type="button" class="asset-pill" data-mode="sol" aria-pressed="false">SOL</button>
+<button type="button" class="asset-pill" data-mode="xrp" aria-pressed="false">XRP</button>
+</div>
+<div class="top-tools">
+<span id="connOrb" class="conn-orb" data-tone="warn" title="Connection status" aria-hidden="true"></span>
+<label class="pill-select">Source<select id="scenario"><option value="spot">BTC/USD · Coinbase spot</option><!--live-option--><option value="eth">Oracle · ETH</option><option value="sol">Oracle · SOL</option><option value="xrp">Oracle · XRP</option><option value="socket">Sample · WebSocket</option><option value="rest">Sample · REST</option><option value="stale">Sample · Waiting</option></select></label>
+<label class="pill-select">Window<select id="range"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option></select></label>
+<button type="button" id="chimeToggle" class="chime-toggle" aria-pressed="false">Chime: Off</button>
+</div>
+</header>
+<section id="scanner" class="scan-strip" aria-label="Multi-asset advisor scanner"></section>
 <div class="modes"><button id="quick" aria-pressed="true">Quick chart</button><button id="full" aria-pressed="false">Full Atlas</button></div>
-<section id="workspace" hidden aria-label="Atlas terminal"><header><div><p class="eyebrow">CRIMSON PROTOCOL</p><h1>Atlas <em>Terminal</em></h1><p class="intro">Native market scanner</p></div><span class="tag">PRIVATE HQ</span></header>
+<section id="workspace" hidden aria-label="Atlas terminal"><header class="workspace-head"><div><p class="eyebrow">PROJECT ORACLE</p><h1>Atlas Terminal</h1><p class="intro">Native market scanner</p></div><span class="tag">PRIVATE HQ</span></header>
 <aside id="terminalNote">Official Oracle index prices. Delayed prices never generate live estimates.</aside>
 <div class="modes" aria-label="Terminal view"><button id="oracleTab" type="button" aria-pressed="true">Oracle scanner</button><button id="financeTab" type="button" aria-pressed="false">Finance 15m</button><button id="fomoTab" type="button" aria-pressed="false">FOMO Radar</button></div>
-<div id="scanner" class="scan-grid" aria-label="Oracle markets"></div>
+<p class="intro" id="workspaceScanNote">Live BTC, ETH, SOL and XRP advisor tiles stay in the scanner strip above.</p>
 <section id="finance" hidden aria-label="Finance 15m">
 <div class="controls"><label>Financial series<select id="financeSeries" disabled><option>Loading markets…</option></select></label><label>View<select id="financeMode"><option value="contracts">Active contracts</option><option value="results">Recent results</option></select></label></div>
 <p id="financeState" class="intro" role="status"></p><div id="financeRows" class="scan-grid"></div></section>
@@ -72,31 +87,31 @@ const html = `<!doctype html>
 <section class="card parity"><h2>Still in the old Atlas</h2><p class="intro">Paper positions, saved history and model research tools have not moved here yet. Their existing data is unchanged.</p>
 <p><a href="https://projecy-atlas-vxdappvgjypyhjhqr8pl4t5.streamlit.app/" target="_blank" rel="noopener noreferrer">Open old Atlas separately ↗</a></p></section>
 <footer>Atlas HQ · Read-only · No trade execution</footer></section>
-<div id="quickView"><header><div><p class="eyebrow"><span class="signal"></span> CRIMSON PROTOCOL</p><h1>Project <em>Atlas</em></h1><p class="intro">Kalshi market forecasts</p></div><span class="tag">PRIVATE HQ</span></header>
+<div id="quickView">
+<div class="page-kicker"><p class="eyebrow">PROJECT ORACLE</p><h1>Atlas</h1><p class="intro">Kalshi 15-minute forecasts · read only</p></div>
 <aside id="explain" aria-label="Preview disclosure"><strong>Connecting to BTC/USD…</strong></aside>
-<section class="controls" aria-label="Chart controls">
-<label>Data source<select id="scenario"><option value="spot">BTC/USD · Coinbase spot</option><!--live-option--><option value="eth">Oracle · ETH</option><option value="sol">Oracle · SOL</option><option value="xrp">Oracle · XRP</option><option value="socket">Sample · WebSocket</option><option value="rest">Sample · REST</option><option value="stale">Sample · Waiting</option></select></label>
-<label>Chart window<select id="range"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option></select></label>
-</section>
-<section class="card" aria-labelledby="chartHeading">
-<div class="chart-header"><div><p class="eyebrow"><span id="pair">BTC / USD</span></p><h2 id="chartHeading">Kalshi · 15m</h2><strong id="price" class="price">—</strong><div id="age"></div></div><div class="feed"><span id="status" class="tag">LOADING</span><span id="earlyWarn" class="tag warn-badge" hidden>EARLY WARNING</span><p id="source">Preview data</p></div></div>
+<div class="bento">
+<section class="card chart-card bento-chart" id="chartCard" aria-labelledby="chartHeading">
+<div class="chart-header"><div><p class="eyebrow"><span id="pair">BTC / USD</span></p><h2 id="chartHeading">Kalshi · 15m</h2><strong id="price" class="price">—</strong><div id="age"></div></div>
+<div class="kpi-row"><div class="kpi"><span>Delta vs target</span><strong id="gap" class="num">—</strong></div><div class="kpi"><span>Contract close</span><strong id="clock" class="num">—</strong></div></div>
+<div class="feed"><span id="status" class="tag">LOADING</span><span id="earlyWarn" class="tag warn-badge" hidden>EARLY WARNING</span><p id="source">Preview data</p></div></div>
 <div id="chart" role="img" aria-label="Sample BTC index chart"></div>
 <div id="legend" class="legend"><span><i></i> Sample index</span><span><i></i> Example target</span></div>
-<div id="levelTools" class="level-tools" hidden><label><input type="checkbox" id="levels" checked> Pivot levels</label><div id="levelLegend"></div><p class="intro">Chart only · Swing highs and lows from observed official index ticks in 5-second buckets. Not forecast inputs.</p></div>
+<div id="levelTools" class="level-tools" hidden><label><input type="checkbox" id="levels" checked> Support / resistance</label><div id="levelLegend"></div><p class="intro">Chart only · Swing highs and lows from observed official index ticks in 5-second buckets. Not forecast inputs.</p></div>
 <p id="movement" class="intro"></p>
 <p class="intro tv-credit">Charting by TradingView Lightweight Charts™ · <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">tradingview.com</a></p>
 </section>
-<section class="metrics" aria-label="Oracle outputs">
-<article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p><p id="lastEstimate" class="intro held" hidden></p></article>
-<article><p class="eyebrow">LIVE LEAN · EXPERIMENTAL</p><h3 id="lean">—</h3><p id="radar">No confirmed call</p></article>
-<article><p class="eyebrow">CONTRACT CLOSE</p><h3 id="clock">—</h3><p id="gap"></p></article>
-<article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book">—</p><p id="edge" class="intro">EV / Kelly waiting for a live book</p><p id="kelly" class="intro"></p></article>
-</section>
-<section id="advisor" class="card advisor" aria-label="Call and Entry Advisor">
+<section id="advisor" class="card advisor bento-advisor" aria-label="Call and Entry Advisor">
 <div class="chart-header"><div><p class="eyebrow">ORACLE · READ ONLY</p><h2>Call &amp; Entry Advisor</h2></div><span id="advisorAction" class="tag advisor-pill">WAITING</span></div>
 <p id="advisorLocked" class="advisor-locked">LOCKED: —</p>
+<div class="metrics" aria-label="Oracle outputs">
+<article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob" class="num">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p><p id="lastEstimate" class="intro held" hidden></p></article>
+<article><p class="eyebrow">LIVE LEAN · EXPERIMENTAL</p><h3 id="lean">—</h3><p id="radar">No confirmed call</p></article>
+<article><p class="eyebrow">NET EV / QUARTER-KELLY</p><p id="edge" class="intro num">EV / Kelly waiting for a live book</p><p id="kelly" class="intro num"></p></article>
+<article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book" class="num">—</p></article>
+</div>
 <p id="advisorReasons" class="intro">Waiting for Oracle advisor fields.</p>
-<p id="advisorFlow" class="intro">Kalshi flow waiting</p>
+<div id="advisorFlow" class="flow-pills intro">Kalshi flow waiting</div>
 <p id="advisorHeld" class="intro held" hidden>Last known · delayed</p>
 <div id="advisorFlags" class="advisor-flags" aria-label="Sit-out flags">
 <span id="flagChopBox" class="tag advisor-flag" hidden>Chop box</span>
@@ -106,16 +121,41 @@ const html = `<!doctype html>
 <span id="flagLowVolume" class="tag advisor-flag" hidden>Low volume</span>
 </div>
 </section>
-<section id="prereversal" class="card radar" aria-label="Pre-reversal Radar">
+<section id="scoreboard" class="card scoreboard bento-score" aria-label="Live Verified Scoreboard">
+<div class="chart-header"><div><p class="eyebrow">KALSHI SETTLED</p><h2>Live Verified Scoreboard</h2></div><span id="scoreboardRate" class="tag num">—</span></div>
+<p id="scoreboardState" class="intro" role="status">Waiting for first resolved cycle</p>
+<div class="score-grid">
+<article><p class="eyebrow">WIN RATE</p><h3 id="scoreboardWinRate" class="num">—</h3></article>
+<article><p class="eyebrow">RESOLVED</p><h3 id="scoreboardResolved" class="num">0</h3></article>
+<article><p class="eyebrow">SIT-OUT SKIPS</p><h3 id="scoreboardSitOuts" class="num">0</h3></article>
+<article><p class="eyebrow">STREAK</p><h3 id="scoreboardStreak" class="num">0</h3></article>
+</div>
+<div id="scoreboardRecent" class="outcome-row" aria-label="Last eight cycle outcomes"></div>
+<button type="button" id="latestReplay" class="replay-open" hidden>Latest replay</button>
+</section>
+<section id="prereversal" class="card radar bento-radar" aria-label="Pre-reversal Radar">
 <div class="chart-header"><div><p class="eyebrow">PRE-REVERSAL RADAR</p><h2>Early warning</h2></div><span id="earlyBadge" class="tag">IDLE</span></div>
 <p id="radarState" class="intro">Radar idle · waiting for Oracle research fields.</p>
 <div class="scan-grid" id="radarRows">
 <article><p class="eyebrow">WARNING</p><h3 id="warnDir">Idle</h3><p id="warnScore">No warning score yet</p></article>
-<article><p class="eyebrow">BOCPD</p><h3 id="bocpdScore">Idle</h3><p id="bocpdDetail">Regime-shift score idle</p></article>
+<article><p class="eyebrow">BOCPD</p><h3 id="bocpdScore" class="num">Idle</h3><div class="meter bocpd-meter"><div id="bocpdBar" role="presentation"></div></div><p id="bocpdDetail">Regime-shift score idle</p></article>
 <article><p class="eyebrow">DRIVERS</p><p id="radarDrivers">Absorption / exhaustion / CVD idle</p></article>
 </div>
 <p id="radarMeta" class="intro"></p>
+<p id="radarBook" class="intro num">Kalshi bid/ask waiting · book age —</p>
 </section>
+</div>
+<aside id="replayDrawer" class="replay-drawer" hidden aria-label="Round Replay">
+<div class="chart-header"><div><p class="eyebrow">ROUND REPLAY</p><h2 id="replayTitle">Cycle path</h2></div><button type="button" id="replayClose">Close</button></div>
+<div class="replay-kpis">
+<span id="replayCall" class="tag">Call —</span>
+<span id="replayAsk" class="tag num">Ask —</span>
+<span id="replayEv" class="tag num">EV —</span>
+<span id="replaySettle" class="tag">Settlement —</span>
+</div>
+<svg id="replayChart" class="replay-chart" viewBox="0 0 640 240" role="img" aria-label="Round replay chart"></svg>
+<p id="replayState" class="intro">Select a settled cycle to replay the 15-minute path.</p>
+</aside>
 <section id="leviathan" class="card parity" hidden aria-label="Leviathan shadow">
 <h2>Leviathan</h2><p class="intro">Trade flow and pressure · Shadow only. Not part of Oracle’s probability.</p><div class="scan-grid" id="leviathanRows"></div>
 </section><details id="diagnostics" class="card parity" hidden><summary>Oracle research layers</summary><p class="intro">A point-in-time read of the existing Oracle research models. These comparisons don’t change the live probability.</p>
@@ -125,12 +165,110 @@ const html = `<!doctype html>
 </main></body></html>`;
 
 const css = `
-.level-tools{margin-top:10px}.level-tools label{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#f8ecf0}.level-tools input{width:18px;height:18px}.level-tools p{margin:6px 0}.level-tools #levelLegend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.9rem}.level-support{color:#9bcbff}.level-resistance{color:#ffd898}.tv-credit{margin-top:8px}
-.held,#prob.held,#lean.held,#clock.held,#gap.held,#book.held,#edge.held,#kelly.held,#radar.held,#advisorAction.held,#advisorLocked.held,#advisorReasons.held,#advisorFlow.held,.scan-price.held{color:#d0bfbf}#advisorHeld{color:#ffc477}#age.held{color:#ffc477}#price.held{color:#d0bfbf}.warn-badge{color:#ffd6a0;background:#38251b;border-color:#634c2b}.radar,.advisor{margin:12px 0}.radar h3,.advisor h2{margin:.4rem 0}.radar .scan-grid article{background:#1a1016}.advisor{border-color:#71394d;background:#1a1016}.advisor-locked{font:700 1.35rem ui-monospace,monospace;margin:.55rem 0 0}.advisor-pill[data-action=ENTER_YES]{color:#5ce0c2;background:#15332e;border-color:#315f53}.advisor-pill[data-action=ENTER_NO]{color:#ff8ca1;background:#3a1520;border-color:#8a3148}.advisor-pill[data-action=WAIT]{color:#ffd6a0;background:#38251b;border-color:#634c2b}.advisor-pill[data-action=SIT_OUT]{color:#d7c7a4;background:#2a2430;border-color:#6a5a48}.advisor-flags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.advisor-flag{color:#d7c7a4;background:#2a2430;border-color:#6a5a48}
-[hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}.scan-price{font:700 1.25rem ui-monospace,monospace}.scan-grid p{font-size:.81rem}.scan-grid button{min-height:42px;border-radius:10px;border:1px solid #633247;background:#2d1723;color:#ffe5ee;padding:8px 12px;cursor:pointer}.scan-grid button:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.parity{margin-top:12px}.scan-grid p{overflow-wrap:anywhere}.scan-grid details summary{cursor:pointer}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
-
-.atlas-atmosphere{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 8% 70%,#240b27 0%,transparent 56%),radial-gradient(ellipse at 90% 0%,#3e0c23 0%,transparent 48%),#09070b;pointer-events:none;overflow:hidden}.atlas-atmosphere img{width:100%;height:100%;object-fit:cover;object-position:37% 48%;opacity:.29;filter:sepia(.28) saturate(.76) contrast(1.15);animation:atlas-drift 19s ease-in-out infinite alternate}.atlas-atmosphere:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0e0711a0,#08070bbb 58%,#101929c9),repeating-linear-gradient(0deg,transparent 0 5px,#4ef0ff10 6px 7px);box-shadow:inset 0 0 180px #040307}main{position:relative;z-index:1}.appearance{margin:18px 0;color:#f1bdcc;font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance summary{cursor:pointer}.appearance input{font:inherit;max-width:100%}@keyframes atlas-drift{from{transform:scale(1.01) translate3d(0,0,0)}to{transform:scale(1.08) translate3d(1%,1%,0)}}@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.atlas-atmosphere img[data-animated=true]{visibility:hidden}}
-:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#09070b;color:#f8ecf0;--muted:#b9a5b2;--line:#3c2733;--red:#ff647f;--green:#5ce0c2}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 89% 0%,#360b20,transparent 45%),#09070b;min-height:100vh}main{max-width:1010px;margin:auto;padding:18px clamp(15px,4vw,44px)}nav,header,.chart-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{padding:12px 0 21px;border-bottom:1px solid var(--line);font-size:.82rem;color:var(--muted);letter-spacing:.04em}a{color:#ff8ca1;text-underline-offset:4px}header{margin:27px 0 20px}h1{font-size:clamp(2.45rem,8vw,4.5rem);line-height:1;margin:.2rem 0;letter-spacing:-.06em}em{font-style:normal;color:var(--red)}.eyebrow,.tag{font:700 .72rem ui-monospace,monospace;letter-spacing:.12em;color:#ff93a5;margin:0}.signal{display:inline-block;width:7px;height:7px;background:var(--red);border-radius:50%;box-shadow:0 0 12px #eb446c}.tag{display:inline-block;background:#34212d;border:1px solid #71394d;padding:8px 10px;border-radius:999px;white-space:nowrap}.intro,.feed p,article p,footer{color:var(--muted)}.intro{margin:.45rem 0 0}aside{background:#21121a;border:1px solid #633247;border-left:3px solid var(--red);border-radius:11px;padding:13px 14px;color:#f1c4d0;line-height:1.5}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.controls label{display:grid;gap:6px;flex:1 1 145px;font-size:.82rem;color:var(--muted)}select{width:100%;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#1b121b;font:inherit;color:#fff}a:focus-visible,select:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.card,article{border:1px solid var(--line);border-radius:16px;background:#130d15;padding:clamp(13px,3vw,24px);min-width:0}h2{font-size:1.3rem;margin:.25rem 0}.price{font:700 clamp(1.8rem,7vw,2.7rem) ui-monospace,monospace}.feed p{font-size:.8rem;margin:8px 0}.feed [data-tone=good]{color:var(--green);background:#15332e;border-color:#315f53}.feed [data-tone=warn]{color:#ffd6a0;background:#38251b;border-color:#634c2b}#chart{min-height:280px;height:280px;margin-top:16px;position:relative}#chart a#tv-attr-logo{display:none}.legend{display:flex;gap:16px;flex-wrap:wrap;margin:11px 0;color:var(--muted);font-size:.75rem}.legend i{display:inline-block;width:11px;height:3px;background:var(--green);vertical-align:middle;margin-right:4px}.legend span+span i{background:var(--red)}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.metrics h3{margin:.55rem 0}.metrics p:not(.eyebrow){font-size:.86rem;line-height:1.5;margin:.6rem 0 0}.meter{height:6px;background:#3c2534;border-radius:5px;overflow:hidden}.meter>div{height:100%;background:var(--green);width:0}footer{font-size:.75rem;padding:12px 0 24px}@media(max-width:520px){.metrics{grid-template-columns:1fr}.card{padding:12px}.chart-header{align-items:flex-start}.feed{margin-bottom:4px}h1{margin:.45rem 0}}
+:root{color-scheme:dark;--bg:#090B0E;--card:#111419;--card-2:#141820;--line:rgba(255,255,255,.07);--text:#F4F7FB;--muted:#93A0B5;--emerald:#3DDC97;--rose:#FF6B8A;--amber:#F5C16C;--slate:#9AA6B8;--focus:#8EB6FF;font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text)}
+.atlas-atmosphere{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 12% -10%,rgba(61,220,151,.08),transparent 42%),radial-gradient(ellipse at 90% 0%,rgba(142,182,255,.07),transparent 38%),var(--bg)}
+.atlas-atmosphere img{width:100%;height:100%;object-fit:cover;opacity:.16;filter:saturate(.7) contrast(1.05)}
+main{position:relative;z-index:1;max-width:1280px;margin:auto;padding:16px clamp(14px,3vw,28px) 32px}
+a{color:#B9CCFF;text-underline-offset:3px}a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:20px;background:rgba(17,20,25,.92);backdrop-filter:blur(16px)}
+.brand{font-weight:700;letter-spacing:-.03em;color:var(--text);text-decoration:none;padding:8px 10px}
+.asset-pills,.top-tools,.modes,.kpi-row,.score-grid,.outcome-row,.advisor-flags,.flow-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.asset-pills{margin-right:auto}
+.asset-pill,.chime-toggle,.modes button,.scan-strip button{cursor:pointer;border:1px solid var(--line);background:var(--card-2);color:var(--text);border-radius:999px;min-height:40px;padding:8px 14px;font:650 13px system-ui}
+.asset-pill[aria-pressed=true],.modes button[aria-pressed=true],.chime-toggle[aria-pressed=true]{background:#1C2430;border-color:rgba(142,182,255,.35);color:#fff}
+.conn-orb{width:10px;height:10px;border-radius:50%;background:var(--slate);box-shadow:0 0 0 4px rgba(154,166,184,.12)}
+.conn-orb[data-tone=good]{background:var(--emerald);box-shadow:0 0 12px rgba(61,220,151,.55)}
+.conn-orb[data-tone=warn]{background:var(--amber);box-shadow:0 0 12px rgba(245,193,108,.4)}
+.pill-select{display:grid;gap:4px;font-size:.72rem;color:var(--muted)}
+select{min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#0E1218;color:var(--text);font:inherit}
+.page-kicker{margin:18px 0 8px}.page-kicker h1,.workspace-head h1{margin:.15rem 0;font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.05em}
+.eyebrow,.tag{font:700 .7rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;color:var(--muted);margin:0}
+.tag{display:inline-flex;align-items:center;background:#171C24;border:1px solid var(--line);padding:7px 10px;border-radius:999px;white-space:nowrap;color:var(--text)}
+.intro,.feed p,article p,footer,.kpi span{color:var(--muted)}.intro{margin:.45rem 0 0}
+aside{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;color:#D5DEEA;line-height:1.5}
+.scan-strip{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0}
+.scan-strip article,.card,article{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:14px 16px;min-width:0}
+.scan-strip article{background:var(--card-2);display:grid;gap:8px;cursor:pointer;padding:12px 14px}
+.scan-strip h2{margin:0;font-size:.82rem;letter-spacing:.08em;color:var(--muted)}
+.scan-strip .scan-status,.scan-strip article>p:not(.scan-prob),.scan-strip button{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.scan-strip article{position:relative}
+.scan-price,.price,.num,#clock,#gap,#prob,#lean,#book,#edge,#kelly,#scoreboardRate,#scoreboardWinRate,#scoreboardResolved,#scoreboardSitOuts,#scoreboardStreak,.advisor-locked{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.scan-price{font-weight:700;font-size:1.2rem}
+.scan-prob{color:var(--muted);font-size:.85rem;margin:0}
+.scan-pill{justify-self:start}
+.bento{display:grid;grid-template-columns:1fr;gap:12px}
+.chart-header,.workspace-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kpi-row{gap:18px;margin-top:8px}
+.kpi{display:grid;gap:2px;min-width:128px}.kpi span{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}.kpi strong{font-size:1.05rem}
+.price{display:block;font-weight:750;font-size:clamp(1.8rem,5vw,2.6rem);letter-spacing:-.04em}
+#chart{min-height:280px;height:280px;margin-top:14px;position:relative}#chart a#tv-attr-logo{display:none}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:11px 0;color:var(--muted);font-size:.75rem}
+.legend i{display:inline-block;width:11px;height:3px;background:var(--emerald);vertical-align:middle;margin-right:4px}
+.legend span+span i{background:var(--rose)}
+.level-tools{margin-top:10px}.level-tools label{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--text)}
+.level-tools input{width:18px;height:18px}.level-tools p{margin:6px 0}
+.level-tools #levelLegend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.9rem}
+.level-support{color:#8EB6FF}.level-resistance{color:var(--amber)}.tv-credit{margin-top:8px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.metrics article{background:#0E1218;border-radius:14px;padding:12px}
+.metrics h3{margin:.45rem 0}
+.meter{height:7px;background:#1B2230;border-radius:99px;overflow:hidden}
+.meter>div{height:100%;width:0;background:linear-gradient(90deg,#2BBF86,var(--emerald))}
+.bocpd-meter{margin:.45rem 0}
+.advisor{position:relative;overflow:hidden}
+.advisor:before,.chart-card:before{content:'';position:absolute;inset:auto auto 55% -10%;width:220px;height:220px;border-radius:50%;filter:blur(40px);opacity:.0;pointer-events:none}
+.advisor[data-action=ENTER_YES]:before,.chart-card[data-action=ENTER_YES]:before{opacity:.28;background:radial-gradient(circle,rgba(61,220,151,.85),transparent 70%)}
+.advisor[data-action=ENTER_NO]:before,.chart-card[data-action=ENTER_NO]:before{opacity:.28;background:radial-gradient(circle,rgba(255,107,138,.85),transparent 70%)}
+.advisor[data-action=WAIT]:before,.chart-card[data-action=WAIT]:before{opacity:.22;background:radial-gradient(circle,rgba(245,193,108,.8),transparent 70%)}
+.advisor[data-action=SIT_OUT]:before,.chart-card[data-action=SIT_OUT]:before{opacity:.16;background:radial-gradient(circle,rgba(154,166,184,.7),transparent 70%)}
+.advisor-locked{font-weight:750;font-size:1.35rem;margin:.55rem 0 0}
+.advisor-pill[data-action=ENTER_YES],.scan-pill[data-action=ENTER_YES]{color:#06281C;background:var(--emerald);border-color:#2BBF86}
+.advisor-pill[data-action=ENTER_NO],.scan-pill[data-action=ENTER_NO]{color:#3A0B16;background:var(--rose);border-color:#E25574}
+.advisor-pill[data-action=WAIT],.scan-pill[data-action=WAIT]{color:#2A1E08;background:var(--amber);border-color:#D7A44E}
+.advisor-pill[data-action=SIT_OUT],.scan-pill[data-action=SIT_OUT]{color:#10141C;background:var(--slate);border-color:#7E8A9C}
+.advisor-flag{color:var(--slate);background:#171C24}
+.flow-pills{margin-top:8px}
+.score-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.score-grid article{background:#0E1218}
+.outcome-pill{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:28px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);font:700 .72rem ui-monospace,monospace}
+.outcome-pill[data-correct=yes]{background:rgba(61,220,151,.16);color:var(--emerald)}
+.outcome-pill[data-correct=no]{background:rgba(255,107,138,.16);color:var(--rose)}
+.outcome-pill[data-correct=skip]{background:rgba(154,166,184,.12);color:var(--slate)}
+.outcome-pill{cursor:pointer}
+.replay-open,.replay-drawer button{cursor:pointer;border:1px solid var(--line);background:var(--card-2);color:var(--text);border-radius:999px;min-height:40px;padding:8px 14px;font:650 13px system-ui}
+.replay-drawer{margin:12px 0;border:1px solid var(--line);border-radius:20px;background:var(--card);padding:16px 18px;grid-column:1/-1}
+.replay-kpis{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.replay-chart{width:100%;height:240px;display:block;background:#0E1218;border:1px solid var(--line);border-radius:16px}
+.replay-chart .replay-grid{stroke:rgba(255,255,255,.07);stroke-width:1}
+.replay-chart .replay-target{stroke:#FF6B8A;stroke-width:1.5;stroke-dasharray:5 5}
+.replay-chart .replay-path{fill:none;stroke:#3DDC97;stroke-width:2.4}
+.replay-chart .replay-call{stroke:#8EB6FF;stroke-width:1.5;stroke-dasharray:3 4}
+.replay-chart .replay-label{fill:#93A0B5;font:11px ui-monospace,SFMono-Regular,Menlo,monospace}
+.held,#prob.held,#lean.held,#clock.held,#gap.held,#book.held,#edge.held,#kelly.held,#radar.held,#advisorAction.held,#advisorLocked.held,#advisorReasons.held,#advisorFlow.held,.scan-price.held,.scan-prob.held,.scan-pill.held{color:#C5CEDB}
+#advisorHeld,#age.held{color:var(--amber)}#price.held{color:#C5CEDB}
+.warn-badge{color:#2A1E08;background:var(--amber);border-color:#D7A44E}
+.feed [data-tone=good]{color:#06281C;background:var(--emerald);border-color:#2BBF86}
+.feed [data-tone=warn]{color:#2A1E08;background:var(--amber);border-color:#D7A44E}
+#age{font:13px system-ui;color:var(--muted)}
+.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}
+.scan-grid p,.scan-strip p{font-size:.81rem;overflow-wrap:anywhere}
+.scan-grid button,.scan-strip button{min-height:40px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+.controls label{display:grid;gap:6px;flex:1 1 145px;font-size:.82rem;color:var(--muted)}
+.modes{margin:12px 0}.parity{margin-top:12px}.scan-grid details summary,.appearance summary{cursor:pointer}
+.appearance{margin:18px 0;color:var(--muted);font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance input{font:inherit;max-width:100%}
+footer{font-size:.75rem;padding:12px 0 24px}
+@media(min-width:760px){.scan-strip{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:980px){
+.bento{grid-template-columns:repeat(12,1fr)}
+.bento-chart{grid-column:span 8}
+.bento-advisor{grid-column:span 4}
+.bento-score,.bento-radar{grid-column:span 6}
+}
+@media(max-width:720px){.metrics,.score-grid{grid-template-columns:1fr}.topbar{border-radius:16px}.card{padding:12px}}
+@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.advisor:before,.chart-card:before{filter:none}}
 `;
 
 const js = `
@@ -157,29 +295,29 @@ function renderTvChart(s,points,support,resistance){
     by('chart').replaceChildren();
     tvChart=lib.createChart(by('chart'),{
       autoSize:true,
-      layout:{background:{type:'solid',color:'#130d15'},textColor:'#c9b0be',attributionLogo:false,fontFamily:'ui-monospace, SFMono-Regular, Menlo, monospace'},
-      grid:{vertLines:{color:'#3b2b36'},horzLines:{color:'#3b2b36'}},
-      rightPriceScale:{borderColor:'#3c2733'},
-      timeScale:{borderColor:'#3c2733',timeVisible:true,secondsVisible:true,rightOffset:2},
-      crosshair:{vertLine:{color:'#ff93a5',labelBackgroundColor:'#ac2346'},horzLine:{color:'#ff93a5',labelBackgroundColor:'#ac2346'}}
+      layout:{background:{type:'solid',color:'#111419'},textColor:'#93A0B5',attributionLogo:false,fontFamily:'ui-monospace, SFMono-Regular, Menlo, monospace'},
+      grid:{vertLines:{color:'rgba(255,255,255,.06)'},horzLines:{color:'rgba(255,255,255,.06)'}},
+      rightPriceScale:{borderColor:'rgba(255,255,255,.07)'},
+      timeScale:{borderColor:'rgba(255,255,255,.07)',timeVisible:true,secondsVisible:true,rightOffset:2},
+      crosshair:{vertLine:{color:'#8EB6FF',labelBackgroundColor:'#1C2430'},horzLine:{color:'#8EB6FF',labelBackgroundColor:'#1C2430'}}
     });
     tvSeries=tvChart.addSeries(lib.AreaSeries,{
-      lineColor:'#5ce0c2',topColor:'rgba(92,224,194,.28)',bottomColor:'rgba(92,224,194,0)',
+      lineColor:'#3DDC97',topColor:'rgba(61,220,151,.28)',bottomColor:'rgba(61,220,151,0)',
       lineWidth:2,priceLineVisible:false,lastValueVisible:true,
       priceFormat:{type:'price',precision:Number(s.target)<10?5:2,minMove:Number(s.target)<10?.00001:.01}
     });
   }
   tvSeries.applyOptions({
-    lineColor:held?'#d0bfbf':'#5ce0c2',
-    topColor:held?'rgba(208,191,191,.18)':'rgba(92,224,194,.28)',
+    lineColor:held?'#C5CEDB':'#3DDC97',
+    topColor:held?'rgba(197,206,219,.18)':'rgba(61,220,151,.28)',
     priceFormat:{type:'price',precision:Number(s.target)<10?5:2,minMove:Number(s.target)<10?.00001:.01}
   });
   tvSeries.setData(points);
   for(const line of tvLines)tvSeries.removePriceLine(line);
   tvLines=[];
-  if(!s.spot&&Number.isFinite(s.target))tvLines.push(tvSeries.createPriceLine({price:s.target,color:'#ff647f',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'Target'}));
-  if(support!==null)tvLines.push(tvSeries.createPriceLine({price:support,color:'#75baff',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'Support'}));
-  if(resistance!==null)tvLines.push(tvSeries.createPriceLine({price:resistance,color:'#f6c46b',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'Resistance'}));
+  if(!s.spot&&Number.isFinite(s.target))tvLines.push(tvSeries.createPriceLine({price:s.target,color:'#FF6B8A',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'Target'}));
+  if(support!==null)tvLines.push(tvSeries.createPriceLine({price:support,color:'#8EB6FF',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'Support'}));
+  if(resistance!==null)tvLines.push(tvSeries.createPriceLine({price:resistance,color:'#F5C16C',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'Resistance'}));
   tvChart.timeScale().fitContent();
 }
 function draw(s){
@@ -213,6 +351,7 @@ function render(s){
   by('explain').textContent=live?'Live Oracle · Read-only experimental estimates, not confirmed trade calls.':'Sample playback only. Not connected to live prices or trades.';
   by('status').textContent=s.label;
   by('status').dataset.tone=s.scenario==='stale'?'warn':'good';
+  paintConn(s.scenario==='stale'?'warn':'good');
   by('source').textContent=s.source;
   const last=s.series.at(-1);
   by('price').textContent=live?(s.value===null?'—':indexed(s.value)):(last?indexed(last.value):'—');
@@ -231,6 +370,164 @@ const heldIds=['price','age','prob','lean','clock','gap','book','edge','kelly','
 const advisorActionLabel={ENTER_YES:'ENTER YES',ENTER_NO:'ENTER NO',WAIT:'WAIT',SIT_OUT:'SIT OUT'};
 const advisorLockedLabel={YES:'LOCKED: YES',NO:'LOCKED: NO',SIT_OUT:'LOCKED: SIT OUT'};
 const sitOutFlagIds={chop_box:'flagChopBox',flat_open:'flagFlatOpen',thin_session:'flagThinSession',wide_spread:'flagWideSpread',low_volume:'flagLowVolume'};
+const CHIME_KEY='atlas-entry-chime';
+const chimedEntries=new Set();
+let chimeCtx=null,scoreTimer=null,lastBookAge=null;
+function paintConn(tone){
+ const orb=by('connOrb');
+ if(orb)orb.dataset.tone=tone==='good'?'good':'warn';
+}
+function paintGlow(action){
+ const next=action||'';
+ if(by('advisor'))by('advisor').dataset.action=next;
+ if(by('chartCard'))by('chartCard').dataset.action=next;
+}
+function chimeEnabled(){
+ try{return localStorage.getItem(CHIME_KEY)==='on';}catch{return false;}
+}
+function syncChimeButton(){
+ const on=chimeEnabled(), btn=by('chimeToggle');
+ if(!btn)return;
+ btn.setAttribute('aria-pressed',String(on));
+ btn.textContent=on?'Chime: On':'Chime: Off';
+}
+function playChime(){
+ if(!chimeEnabled())return;
+ try{
+  const Ctor=globalThis.AudioContext||globalThis.webkitAudioContext;
+  if(!Ctor)return;
+  chimeCtx=chimeCtx||new Ctor();
+  if(chimeCtx.state==='suspended')chimeCtx.resume();
+  const now=chimeCtx.currentTime;
+  const osc=chimeCtx.createOscillator(), gain=chimeCtx.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(880,now);
+  gain.gain.setValueAtTime(0.0001,now);
+  gain.gain.exponentialRampToValueAtTime(0.07,now+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001,now+0.28);
+  osc.connect(gain);gain.connect(chimeCtx.destination);
+  osc.start(now);osc.stop(now+0.3);
+ }catch{}
+}
+function maybeChime(asset,pair,action){
+ if(action!=='ENTER_YES'&&action!=='ENTER_NO')return;
+ const key=asset+':'+(pair||'')+':'+action;
+ if(chimedEntries.has(key))return;
+ chimedEntries.add(key);
+ playChime();
+}
+function syncAssetPills(){
+ if(typeof document.querySelectorAll!=='function')return;
+ const mode=by('scenario').value;
+ for(const btn of document.querySelectorAll('.asset-pill')){
+  const on=btn.dataset.mode===mode||(mode==='spot'&&btn.dataset.mode==='live');
+  btn.setAttribute('aria-pressed',String(!!on&&mode!=='socket'&&mode!=='rest'&&mode!=='stale'));
+ }
+}
+function paintScoreboard(data){
+ const resolved=Number(data?.resolved)||0;
+ by('scoreboardResolved').textContent=String(resolved);
+ by('scoreboardSitOuts').textContent=String(Number(data?.sit_outs)||0);
+ by('scoreboardStreak').textContent=String(Number(data?.streak)||0);
+ const rate=data?.win_rate;
+ const rateText=Number.isFinite(rate)?(100*rate).toFixed(0)+'%':'—';
+ by('scoreboardWinRate').textContent=rateText;
+ by('scoreboardRate').textContent=resolved?rateText:'—';
+ by('scoreboardState').textContent=resolved?'Kalshi-settled Oracle calls':'Waiting for first resolved cycle';
+ const row=by('scoreboardRecent');
+ row.replaceChildren();
+ for(const item of data?.recent||[]){
+  const pill=document.createElement('button');
+  pill.type='button';
+  pill.className='outcome-pill';
+  pill.dataset.correct=item.correct===true?'yes':item.correct===false?'no':'skip';
+  pill.dataset.ticker=item.ticker||'';
+  pill.textContent=(item.asset||'')+' '+(item.locked_call==='SIT_OUT'?'SIT':(item.outcome||'—'));
+  pill.onclick=()=>openReplay(item.ticker,item.replay);
+  row.append(pill);
+ }
+ const latest=by('latestReplay');
+ if(latest){
+  latest.hidden=!data?.latest_replay;
+  latest.onclick=()=>openReplay(data.latest_replay);
+ }
+}
+function svgNode(name,attrs){
+ const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+ for(const [k,v] of Object.entries(attrs||{}))el.setAttribute(k,v);
+ return el;
+}
+function drawReplay(replay){
+ const svg=by('replayChart');
+ if(!svg||typeof document.createElementNS!=='function')return;
+ svg.replaceChildren();
+ const points=Array.isArray(replay?.points)?replay.points.filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])):[];
+ const w=640,h=240,pad=28;
+ svg.setAttribute('viewBox','0 0 '+w+' '+h);
+ if(!points.length){
+  const label=svgNode('text',{x:pad,y:h/2,class:'replay-label'});
+  label.textContent='No replay points stored for this cycle.';
+  svg.append(label);
+  return;
+ }
+ const prices=points.map(p=>p[1]);
+ if(Number.isFinite(replay.target_price))prices.push(replay.target_price);
+ let min=Math.min(...prices), max=Math.max(...prices);
+ if(min===max){min-=1;max+=1;}
+ const t0=points[0][0], t1=points.at(-1)[0]===t0?t0+1:points.at(-1)[0];
+ const x=t=>pad+(w-2*pad)*((t-t0)/(t1-t0));
+ const y=p=>h-pad-(h-2*pad)*((p-min)/(max-min));
+ svg.append(svgNode('line',{x1:pad,y1:h-pad,x2:w-pad,y2:h-pad,class:'replay-grid'}));
+ svg.append(svgNode('line',{x1:pad,y1:pad,x2:pad,y2:h-pad,class:'replay-grid'}));
+ if(Number.isFinite(replay.target_price)){
+  const ty=y(replay.target_price);
+  svg.append(svgNode('line',{x1:pad,y1:ty,x2:w-pad,y2:ty,class:'replay-target'}));
+  const tag=svgNode('text',{x:w-pad-4,y:ty-6,class:'replay-label','text-anchor':'end'});
+  tag.textContent='Target';
+  svg.append(tag);
+ }
+ const d=points.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
+ svg.append(svgNode('path',{d,class:'replay-path'}));
+ if(Number.isFinite(replay.locked_at_ms)&&replay.locked_at_ms>=t0&&replay.locked_at_ms<=t1){
+  const cx=x(replay.locked_at_ms);
+  svg.append(svgNode('line',{x1:cx,y1:pad,x2:cx,y2:h-pad,class:'replay-call'}));
+  const mark=svgNode('text',{x:cx+4,y:pad+12,class:'replay-label'});
+  mark.textContent='Call';
+  svg.append(mark);
+ }
+}
+function paintReplay(replay){
+ const drawer=by('replayDrawer');
+ if(!drawer)return;
+ drawer.hidden=false;
+ const call=replay?.locked_call==='SIT_OUT'?'SIT OUT':(replay?.locked_call||'—');
+ by('replayTitle').textContent=(replay?.asset||'Cycle')+' · '+(replay?.ticker||'replay');
+ by('replayCall').textContent='Call '+call;
+ by('replayAsk').textContent=Number.isFinite(replay?.call_ask)?('Ask '+(100*replay.call_ask).toFixed(1)+'¢'):'Ask —';
+ by('replayEv').textContent=Number.isFinite(replay?.call_ev)?('EV '+(replay.call_ev>=0?'+':'')+(100*replay.call_ev).toFixed(1)+'¢'):'EV —';
+ const settle=replay?.locked_call==='SIT_OUT'?'SIT OUT':replay?.correct===true?'WIN':replay?.correct===false?'LOSS':(replay?.outcome||'PENDING');
+ by('replaySettle').textContent='Settlement '+settle;
+ by('replaySettle').dataset.correct=replay?.correct===true?'yes':replay?.correct===false?'no':'skip';
+ by('replayState').textContent=replay?.points?.length?'Target line, live path, and call timestamp for this 15-minute cycle.':'Replay points were not stored for this cycle.';
+ drawReplay(replay||{});
+}
+async function openReplay(ticker,cached){
+ if(cached?.points?.length){paintReplay(cached);return;}
+ if(!ticker)return;
+ try{
+  const res=await fetch('/admin/atlas/scoreboard.json?replay='+encodeURIComponent(ticker),{cache:'no-store',credentials:'same-origin'});
+  if(res.status===401){location.assign('/admin/');return;}
+  if(!res.ok){paintReplay({ticker,points:[]});return;}
+  paintReplay(await res.json());
+ }catch{paintReplay({ticker,points:[]});}
+}
+async function refreshScoreboard(){
+ try{
+  const res=await fetch('/admin/atlas/scoreboard.json',{cache:'no-store',credentials:'same-origin'});
+  if(res.status===401){location.assign('/admin/');return;}
+  if(!res.ok)return;
+  paintScoreboard(await res.json());
+ }catch{}
+}
 function markHeld(on){
  for(const id of heldIds)by(id).classList.toggle('held',!!on);
 }
@@ -289,6 +586,7 @@ function paintRadar(s,heldOn){
   if(!heldOn){
    by('warnDir').textContent='Idle';by('warnScore').textContent='No warning score yet';
    by('bocpdScore').textContent='Idle';by('bocpdDetail').textContent='Regime-shift score idle';
+   if(by('bocpdBar'))by('bocpdBar').style.width='0%';
    by('radarDrivers').textContent='Absorption / exhaustion / CVD idle';
    by('radarMeta').textContent='';
   }
@@ -297,6 +595,7 @@ function paintRadar(s,heldOn){
   by('warnDir').textContent=dir;
   by('warnScore').textContent=Number.isFinite(pre?.score)?('Warning score '+(100*pre.score).toFixed(0)+'%'):'Warning score pending';
   by('bocpdScore').textContent=Number.isFinite(bocpd?.score)?(100*bocpd.score).toFixed(0)+'%':'Idle';
+  if(by('bocpdBar'))by('bocpdBar').style.width=(Number.isFinite(bocpd?.score)?Math.round(100*bocpd.score):0)+'%';
   by('bocpdDetail').textContent=Number.isFinite(bocpd?.changepoint_probability)?('Changepoint '+(100*bocpd.changepoint_probability).toFixed(0)+'%'):'Regime-shift score idle';
   const drivers=[];
   const flow=s?.leviathan?.sources?.find(r=>r.status==='fresh')||s?.leviathan?.sources?.[0];
@@ -315,7 +614,16 @@ function paintRadar(s,heldOn){
   ].filter(Boolean).join(' · ');
   by('radarState').textContent=early?'Early-warning conditions are present. Research only.':(heldOn?'Last known · delayed':'Radar watching · not a confirmed call.');
  }
- for(const id of ['warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers'])by(id).classList.toggle('held',!!heldOn);
+ const book=s?.book, cents=v=>Number.isFinite(v)?(100*v).toFixed(1)+'¢':'—';
+ if(book&&(Number.isFinite(book.yes_bid)||Number.isFinite(book.yes_ask))){
+  lastBookAge=Number.isFinite(book.book_age_ms)?book.book_age_ms:lastBookAge;
+  by('radarBook').textContent='YES '+cents(book.yes_bid)+' / '+cents(book.yes_ask)+' · NO '+cents(book.no_bid)+' / '+cents(book.no_ask)+' · book age '+(Number.isFinite(lastBookAge)?Math.round(lastBookAge/1000)+'s':'—');
+ }else if(lastBookText){
+  by('radarBook').textContent=lastBookText+(Number.isFinite(lastBookAge)?' · book age '+Math.round(lastBookAge/1000)+'s':'');
+ }else if(!heldOn){
+  by('radarBook').textContent='Kalshi bid/ask waiting · book age —';
+ }
+ for(const id of ['warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers','radarBook'])if(by(id))by(id).classList.toggle('held',!!heldOn);
 }
 function centsLabel(v,signed){
  if(!Number.isFinite(v))return '—';
@@ -332,11 +640,13 @@ function paintAdvisor(advisor,heldOn){
   locked.textContent='LOCKED: —';
   reasons.textContent='Waiting for Oracle advisor fields.';
   flow.textContent='Kalshi flow waiting';
+  paintGlow('');
   for(const id of Object.values(sitOutFlagIds))by(id).hidden=true;
   by('advisorHeld').hidden=true;
  }else{
   action.textContent=advisorActionLabel[shown.action]||'WAITING';
   action.dataset.action=shown.action||'';
+  paintGlow(shown.action||'');
   locked.textContent=advisorLockedLabel[shown.locked_call]||'LOCKED: —';
   reasons.textContent=(shown.reasons||[]).join(' · ')||'No advisor reasons yet';
   const mf=shown.market_flow||{};
@@ -346,6 +656,7 @@ function paintAdvisor(advisor,heldOn){
   const flags=shown.sit_out_flags||{};
   for(const [key,id] of Object.entries(sitOutFlagIds))by(id).hidden=flags[key]!==true;
   by('advisorHeld').hidden=!heldOn;
+  if(!heldOn)maybeChime(by('pair').textContent.split(' ')[0]||'BTC',ticker,shown.action);
  }
  for(const id of ['advisorAction','advisorLocked','advisorReasons','advisorFlow','advisorHeld'])by(id).classList.toggle('held',!!heldOn&&!!shown);
 }
@@ -415,6 +726,7 @@ function holdReading(reason){
   resetContract();remember(stamp,true);
   by('status').textContent=stamp?'DELAYED':'WAITING';
   by('status').dataset.tone='warn';
+  paintConn('warn');
   if(!lastEstimate){by('prob').textContent='—';by('bar').style.width='0%';}
   by('reason').textContent=reason;
   showLastEstimate();
@@ -423,6 +735,7 @@ function holdReading(reason){
  remember(stamp,true);markHeld(true);
  by('status').textContent='DELAYED';
  by('status').dataset.tone='warn';
+ paintConn('warn');
  by('reason').textContent=reason||'Last known · delayed';
  if(lastEstimate&&lastEstimate.ticker===ticker){
   by('prob').textContent='YES '+lastEstimate.yes+'% · NO '+(100-lastEstimate.yes).toFixed(1)+'%';
@@ -466,6 +779,8 @@ function clearReading(reason){
  by('movement').textContent=by('source').textContent='';
  by('reason').textContent=reason;by('status').textContent='WAITING';
  by('status').dataset.tone='warn';
+ paintConn('warn');
+ paintGlow('');
  paintRadar(null,false);by('earlyWarn').hidden=true;
  lastAdvisor=null;paintAdvisor(null,false);
 }
@@ -477,6 +792,7 @@ async function refresh(){
  if(lastMode!==mode){clearTimeout(expires);clearReading('Connecting…');clearDiagnostics();}
  by('diagnostics').hidden=!live||spot;
  lastMode=mode;
+ syncAssetPills();
  by('legend').style.display=spot?'none':'';
  by('legend').firstElementChild.lastChild.textContent=live?' Official index':' Sample index';
  by('legend').lastElementChild.lastChild.textContent=live?' Oracle target':' Example target';
@@ -503,7 +819,7 @@ async function refresh(){
  ticks=ticks.filter(p=>p.time>=sample.time-90000);
  const series=ticks;
  remember(sample.time);by('price').textContent=dollars.format(sample.price);
- by('status').textContent='SPOT';by('status').dataset.tone='good';
+ by('status').textContent='SPOT';by('status').dataset.tone='good';paintConn('good');
  by('source').textContent='Coinbase · '+new Date(sample.time).toLocaleTimeString();
  by('movement').textContent='Last trade · BTC/USD';
  by('reason').textContent='Spot prices do not generate Oracle predictions.';
@@ -552,18 +868,41 @@ async function refresh(){
 }
 const watchAssets={BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'};
 const scanCards={};
+function scannerActive(){
+ return !document.hidden&&(!full||terminalView==='oracle');
+}
+function paintScanAdvisor(c,data,heldOn){
+ const yes=Number.isFinite(data?.yes)?Math.round(data.yes*1000)/10:c.yes;
+ if(Number.isFinite(yes)){c.yes=yes;c.prob.textContent='P(YES) '+yes.toFixed(1)+'%';}
+ else if(!c.prob.textContent||c.prob.textContent==='—')c.prob.textContent='P(YES) —';
+ const action=data?.advisor?.action||c.action;
+ if(action){
+  c.action=action;
+  c.pill.textContent=advisorActionLabel[action]||'WAITING';
+  c.pill.dataset.action=action;
+ }
+ c.prob.classList.toggle('held',!!heldOn);
+ c.pill.classList.toggle('held',!!heldOn);
+ if(!heldOn&&data?.ticker)maybeChime(c.asset,data.ticker,action);
+}
 function setupScanner(){
-  if(Object.keys(scanCards).length)return;
+  if(Object.keys(scanCards).length||typeof document.createElement!=='function')return;
   for(const [asset,mode] of Object.entries(watchAssets)){
     const card=document.createElement('article'),title=document.createElement('h2'),
       price=document.createElement('strong'),status=document.createElement('p'),
-      time=document.createElement('p'),button=document.createElement('button');
+      time=document.createElement('p'),button=document.createElement('button'),
+      prob=document.createElement('p'),pill=document.createElement('span');
     title.textContent=asset+' · 15m';price.textContent='—';price.className='scan-price';
     status.className='scan-status';status.textContent='Waiting for official index';
+    prob.className='scan-prob num';prob.textContent='P(YES) —';
+    pill.className='tag scan-pill advisor-pill';pill.textContent='WAITING';
     button.type='button';button.textContent='Open '+asset+' chart';
-    button.onclick=()=>{by('scenario').value=mode;toggle(false);};
-    card.append(title,price,status,time,button);by('scanner').append(card);
-    scanCards[asset]={price,status,time,stamp:0,expiry:null,contract:'',controller:null,timer:null};
+    const open=()=>{by('scenario').value=mode;if(full)toggle(false);else refresh();};
+    button.onclick=open;card.onclick=open;card.tabIndex=0;
+    card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
+    card.dataset.asset=asset;
+    card.append(title,price,status,time,button,prob,pill);by('scanner').append(card);
+    scanCards[asset]={asset,price,status,time,prob,pill,stamp:0,expiry:null,contract:'',controller:null,timer:null,yes:null,action:''};
   }
 }
 function stopScanner(){
@@ -576,7 +915,7 @@ function stopScanner(){
 }
 async function refreshMarket(asset){
  const c=scanCards[asset];
- if(!c||!full||document.hidden||terminalView!=='oracle')return;
+ if(!c||!scannerActive())return;
  clearTimeout(c.timer);c.timer=null;
  c.controller?.abort();
  const ctl=new AbortController();c.controller=ctl;
@@ -591,23 +930,24 @@ async function refreshMarket(asset){
   if(c.controller!==ctl)return;
   if(data.ticker&&c.contract&&data.ticker!==c.contract){
    c.stamp=0;
-   if(c.price.textContent&&c.price.textContent!=='—'){c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';}
+   if(c.price.textContent&&c.price.textContent!=='—'){c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';paintScanAdvisor(c,null,true);}
   }
   c.contract=data.ticker||c.contract;
   if(data.asset!==asset||data.status!=='fresh'||!(left>0)||!Number.isFinite(data.value)||!Number.isFinite(data.source_ms)||data.source_ms<c.stamp)throw Error('Waiting for official index');
   c.stamp=data.source_ms;c.price.textContent=dollars.format(data.value);c.price.classList.toggle('held',false);
   c.time.textContent='Index updated '+new Date(c.stamp).toLocaleTimeString();
   c.status.textContent='LIVE · '+(data.transport==='rest'?'official REST':'official live feed');
+  paintScanAdvisor(c,data,false);
   clearTimeout(c.expiry);
-  c.expiry=setTimeout(()=>{c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';},left);
- }catch(err){if(c.controller===ctl){clearTimeout(c.expiry);const heldPrice=c.price.textContent&&c.price.textContent!=='—';if(heldPrice)c.price.classList.toggle('held',true);c.status.textContent=heldPrice||c.stamp?'Last known · delayed':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
+  c.expiry=setTimeout(()=>{c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';paintScanAdvisor(c,null,true);},left);
+ }catch(err){if(c.controller===ctl){clearTimeout(c.expiry);const heldPrice=c.price.textContent&&c.price.textContent!=='—';if(heldPrice){c.price.classList.toggle('held',true);paintScanAdvisor(c,null,true);}c.status.textContent=heldPrice||c.stamp?'Last known · delayed':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
  finally{
   clearTimeout(deadline);
-  if(c.controller===ctl&&full&&!document.hidden&&terminalView==='oracle')c.timer=setTimeout(()=>refreshMarket(asset),1000);
+  if(c.controller===ctl&&scannerActive())c.timer=setTimeout(()=>refreshMarket(asset),1000);
  }
 }
 function runScanner(){
- if(!full||document.hidden||terminalView!=='oracle')return;
+ if(!scannerActive()||typeof document.createElement!=='function')return;
  setupScanner();
  for(const asset of Object.keys(scanCards))if(!scanCards[asset].controller&&!scanCards[asset].timer)refreshMarket(asset);
 }
@@ -725,12 +1065,27 @@ function toggle(next){
  by('quickView').hidden=full;by('workspace').hidden=!full;
  by('quick').setAttribute('aria-pressed',String(!full));by('full').setAttribute('aria-pressed',String(full));
  if(full){clearDiagnostics();clearFlow();pause('Paused');refresh();setTerminal(terminalView);}
- else{stopFomo();stopFinance();stopScanner();refresh();}
+ else{stopFomo();stopFinance();by('scanner').hidden=false;refresh();runScanner();}
 }
 by('quick').onclick=()=>toggle(false);by('full').onclick=()=>toggle(true);
 by('scenario').addEventListener('change',refresh);
 for(const id of ['range','levels'])by(id).addEventListener('change',()=>{if(lastChart)draw(lastChart);});
-document.addEventListener('visibilitychange',()=>{if(!full)refresh();else if(document.hidden){stopScanner();stopFinance();stopFomo();}else setTerminal(terminalView);});
+if(typeof document.querySelectorAll==='function'){
+ for(const btn of document.querySelectorAll('.asset-pill'))btn.addEventListener('click',()=>{by('scenario').value=btn.dataset.mode;refresh();});
+}
+if(by('chimeToggle'))by('chimeToggle').onclick=()=>{
+ try{localStorage.setItem(CHIME_KEY,chimeEnabled()?'off':'on');}catch{}
+ syncChimeButton();
+ if(chimeEnabled())playChime();
+};
+syncChimeButton();
+syncAssetPills();
+if(by('replayClose'))by('replayClose').onclick=()=>{by('replayDrawer').hidden=true;};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){stopScanner();if(full){stopFinance();stopFomo();}else refresh();}
+ else if(!full){refresh();runScanner();refreshScoreboard();}
+ else setTerminal(terminalView);
+});
 const themeImg=by('themeImage'),themeStatus=by('themeStatus');
 themeImg.onload=()=>{themeImg.hidden=false;};
 themeImg.onerror=()=>{themeImg.hidden=true;};
@@ -748,6 +1103,9 @@ by('themeFile').onchange=async()=>{
 };
 const media=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');
 if(media?.matches){themeImg.dataset.animated='true';}
+runScanner();
+refreshScoreboard();
+scoreTimer=setInterval(refreshScoreboard,60000);
 refresh();
 `;
 
