@@ -5,7 +5,8 @@ import {createHmac} from 'node:crypto';
 import {
   appendReplayPoint,ensureScoreboardTable,recordCycle,resolvePendingCycles,
   readScoreboard,serveAtlasScoreboard,resetScoreboardThrottle,pingAtlasBackend,
-  paperEntryPlan,paperSettlementPnl,kalshiPaperFee,readPaperScoreboard,resetPaperAccount
+  paperEntryPlan,paperSettlementPnl,kalshiPaperFee,readPaperScoreboard,resetPaperAccount,
+  updatePaperConfig,clampFixedStake
 } from './atlas-scoreboard.mjs';
 import {handle, scheduled} from './worker.mjs';
 import {serveAtlasLive} from './atlas-live.mjs';
@@ -270,4 +271,58 @@ test('paper reset is admin-only, same-origin checked, and clamps starting balanc
   const payload=await board.json();
   assert.equal(payload.paper.starting_balance,50);
   assert.equal(payload.paper.balance,50);
+  assert.equal(payload.paper.enabled,true);
+  assert.equal(payload.paper.sizing_mode,'kelly');
+  assert.equal(payload.paper.fixed_stake,25);
+});
+
+test('paper config pause skips new entries, fixed stake sizes fills, and config stays admin-only',async()=>{
+  assert.equal(clampFixedStake(1),5);
+  assert.equal(clampFixedStake(900),500);
+  const kelly=paperEntryPlan({locked:'YES',action:'ENTER_YES',ask:0.54,fair:0.62,ev:0.08,balance:500,sizing_mode:'kelly'});
+  const fixed=paperEntryPlan({locked:'YES',action:'ENTER_YES',ask:0.50,fair:0.62,ev:0.08,balance:500,sizing_mode:'fixed',fixed_stake:25});
+  assert.ok(kelly.paper_contracts>0);
+  assert.equal(fixed.paper_contracts,Math.floor(25/0.50));
+  assert.equal(fixed.paper_stake,fixed.paper_contracts*0.50);
+
+  const db=wrap(new DatabaseSync(':memory:'));
+  await updatePaperConfig(db,{enabled:false});
+  await recordCycle(db,snap(),1_700_000_000_100);
+  let row=await db.prepare('SELECT paper_contracts, locked_call FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-FIXTURE').first();
+  assert.equal(row.locked_call,'YES');
+  assert.equal(row.paper_contracts,null);
+  await updatePaperConfig(db,{enabled:true,sizing_mode:'fixed',fixed_stake:10});
+  await recordCycle(db,snap({ticker:'KXETH15M-FIXTURE',asset:'ETH'}),1_700_000_000_200);
+  row=await db.prepare('SELECT paper_contracts, paper_stake, call_ask FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-FIXTURE').first();
+  assert.equal(row.paper_contracts,Math.floor(10/row.call_ask));
+
+  const secret='fixture-not-a-real-admin-credential-55720';
+  const token='a'.repeat(43);
+  const hash=createHmac('sha256',secret).update('aztekk-hq-session:'+token).digest('hex');
+  const sqlite=new DatabaseSync(':memory:');
+  sqlite.exec('CREATE TABLE hq_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+  sqlite.prepare('INSERT INTO hq_sessions (token_hash,expires) VALUES (?,?)').run(hash,Math.floor(Date.now()/1000)+3600);
+  const env={HQ_ADMIN_PASSWORD:secret,DB:wrap(sqlite),ASSETS:{fetch(){return new Response('public');}}};
+  const cookie='__Host-aztekk_hq='+token;
+  assert.equal((await handle(new Request('https://aztekkdigital.com/admin/atlas/paper/config',{method:'POST'}),env)).status,401);
+  assert.equal((await handle(new Request('https://aztekkdigital.com/admin/atlas/paper/config',{method:'POST',headers:{Cookie:cookie,Origin:'https://evil.example'}}),env)).status,403);
+  const bad=await handle(new Request('https://aztekkdigital.com/admin/atlas/paper/config',{
+    method:'POST',headers:{Cookie:cookie,Origin:'https://aztekkdigital.com','Content-Type':'application/json'},
+    body:JSON.stringify({sizing_mode:'martingale'})
+  }),env);
+  assert.equal(bad.status,400);
+  const ok=await handle(new Request('https://aztekkdigital.com/admin/atlas/paper/config',{
+    method:'POST',headers:{Cookie:cookie,Origin:'https://aztekkdigital.com','Content-Type':'application/json'},
+    body:JSON.stringify({enabled:false,sizing_mode:'fixed',fixed_stake:900})
+  }),env);
+  assert.equal(ok.status,200);
+  const body=await ok.json();
+  assert.equal(body.paper.enabled,false);
+  assert.equal(body.paper.sizing_mode,'fixed');
+  assert.equal(body.paper.fixed_stake,500);
+  const board=await handle(new Request('https://aztekkdigital.com/admin/atlas/scoreboard.json',{headers:{Cookie:cookie}}),env);
+  const payload=await board.json();
+  assert.equal(payload.paper.enabled,false);
+  assert.equal(payload.paper.sizing_mode,'fixed');
+  assert.equal(payload.paper.fixed_stake,500);
 });

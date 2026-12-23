@@ -2,7 +2,8 @@ const ACCOUNT_SQL=`CREATE TABLE IF NOT EXISTS fomo_paper_account (
   id INTEGER PRIMARY KEY CHECK (id=1),
   starting_balance REAL NOT NULL,
   cash REAL NOT NULL,
-  updated_at_ms INTEGER NOT NULL
+  updated_at_ms INTEGER NOT NULL,
+  enabled INTEGER DEFAULT 1
 )`;
 const POSITIONS_SQL=`CREATE TABLE IF NOT EXISTS fomo_paper_positions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -33,6 +34,8 @@ const REJECT_SQL=`CREATE TABLE IF NOT EXISTS fomo_paper_rejections (
 )`;
 
 const START=500;
+const START_MIN=50;
+const START_MAX=100000;
 const ENTRY_USD=25;
 const MAX_OPEN=3;
 const STOP=-0.12;
@@ -48,6 +51,12 @@ const JUPITER='https://lite-api.jup.ag/swap/v2/order';
 
 function finite(v){return typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&v.trim()!==''&&Number.isFinite(Number(v))?Number(v):null;}
 function short(v,n=80){return typeof v==='string'?v.replace(/[^\w\s.,:%+\-\/()]/g,'').trim().slice(0,n):'';}
+function paperEnabledFlag(value){return value===0||value===false||value==='0'?0:1;}
+export function clampFomoStart(value){
+  const n=Number(value);
+  if(!Number.isFinite(n))return START;
+  return Math.min(START_MAX,Math.max(START_MIN,n));
+}
 
 async function fetchJson(fetcher,url,ms=4000){
   const controller=new AbortController();
@@ -68,20 +77,22 @@ export async function ensureFomoPaperTables(db){
   if(!db||typeof db.prepare!=='function')return false;
   if(ready.has(db))return true;
   await db.prepare(ACCOUNT_SQL).run();
+  try{await db.prepare('ALTER TABLE fomo_paper_account ADD COLUMN enabled INTEGER DEFAULT 1').run();}catch{}
   await db.prepare(POSITIONS_SQL).run();
   await db.prepare(REJECT_SQL).run();
   const now=Date.now();
-  await db.prepare('INSERT OR IGNORE INTO fomo_paper_account (id,starting_balance,cash,updated_at_ms) VALUES (1,?,?,?)').bind(START,START,now).run();
+  await db.prepare('INSERT OR IGNORE INTO fomo_paper_account (id,starting_balance,cash,updated_at_ms,enabled) VALUES (1,?,?,?,1)').bind(START,START,now).run();
   ready.add(db);
   return true;
 }
 
 async function readAccount(db){
-  const row=await db.prepare('SELECT starting_balance, cash, updated_at_ms FROM fomo_paper_account WHERE id=1').first();
+  const row=await db.prepare('SELECT starting_balance, cash, updated_at_ms, enabled FROM fomo_paper_account WHERE id=1').first();
   return {
     starting_balance:finite(row?.starting_balance)??START,
     cash:finite(row?.cash)??START,
-    updated_at_ms:finite(row?.updated_at_ms)??0
+    updated_at_ms:finite(row?.updated_at_ms)??0,
+    enabled:paperEnabledFlag(row?.enabled??1)
   };
 }
 
@@ -363,6 +374,7 @@ async function openCount(db){
 }
 
 async function openNewPositions(db,account,env,fetcher,now){
+  if(account.enabled===0)return;
   if(account.cash<ENTRY_USD)return;
   let open=await openCount(db);
   if(open>=MAX_OPEN)return;
@@ -417,7 +429,7 @@ function positionPayload(row){
 }
 
 export async function readFomoPaper(db){
-  const empty={starting_balance:START,cash:START,equity:START,total_pnl:0,open_positions:[],closed_trades:[],rejections:[]};
+  const empty={starting_balance:START,cash:START,equity:START,total_pnl:0,open_positions:[],closed_trades:[],rejections:[],enabled:true};
   try{
     if(!await ensureFomoPaperTables(db))return empty;
     const account=await readAccount(db);
@@ -434,17 +446,39 @@ export async function readFomoPaper(db){
       total_pnl:equity-account.starting_balance,
       open_positions:openPayload,
       closed_trades:closed.map(positionPayload),
-      rejections
+      rejections,
+      enabled:account.enabled!==0,
+      account:{
+        starting_balance:account.starting_balance,
+        cash:account.cash,
+        enabled:account.enabled!==0
+      }
     };
   }catch{return empty;}
 }
 
-export async function resetFomoPaper(db,now=Date.now()){
+export async function resetFomoPaper(db,now=Date.now(),starting){
   if(!await ensureFomoPaperTables(db))return readFomoPaper(db);
+  const start=clampFomoStart(starting??START);
   await db.prepare('DELETE FROM fomo_paper_positions').run();
   await db.prepare('DELETE FROM fomo_paper_rejections').run();
-  await db.prepare('INSERT INTO fomo_paper_account (id,starting_balance,cash,updated_at_ms) VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET starting_balance=excluded.starting_balance, cash=excluded.cash, updated_at_ms=excluded.updated_at_ms').bind(START,START,now).run();
+  await db.prepare('INSERT INTO fomo_paper_account (id,starting_balance,cash,updated_at_ms,enabled) VALUES (1,?,?,?,1) ON CONFLICT(id) DO UPDATE SET starting_balance=excluded.starting_balance, cash=excluded.cash, updated_at_ms=excluded.updated_at_ms').bind(start,start,now).run();
   return readFomoPaper(db);
+}
+
+function parseEnabledInput(value){
+  if(value===true||value===1||value==='1')return 1;
+  if(value===false||value===0||value==='0')return 0;
+  return null;
+}
+
+export async function updateFomoPaperConfig(db,input={}){
+  if(!await ensureFomoPaperTables(db))return {ok:false,error:'FOMO paper account unavailable'};
+  if(!Object.hasOwn(input,'enabled'))return {ok:true,paper:await readFomoPaper(db)};
+  const enabled=parseEnabledInput(input.enabled);
+  if(enabled===null)return {ok:false,error:'enabled must be a boolean'};
+  await db.prepare('UPDATE fomo_paper_account SET enabled=?, updated_at_ms=? WHERE id=1').bind(enabled,Date.now()).run();
+  return {ok:true,paper:await readFomoPaper(db)};
 }
 
 export async function stepFomoPaper(db,env={},fetcher=fetch,now=Date.now()){
@@ -452,7 +486,7 @@ export async function stepFomoPaper(db,env={},fetcher=fetch,now=Date.now()){
     if(!await ensureFomoPaperTables(db))return 0;
     const account=await readAccount(db);
     await updateOpenPositions(db,account,fetcher,now);
-    await openNewPositions(db,account,env,fetcher,now);
+    if(account.enabled!==0)await openNewPositions(db,account,env,fetcher,now);
     return 1;
   }catch{return 0;}
 }
@@ -465,10 +499,31 @@ export async function serveFomoPaper(request,env,headers){
   return json(body);
 }
 
+async function readJsonBody(request){
+  if(!request.body)return {};
+  try{
+    const raw=await request.text();
+    if(!raw)return {};
+    const data=JSON.parse(raw);
+    return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
+  }catch{return {};}
+}
+
 export async function serveFomoPaperReset(request,env,headers,originOkay){
   const json=(data,status=200)=>Response.json(data,{status,headers:{...headers,'Cache-Control':'private, no-store'}});
   if(request.method!=='POST')return json({error:'Method not allowed'},405);
   if(!originOkay)return json({error:'Invalid origin'},403);
-  const paper=await resetFomoPaper(env?.DB);
+  const body=await readJsonBody(request);
+  const paper=await resetFomoPaper(env?.DB,Date.now(),body.starting_balance);
   return json({ok:true,paper});
+}
+
+export async function serveFomoPaperConfig(request,env,headers,originOkay){
+  const json=(data,status=200)=>Response.json(data,{status,headers:{...headers,'Cache-Control':'private, no-store'}});
+  if(request.method!=='POST')return json({error:'Method not allowed'},405);
+  if(!originOkay)return json({error:'Invalid origin'},403);
+  const body=await readJsonBody(request);
+  const result=await updateFomoPaperConfig(env?.DB,body);
+  if(!result.ok)return json({error:result.error},400);
+  return json({ok:true,paper:result.paper});
 }

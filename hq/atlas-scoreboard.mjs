@@ -17,9 +17,13 @@ const TABLE_SQL=`CREATE TABLE IF NOT EXISTS atlas_cycle_outcomes (
 const PAPER_ACCOUNT_SQL=`CREATE TABLE IF NOT EXISTS atlas_paper_account (
   id INTEGER PRIMARY KEY CHECK (id=1),
   starting_balance REAL DEFAULT 500,
-  reset_at_ms INTEGER
+  reset_at_ms INTEGER,
+  enabled INTEGER DEFAULT 1,
+  sizing_mode TEXT DEFAULT 'kelly',
+  fixed_stake REAL DEFAULT 25
 )`;
 const EXTRA_COLUMNS=['target_price REAL','call_ask REAL','call_ev REAL','replay_points TEXT','paper_stake REAL','paper_contracts INTEGER','paper_fee REAL','paper_pnl REAL'];
+const PAPER_ACCOUNT_COLUMNS=['enabled INTEGER DEFAULT 1',"sizing_mode TEXT DEFAULT 'kelly'",'fixed_stake REAL DEFAULT 25'];
 const lockedCalls=new Set(['YES','NO','SIT_OUT']);
 const enterActions=new Set(['ENTER_YES','ENTER_NO']);
 const tickerOk=/^KX[A-Z0-9-]{4,90}$/;
@@ -31,6 +35,9 @@ const REPLAY_MAX=60;
 const PAPER_START=500;
 const PAPER_MIN=50;
 const PAPER_MAX=100000;
+const PAPER_STAKE_MIN=5;
+const PAPER_STAKE_MAX=500;
+const PAPER_STAKE_DEFAULT=25;
 let lastLazyResolve=0;
 
 export function resetScoreboardThrottle(){lastLazyResolve=0;}
@@ -56,13 +63,35 @@ export function clampPaperStart(value){
   return Math.min(PAPER_MAX,Math.max(PAPER_MIN,n));
 }
 
-export function paperEntryPlan({locked,action,ask,fair,ev,balance}){
+export function clampFixedStake(value){
+  const n=Number(value);
+  if(!Number.isFinite(n))return PAPER_STAKE_DEFAULT;
+  return Math.min(PAPER_STAKE_MAX,Math.max(PAPER_STAKE_MIN,n));
+}
+
+export function normalizeSizingMode(value){
+  return value==='fixed'?'fixed':'kelly';
+}
+
+export function paperEnabledFlag(value){
+  return value===0||value===false||value==='0'?0:1;
+}
+
+export function paperEntryPlan({locked,action,ask,fair,ev,balance,sizing_mode,fixed_stake}={}){
   if(locked!=='YES'&&locked!=='NO')return null;
   if(action!=='ENTER_YES'&&action!=='ENTER_NO')return null;
   if(locked==='YES'&&action!=='ENTER_YES')return null;
   if(locked==='NO'&&action!=='ENTER_NO')return null;
   if(!Number.isFinite(ask)||!(ask>0&&ask<1))return null;
   const bank=Number.isFinite(balance)&&balance>0?balance:PAPER_START;
+  const feeEach=kalshiPaperFee(ask);
+  if(feeEach===null)return null;
+  if(normalizeSizingMode(sizing_mode)==='fixed'){
+    const stakeBudget=Math.min(bank,clampFixedStake(fixed_stake));
+    const contracts=Math.floor(stakeBudget/ask);
+    if(!(contracts>0))return null;
+    return {paper_stake:contracts*ask,paper_contracts:contracts,paper_fee:contracts*feeEach,fraction:bank?stakeBudget/bank:0};
+  }
   const kelly=cappedQuarterKelly(fair,ask);
   let fraction=null;
   if(Number.isFinite(kelly)&&kelly>0)fraction=Math.min(0.05,kelly);
@@ -71,8 +100,6 @@ export function paperEntryPlan({locked,action,ask,fair,ev,balance}){
   const stakeBudget=bank*fraction;
   const contracts=Math.floor(stakeBudget/ask);
   if(!(contracts>0))return null;
-  const feeEach=kalshiPaperFee(ask);
-  if(feeEach===null)return null;
   return {paper_stake:contracts*ask,paper_contracts:contracts,paper_fee:contracts*feeEach,fraction};
 }
 
@@ -91,7 +118,10 @@ export async function ensureScoreboardTable(db){
     try{await db.prepare('ALTER TABLE atlas_cycle_outcomes ADD COLUMN '+column).run();}catch{}
   }
   await db.prepare(PAPER_ACCOUNT_SQL).run();
-  await db.prepare('INSERT OR IGNORE INTO atlas_paper_account (id,starting_balance,reset_at_ms) VALUES (1,?,0)').bind(PAPER_START).run();
+  for(const column of PAPER_ACCOUNT_COLUMNS){
+    try{await db.prepare('ALTER TABLE atlas_paper_account ADD COLUMN '+column).run();}catch{}
+  }
+  await db.prepare('INSERT OR IGNORE INTO atlas_paper_account (id,starting_balance,reset_at_ms,enabled,sizing_mode,fixed_stake) VALUES (1,?,0,1,\'kelly\',?)').bind(PAPER_START,PAPER_STAKE_DEFAULT).run();
   ready.add(db);
   return true;
 }
@@ -163,10 +193,13 @@ function replayStamp(snapshot,now){
 }
 
 async function readPaperAccount(db){
-  const row=await db.prepare('SELECT starting_balance, reset_at_ms FROM atlas_paper_account WHERE id=1').first();
+  const row=await db.prepare('SELECT starting_balance, reset_at_ms, enabled, sizing_mode, fixed_stake FROM atlas_paper_account WHERE id=1').first();
   return {
     starting_balance:finite(row?.starting_balance)??PAPER_START,
-    reset_at_ms:finite(row?.reset_at_ms)??0
+    reset_at_ms:finite(row?.reset_at_ms)??0,
+    enabled:paperEnabledFlag(row?.enabled??1),
+    sizing_mode:normalizeSizingMode(row?.sizing_mode),
+    fixed_stake:clampFixedStake(row?.fixed_stake??PAPER_STAKE_DEFAULT)
   };
 }
 
@@ -188,8 +221,13 @@ export async function paperBalance(db){
 }
 
 async function freezePaperEntry(db,snapshot,locked,action,ask,ev,now){
+  const account=await readPaperAccount(db);
+  if(account.enabled===0)return null;
   const {balance}=await paperBalance(db);
-  return paperEntryPlan({locked,action,ask,fair:fairOf(snapshot,locked),ev,balance});
+  return paperEntryPlan({
+    locked,action,ask,fair:fairOf(snapshot,locked),ev,balance,
+    sizing_mode:account.sizing_mode,fixed_stake:account.fixed_stake
+  });
 }
 
 export async function recordCycle(db,snapshot,now=Date.now()){
@@ -330,7 +368,7 @@ export async function readReplay(db,ticker){
 }
 
 function emptyPaper(starting=PAPER_START){
-  return {starting_balance:starting,balance:starting,total_pnl:0,roi:0,max_drawdown:0,trades:0,wins:0,losses:0,open_trades:0,recent_trades:[]};
+  return {starting_balance:starting,balance:starting,total_pnl:0,roi:0,max_drawdown:0,trades:0,wins:0,losses:0,open_trades:0,recent_trades:[],enabled:true,sizing_mode:'kelly',fixed_stake:PAPER_STAKE_DEFAULT};
 }
 
 export async function readPaperScoreboard(db){
@@ -373,7 +411,10 @@ export async function readPaperScoreboard(db){
       trades:wins+losses,
       wins,losses,
       open_trades:open,
-      recent_trades:recent
+      recent_trades:recent,
+      enabled:account.enabled!==0,
+      sizing_mode:account.sizing_mode,
+      fixed_stake:account.fixed_stake
     };
   }catch{return emptyPaper();}
 }
@@ -381,8 +422,36 @@ export async function readPaperScoreboard(db){
 export async function resetPaperAccount(db,starting,now=Date.now()){
   if(!await ensureScoreboardTable(db))return emptyPaper();
   const start=clampPaperStart(starting??PAPER_START);
-  await db.prepare('INSERT INTO atlas_paper_account (id,starting_balance,reset_at_ms) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET starting_balance=excluded.starting_balance, reset_at_ms=excluded.reset_at_ms').bind(start,now).run();
+  await db.prepare('INSERT INTO atlas_paper_account (id,starting_balance,reset_at_ms,enabled,sizing_mode,fixed_stake) VALUES (1,?,?,1,\'kelly\',?) ON CONFLICT(id) DO UPDATE SET starting_balance=excluded.starting_balance, reset_at_ms=excluded.reset_at_ms').bind(start,now,PAPER_STAKE_DEFAULT).run();
   return readPaperScoreboard(db);
+}
+
+function parseEnabledInput(value){
+  if(value===true||value===1||value==='1')return 1;
+  if(value===false||value===0||value==='0')return 0;
+  return null;
+}
+
+export async function updatePaperConfig(db,input={}){
+  if(!await ensureScoreboardTable(db))return {ok:false,error:'Paper account unavailable'};
+  const current=await readPaperAccount(db);
+  let enabled=current.enabled, sizing=current.sizing_mode, stake=current.fixed_stake;
+  if(Object.hasOwn(input,'enabled')){
+    const next=parseEnabledInput(input.enabled);
+    if(next===null)return {ok:false,error:'enabled must be a boolean'};
+    enabled=next;
+  }
+  if(Object.hasOwn(input,'sizing_mode')){
+    if(input.sizing_mode!=='kelly'&&input.sizing_mode!=='fixed')return {ok:false,error:'sizing_mode must be kelly or fixed'};
+    sizing=input.sizing_mode;
+  }
+  if(Object.hasOwn(input,'fixed_stake')){
+    const n=Number(input.fixed_stake);
+    if(!Number.isFinite(n))return {ok:false,error:'fixed_stake must be a number'};
+    stake=clampFixedStake(n);
+  }
+  await db.prepare('UPDATE atlas_paper_account SET enabled=?, sizing_mode=?, fixed_stake=? WHERE id=1').bind(enabled,sizing,stake).run();
+  return {ok:true,paper:await readPaperScoreboard(db)};
 }
 
 export async function readScoreboard(db){
@@ -461,6 +530,16 @@ export async function serveAtlasPaperReset(request,env,headers,originOkay){
   const body=await readResetBody(request);
   const paper=await resetPaperAccount(env?.DB,body.starting_balance);
   return json({ok:true,paper});
+}
+
+export async function serveAtlasPaperConfig(request,env,headers,originOkay){
+  const json=(data,status=200)=>Response.json(data,{status,headers:{...headers,'Cache-Control':'private, no-store'}});
+  if(request.method!=='POST')return json({error:'Method not allowed'},405);
+  if(!originOkay)return json({error:'Invalid origin'},403);
+  const body=await readResetBody(request);
+  const result=await updatePaperConfig(env?.DB,body);
+  if(!result.ok)return json({error:result.error},400);
+  return json({ok:true,paper:result.paper});
 }
 
 export function pingAtlasBackend(env,fetcher=fetch){

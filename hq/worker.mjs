@@ -2,8 +2,8 @@ import ui from './ui.mjs';
 import { atlasBackground } from './atlas-background.mjs';
 import { atlasHost, serveAtlasLive, serveAtlasFinance, serveAtlasFomo, serveAtlasDiagnostics } from './atlas-live.mjs';
 import { atlasPaths, atlasPages, serveAtlas } from './atlas.mjs';
-import { pingAtlasBackend, resolvePendingCycles, serveAtlasPaperReset, serveAtlasScoreboard } from './atlas-scoreboard.mjs';
-import { serveFomoPaper, serveFomoPaperReset, stepFomoPaper } from './fomo-paper.mjs';
+import { pingAtlasBackend, resolvePendingCycles, serveAtlasPaperConfig, serveAtlasPaperReset, serveAtlasScoreboard } from './atlas-scoreboard.mjs';
+import { serveFomoPaper, serveFomoPaperConfig, serveFomoPaperReset, stepFomoPaper } from './fomo-paper.mjs';
 import { timingSafeEqual,createHmac,createHash,randomBytes } from 'node:crypto';
 const uiPaths = new Set(['/admin', '/admin/', '/admin/index.html']);
 const apiPath = '/admin/api/clients';
@@ -120,8 +120,10 @@ export async function handle(request,env,ctx){
     if(path==='/admin/atlas/live')return await serveAtlasLive(request,url,env,baseline,undefined,ctx);
     if(path==='/admin/atlas/scoreboard.json')return serveAtlasScoreboard(request,env,baseline,ctx);
     if(path==='/admin/atlas/paper/reset')return serveAtlasPaperReset(request,env,baseline,sameOriginApi(request,url));
+    if(path==='/admin/atlas/paper/config')return serveAtlasPaperConfig(request,env,baseline,sameOriginApi(request,url));
     if(path==='/admin/atlas/fomo-paper.json')return serveFomoPaper(request,env,baseline);
     if(path==='/admin/atlas/fomo-paper/reset')return serveFomoPaperReset(request,env,baseline,sameOriginApi(request,url));
+    if(path==='/admin/atlas/fomo-paper/config')return serveFomoPaperConfig(request,env,baseline,sameOriginApi(request,url));
     if(isAtlas)return atlasPaths.has(path)?serveAtlas(request,url,baseline,!!atlasHost(env)):json({error:'Not found'},404);
     if(uiPaths.has(path)){
       if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'Method not allowed'},405,{Allow:'GET, HEAD'});
