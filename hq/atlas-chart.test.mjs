@@ -18,4 +18,6 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   const js=await serve('atlas.js');
   assert.match(js,/for\(const id of \['range','levels'\]\).*if\(lastChart\)draw\(lastChart\)/);
   assert.match(js,/by\('levelTools'\).hidden=s.mode!=='live'\|\|!!s.spot/);
+  assert.match(js,/c\.timer=setTimeout\(\(\)=>refreshMarket\(asset\),1000\)/);
+  assert.doesNotMatch(js,/setTimeout\(runScanner,2200\)/);
 });

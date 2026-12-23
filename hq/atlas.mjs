@@ -308,7 +308,6 @@ async function refresh(){
 }
 const watchAssets={BTC:'live',ETH:'eth',SOL:'sol',XRP:'xrp'};
 const scanCards={};
-let scanController=null,scanTimer=null;
 function setupScanner(){
   if(Object.keys(scanCards).length)return;
   for(const [asset,mode] of Object.entries(watchAssets)){
@@ -320,39 +319,50 @@ function setupScanner(){
     button.type='button';button.textContent='Open '+asset+' chart';
     button.onclick=()=>{by('scenario').value=mode;toggle(false);};
     card.append(title,price,status,time,button);by('scanner').append(card);
-    scanCards[asset]={price,status,time,stamp:0,expiry:null,contract:''};
+    scanCards[asset]={price,status,time,stamp:0,expiry:null,contract:'',controller:null,timer:null};
   }
 }
 function stopScanner(){
- clearTimeout(scanTimer);scanController?.abort();scanController=null;
- for(const c of Object.values(scanCards)){clearTimeout(c.expiry);c.status.textContent=c.stamp?'Delayed · updates paused':'Waiting for official index';}
+ for(const c of Object.values(scanCards)){
+  clearTimeout(c.timer);c.timer=null;
+  c.controller?.abort();c.controller=null;
+  clearTimeout(c.expiry);
+  c.status.textContent=c.stamp?'Delayed · updates paused':'Waiting for official index';
+ }
 }
-async function runScanner(){
- if(!full||document.hidden)return;
- setupScanner();
- const ctl=new AbortController();scanController=ctl;
+async function refreshMarket(asset){
+ const c=scanCards[asset];
+ if(!c||!full||document.hidden||terminalView!=='oracle')return;
+ clearTimeout(c.timer);c.timer=null;
+ c.controller?.abort();
+ const ctl=new AbortController();c.controller=ctl;
+ const start=performance.now();
  const deadline=setTimeout(()=>ctl.abort(),6500);
- await Promise.all(Object.entries(scanCards).map(async ([asset,c])=>{
-   const start=performance.now();
-   try{
-    const res=await fetch('/admin/atlas/live?asset='+asset,{signal:ctl.signal,cache:'no-store',credentials:'same-origin'});
-    if(scanController!==ctl)return;
-    if(res.status===401){location.assign('/admin/');return;}
-    if(!res.ok){const problem=await res.json().catch(()=>null);throw Error(problem?.error==='Backend authorization unavailable'?'Backend connection needs attention':'Waiting for official index');}
-    const data=await res.json(),left=data.valid_for_ms-(performance.now()-start);
-    if(scanController!==ctl)return;
-    if(data.ticker&&c.contract&&data.ticker!==c.contract){c.stamp=0;c.price.textContent='—';c.time.textContent='';}
-    c.contract=data.ticker||c.contract;
-    if(data.asset!==asset||data.status!=='fresh'||!(left>0)||!Number.isFinite(data.value)||!Number.isFinite(data.source_ms)||data.source_ms<c.stamp)throw Error('Waiting for official index');
-    c.stamp=data.source_ms;c.price.textContent=dollars.format(data.value);
-    c.time.textContent='Index updated '+new Date(c.stamp).toLocaleTimeString();
-    c.status.textContent='LIVE · '+(data.transport==='rest'?'official REST':'official live feed');
-    clearTimeout(c.expiry);
-    c.expiry=setTimeout(()=>{c.status.textContent='Delayed · last known price';},left);
-   }catch(err){if(scanController===ctl){clearTimeout(c.expiry);c.status.textContent=c.stamp?'Delayed · last known price':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
- }));
- clearTimeout(deadline);
- if(scanController===ctl&&full&&!document.hidden)scanTimer=setTimeout(runScanner,2200);
+ try{
+  const res=await fetch('/admin/atlas/live?asset='+asset,{signal:ctl.signal,cache:'no-store',credentials:'same-origin'});
+  if(c.controller!==ctl)return;
+  if(res.status===401){location.assign('/admin/');return;}
+  if(!res.ok){const problem=await res.json().catch(()=>null);throw Error(problem?.error==='Backend authorization unavailable'?'Backend connection needs attention':'Waiting for official index');}
+  const data=await res.json(),left=data.valid_for_ms-(performance.now()-start);
+  if(c.controller!==ctl)return;
+  if(data.ticker&&c.contract&&data.ticker!==c.contract){c.stamp=0;c.price.textContent='—';c.time.textContent='';}
+  c.contract=data.ticker||c.contract;
+  if(data.asset!==asset||data.status!=='fresh'||!(left>0)||!Number.isFinite(data.value)||!Number.isFinite(data.source_ms)||data.source_ms<c.stamp)throw Error('Waiting for official index');
+  c.stamp=data.source_ms;c.price.textContent=dollars.format(data.value);
+  c.time.textContent='Index updated '+new Date(c.stamp).toLocaleTimeString();
+  c.status.textContent='LIVE · '+(data.transport==='rest'?'official REST':'official live feed');
+  clearTimeout(c.expiry);
+  c.expiry=setTimeout(()=>{c.status.textContent='Delayed · last known price';},left);
+ }catch(err){if(c.controller===ctl){clearTimeout(c.expiry);c.status.textContent=c.stamp?'Delayed · last known price':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
+ finally{
+  clearTimeout(deadline);
+  if(c.controller===ctl&&full&&!document.hidden&&terminalView==='oracle')c.timer=setTimeout(()=>refreshMarket(asset),1000);
+ }
+}
+function runScanner(){
+ if(!full||document.hidden||terminalView!=='oracle')return;
+ setupScanner();
+ for(const asset of Object.keys(scanCards))if(!scanCards[asset].controller&&!scanCards[asset].timer)refreshMarket(asset);
 }
 let terminalView='oracle',financeCtl=null,financeTimer=null,financeCatalog=false;
 function nodeText(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
