@@ -4,7 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHmac} from 'node:crypto';
 import {
   appendReplayPoint,ensureScoreboardTable,recordCycle,resolvePendingCycles,
-  readScoreboard,serveAtlasScoreboard,resetScoreboardThrottle,pingAtlasBackend
+  readScoreboard,serveAtlasScoreboard,resetScoreboardThrottle,pingAtlasBackend,
+  paperEntryPlan,paperSettlementPnl,kalshiPaperFee,readPaperScoreboard,resetPaperAccount
 } from './atlas-scoreboard.mjs';
 import {handle, scheduled} from './worker.mjs';
 import {serveAtlasLive} from './atlas-live.mjs';
@@ -174,4 +175,99 @@ test('serveAtlasLive records advisor cycles without waiting on D1',async()=>{
   const row=await db.prepare('SELECT call_ask, locked_call FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-FIXTURE').first();
   assert.equal(row.locked_call,'YES');
   assert.equal(row.call_ask,.54);
+});
+
+test('paper entry uses quarter-Kelly, Kalshi fee, and skips SIT_OUT/WAIT',()=>{
+  assert.equal(kalshiPaperFee(0.54),0.02);
+  const plan=paperEntryPlan({locked:'YES',action:'ENTER_YES',ask:0.54,fair:0.62,ev:0.08,balance:500});
+  assert.ok(plan.paper_contracts>0);
+  assert.equal(plan.paper_stake,plan.paper_contracts*0.54);
+  assert.equal(plan.paper_fee,plan.paper_contracts*0.02);
+  assert.ok(plan.fraction<=0.05);
+  assert.equal(paperEntryPlan({locked:'SIT_OUT',action:'SIT_OUT',ask:0.54,fair:0.62,ev:0.08,balance:500}),null);
+  assert.equal(paperEntryPlan({locked:'YES',action:'WAIT',ask:0.54,fair:0.62,ev:0.08,balance:500}),null);
+  const fallback=paperEntryPlan({locked:'YES',action:'ENTER_YES',ask:0.40,fair:null,ev:0.05,balance:500});
+  assert.equal(fallback.fraction,0.02);
+  assert.equal(fallback.paper_contracts,Math.floor((500*0.02)/0.40));
+});
+
+test('recordCycle freezes paper stake at lock and never overwrites it later',async()=>{
+  const db=wrap(new DatabaseSync(':memory:'));
+  await recordCycle(db,snap(),1_700_000_000_100);
+  let row=await db.prepare('SELECT paper_stake, paper_contracts, paper_fee, paper_pnl FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-FIXTURE').first();
+  assert.ok(row.paper_contracts>0);
+  const frozen={stake:row.paper_stake,contracts:row.paper_contracts,fee:row.paper_fee};
+  await recordCycle(db,snap({
+    value:47440,source_ms:1_700_000_020_000,
+    book:{yes_ask:0.40,no_ask:0.62},
+    ev:{yes:0.20,no:-0.1}
+  }),1_700_000_020_000);
+  row=await db.prepare('SELECT paper_stake, paper_contracts, paper_fee FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-FIXTURE').first();
+  assert.equal(row.paper_stake,frozen.stake);
+  assert.equal(row.paper_contracts,frozen.contracts);
+  assert.equal(row.paper_fee,frozen.fee);
+});
+
+test('paper settlement writes win/loss P&L, drawdown, and reset hides prior fills',async()=>{
+  resetScoreboardThrottle();
+  const sqlite=new DatabaseSync(':memory:');
+  const db=wrap(sqlite);
+  const close=new Date(Date.now()-1000).toISOString();
+  await recordCycle(db,snap({remaining:1,close_time:close}),Date.now()-2000);
+  sqlite.prepare('UPDATE atlas_cycle_outcomes SET close_time=? WHERE ticker=?').run(close,'KXBTC15M-FIXTURE');
+  const locked=await db.prepare('SELECT paper_contracts, paper_fee, call_ask FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-FIXTURE').first();
+  await resolvePendingCycles(db,async()=>Response.json({market:{result:'Yes'}}));
+  let row=await db.prepare('SELECT paper_pnl FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-FIXTURE').first();
+  const win=paperSettlementPnl({locked:'YES',outcome:'YES',ask:locked.call_ask,contracts:locked.paper_contracts,fee:locked.paper_fee});
+  assert.equal(row.paper_pnl,win);
+  let paper=await readPaperScoreboard(db);
+  assert.equal(paper.wins,1);
+  assert.equal(paper.trades,1);
+  assert.ok(paper.total_pnl>0);
+  assert.equal(paper.balance,500+paper.total_pnl);
+
+  await recordCycle(db,snap({ticker:'KXETH15M-FIXTURE',asset:'ETH',remaining:1,close_time:close,advisor:advisor({locked_call:'NO',action:'ENTER_NO'}),book:{yes_ask:0.40,no_ask:0.58},ev:{yes:-0.04,no:0.07},yes:0.38}),Date.now()-1500);
+  sqlite.prepare('UPDATE atlas_cycle_outcomes SET close_time=? WHERE ticker=?').run(close,'KXETH15M-FIXTURE');
+  const lost=await db.prepare('SELECT paper_contracts, paper_fee, call_ask FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-FIXTURE').first();
+  await resolvePendingCycles(db,async()=>Response.json({market:{result:'Yes'}}));
+  row=await db.prepare('SELECT paper_pnl FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-FIXTURE').first();
+  assert.equal(row.paper_pnl,paperSettlementPnl({locked:'NO',outcome:'YES',ask:lost.call_ask,contracts:lost.paper_contracts,fee:lost.paper_fee}));
+  paper=await readPaperScoreboard(db);
+  assert.equal(paper.losses,1);
+  assert.ok(paper.max_drawdown>0);
+
+  const resetAt=Date.now()+10;
+  await resetPaperAccount(db,500,resetAt);
+  paper=await readPaperScoreboard(db);
+  assert.equal(paper.balance,500);
+  assert.equal(paper.trades,0);
+  assert.equal(paper.recent_trades.length,0);
+});
+
+test('paper reset is admin-only, same-origin checked, and clamps starting balance',async()=>{
+  const secret='fixture-not-a-real-admin-credential-55720';
+  const token='a'.repeat(43);
+  const hash=createHmac('sha256',secret).update('aztekk-hq-session:'+token).digest('hex');
+  const sqlite=new DatabaseSync(':memory:');
+  sqlite.exec('CREATE TABLE hq_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+  sqlite.prepare('INSERT INTO hq_sessions (token_hash,expires) VALUES (?,?)').run(hash,Math.floor(Date.now()/1000)+3600);
+  const db=wrap(sqlite);
+  await ensureScoreboardTable(db);
+  const env={HQ_ADMIN_PASSWORD:secret,DB:db,ASSETS:{fetch(){return new Response('public');}}};
+  const unsigned=await handle(new Request('https://aztekkdigital.com/admin/atlas/paper/reset',{method:'POST'}),env);
+  assert.equal(unsigned.status,401);
+  const cookie='__Host-aztekk_hq='+token;
+  const badOrigin=await handle(new Request('https://aztekkdigital.com/admin/atlas/paper/reset',{method:'POST',headers:{Cookie:cookie,Origin:'https://evil.example'}}),env);
+  assert.equal(badOrigin.status,403);
+  const ok=await handle(new Request('https://aztekkdigital.com/admin/atlas/paper/reset',{
+    method:'POST',headers:{Cookie:cookie,Origin:'https://aztekkdigital.com','Content-Type':'application/json'},
+    body:JSON.stringify({starting_balance:20})
+  }),env);
+  assert.equal(ok.status,200);
+  const body=await ok.json();
+  assert.equal(body.paper.starting_balance,50);
+  const board=await handle(new Request('https://aztekkdigital.com/admin/atlas/scoreboard.json',{headers:{Cookie:cookie}}),env);
+  const payload=await board.json();
+  assert.equal(payload.paper.starting_balance,50);
+  assert.equal(payload.paper.balance,50);
 });

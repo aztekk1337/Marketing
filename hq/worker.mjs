@@ -2,7 +2,8 @@ import ui from './ui.mjs';
 import { atlasBackground } from './atlas-background.mjs';
 import { atlasHost, serveAtlasLive, serveAtlasFinance, serveAtlasFomo, serveAtlasDiagnostics } from './atlas-live.mjs';
 import { atlasPaths, atlasPages, serveAtlas } from './atlas.mjs';
-import { pingAtlasBackend, resolvePendingCycles, serveAtlasScoreboard } from './atlas-scoreboard.mjs';
+import { pingAtlasBackend, resolvePendingCycles, serveAtlasPaperReset, serveAtlasScoreboard } from './atlas-scoreboard.mjs';
+import { serveFomoPaper, serveFomoPaperReset, stepFomoPaper } from './fomo-paper.mjs';
 import { timingSafeEqual,createHmac,createHash,randomBytes } from 'node:crypto';
 const uiPaths = new Set(['/admin', '/admin/', '/admin/index.html']);
 const apiPath = '/admin/api/clients';
@@ -118,6 +119,9 @@ export async function handle(request,env,ctx){
     if(path==='/admin/atlas/fomo')return serveAtlasFomo(request,url,env,baseline);
     if(path==='/admin/atlas/live')return await serveAtlasLive(request,url,env,baseline,undefined,ctx);
     if(path==='/admin/atlas/scoreboard.json')return serveAtlasScoreboard(request,env,baseline,ctx);
+    if(path==='/admin/atlas/paper/reset')return serveAtlasPaperReset(request,env,baseline,sameOriginApi(request,url));
+    if(path==='/admin/atlas/fomo-paper.json')return serveFomoPaper(request,env,baseline);
+    if(path==='/admin/atlas/fomo-paper/reset')return serveFomoPaperReset(request,env,baseline,sameOriginApi(request,url));
     if(isAtlas)return atlasPaths.has(path)?serveAtlas(request,url,baseline,!!atlasHost(env)):json({error:'Not found'},404);
     if(uiPaths.has(path)){
       if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'Method not allowed'},405,{Allow:'GET, HEAD'});
@@ -147,11 +151,13 @@ export async function handle(request,env,ctx){
 export async function scheduled(event,env,ctx){
   const ping=pingAtlasBackend(env);
   const settle=resolvePendingCycles(env?.DB).catch(()=>0);
+  const fomo=Promise.resolve().then(()=>stepFomoPaper(env?.DB,env)).catch(()=>0);
   if(ctx?.waitUntil){
     ctx.waitUntil(ping);
     ctx.waitUntil(settle);
+    ctx.waitUntil(fomo);
   }else{
-    await Promise.all([ping,settle]);
+    await Promise.all([ping,settle,fomo]);
   }
 }
 export default {fetch: (request,env,ctx)=>handle(request,env,ctx), scheduled};

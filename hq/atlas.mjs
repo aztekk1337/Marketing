@@ -119,6 +119,20 @@ const html = `<!doctype html>
 <div class="controls"><label>Financial series<select id="financeSeries" disabled><option>Loading markets…</option></select></label><label>View<select id="financeMode"><option value="contracts">Active contracts</option><option value="results">Recent results</option></select></label></div>
 <p id="financeState" class="intro" role="status"></p><div id="financeRows" class="scan-grid"></div></section>
 <section id="fomo" hidden aria-label="FOMO Radar">
+<section id="fomoPaper" class="card paper-card" aria-label="Solana FOMO Paper Bot">
+<div class="chart-header"><div><p class="eyebrow">$0 SIM · NO WALLET KEYS</p><h2>Solana FOMO Paper Bot ($500 Sim)</h2></div><span id="fomoPaperTag" class="tag num">PAPER</span></div>
+<p id="fomoPaperState" class="intro" role="status">Virtual cash starts at $500. Entries wait for the token safety gate.</p>
+<div class="score-grid paper-grid">
+<article><p class="eyebrow">VIRTUAL CASH</p><h3 id="fomoPaperCash" class="num">$500.00</h3></article>
+<article><p class="eyebrow">EQUITY</p><h3 id="fomoPaperEquity" class="num">$500.00</h3></article>
+<article><p class="eyebrow">TOTAL P&amp;L</p><h3 id="fomoPaperPnl" class="num">$0.00</h3></article>
+<article><p class="eyebrow">OPEN POSITIONS</p><h3 id="fomoPaperOpenCount" class="num">0</h3></article>
+</div>
+<div id="fomoPaperOpen" class="paper-list" aria-label="Open FOMO paper positions"></div>
+<div id="fomoPaperClosed" class="paper-list" aria-label="Closed FOMO paper trades"></div>
+<div id="fomoPaperRugs" class="paper-list" aria-label="Rugs dodged"></div>
+<button type="button" id="fomoPaperReset" class="replay-open">Reset $500</button>
+</section>
 <div class="controls"><label>Pool filter<select id="fomoFilter"><option value="all">All Solana pools</option><option value="pump">Pump-related pools</option><option value="candidate">Screen matches</option></select></label></div>
 <p id="fomoState" class="intro" role="status"></p><div id="fomoRows" class="scan-grid"></div></section>
 <section class="card parity"><h2>Still in the old Atlas</h2><p class="intro">Paper positions, saved history and model research tools have not moved here yet. Their existing data is unchanged.</p>
@@ -182,6 +196,18 @@ const html = `<!doctype html>
 <div id="scoreboardRecent" class="outcome-row" aria-label="Last eight cycle outcomes"></div>
 <button type="button" id="latestReplay" class="replay-open" hidden>Latest replay</button>
 </section>
+<section id="paperTrader" class="card paper-card bento-paper" aria-label="Paper Auto-Trader">
+<div class="chart-header"><div><p class="eyebrow">$0 SIM · KALSHI 15M</p><h2>Paper Auto-Trader ($500 Sim)</h2></div><span id="paperTag" class="tag num">PAPER</span></div>
+<p id="paperState" class="intro" role="status">Quarter-Kelly paper fills lock with ENTER calls. No real-money execution.</p>
+<div class="score-grid paper-grid">
+<article><p class="eyebrow">VIRTUAL BALANCE</p><h3 id="paperBalance" class="num">$500.00</h3></article>
+<article><p class="eyebrow">NET P&amp;L / ROI</p><h3 id="paperPnl" class="num">$0.00 · 0%</h3></article>
+<article><p class="eyebrow">MAX DRAWDOWN</p><h3 id="paperDrawdown" class="num">$0.00</h3></article>
+<article><p class="eyebrow">OPEN / SETTLED</p><h3 id="paperTrades" class="num">0 / 0</h3></article>
+</div>
+<div id="paperRecent" class="paper-list" aria-label="Recent paper fills"></div>
+<button type="button" id="paperReset" class="replay-open">Reset $500</button>
+</section>
 <section id="prereversal" class="card radar bento-radar" aria-label="Pre-reversal Radar">
 <div class="chart-header"><div><p class="eyebrow">PRE-REVERSAL RADAR</p><h2>Early warning</h2></div><span id="earlyBadge" class="tag">IDLE</span></div>
 <p id="radarState" class="intro">Radar idle · waiting for Oracle research fields.</p>
@@ -243,7 +269,7 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .scan-strip h2{margin:0;font-size:.82rem;letter-spacing:.08em;color:var(--muted)}
 .scan-strip .scan-status,.scan-strip article>p:not(.scan-prob),.scan-strip button{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .scan-strip article{position:relative}
-.scan-price,.price,.num,#clock,#gap,#prob,#lean,#book,#edge,#kelly,#ticketAsk,#ticketCeiling,#ticketStake,#scoreboardRate,#scoreboardWinRate,#scoreboardResolved,#scoreboardSitOuts,#scoreboardStreak,.advisor-locked{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.scan-price,.price,.num,#clock,#gap,#prob,#lean,#book,#edge,#kelly,#ticketAsk,#ticketCeiling,#ticketStake,#scoreboardRate,#scoreboardWinRate,#scoreboardResolved,#scoreboardSitOuts,#scoreboardStreak,#paperBalance,#paperPnl,#paperDrawdown,#paperTrades,#fomoPaperCash,#fomoPaperEquity,#fomoPaperPnl,#fomoPaperOpenCount,.advisor-locked{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .scan-price{font-weight:700;font-size:1.2rem}
 .scan-prob{color:var(--muted);font-size:.85rem;margin:0}
 .scan-pill{justify-self:start}
@@ -295,6 +321,13 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .flow-pills{margin-top:8px}
 .score-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .score-grid article{background:#0E1218}
+.paper-card{margin:0}
+.paper-grid{margin-top:12px}
+.paper-list{display:grid;gap:8px;margin:10px 0}
+.paper-fill{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#0E1218;font:650 .78rem ui-monospace,SFMono-Regular,Menlo,monospace}
+.paper-fill[data-tone=good]{color:var(--emerald)}
+.paper-fill[data-tone=bad]{color:var(--rose)}
+.paper-fill[data-tone=muted]{color:var(--slate)}
 .outcome-pill{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:28px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);font:700 .72rem ui-monospace,monospace}
 .outcome-pill[data-correct=yes]{background:rgba(61,220,151,.16);color:var(--emerald)}
 .outcome-pill[data-correct=no]{background:rgba(255,107,138,.16);color:var(--rose)}
@@ -328,7 +361,8 @@ footer{font-size:.75rem;padding:12px 0 24px}
 .bento{grid-template-columns:repeat(12,1fr)}
 .bento-chart{grid-column:span 8}
 .bento-advisor{grid-column:span 4}
-.bento-score,.bento-radar{grid-column:span 6}
+.bento-score,.bento-paper{grid-column:span 6}
+.bento-radar{grid-column:1/-1}
 }
 @media(max-width:720px){.metrics,.score-grid,.ticket-metrics{grid-template-columns:1fr}.ticket-metrics article:last-child{grid-column:auto}.topbar{border-radius:16px}.card{padding:12px}}
 @media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.advisor:before,.chart-card:before{filter:none}}
@@ -520,6 +554,88 @@ function paintScoreboard(data){
   latest.hidden=!data?.latest_replay;
   latest.onclick=()=>openReplay(data.latest_replay);
  }
+ paintPaper(data?.paper);
+}
+function moneyUsd(v){return Number.isFinite(v)?dollars.format(v):'—';}
+function paintPaper(paper){
+ if(!by('paperBalance'))return;
+ const start=Number(paper?.starting_balance);
+ const balance=Number(paper?.balance);
+ const pnl=Number(paper?.total_pnl);
+ const roi=Number(paper?.roi);
+ const dd=Number(paper?.max_drawdown);
+ by('paperBalance').textContent=moneyUsd(Number.isFinite(balance)?balance:500);
+ by('paperPnl').textContent=(Number.isFinite(pnl)?((pnl>=0?'+':'')+dollars.format(pnl)):'$0.00')+' · '+(Number.isFinite(roi)?(100*roi).toFixed(1)+'%':'0%');
+ by('paperDrawdown').textContent=moneyUsd(Number.isFinite(dd)?dd:0);
+ by('paperTrades').textContent=String(Number(paper?.open_trades)||0)+' / '+String(Number(paper?.trades)||0);
+ by('paperState').textContent=Number.isFinite(start)?'Virtual bankroll '+dollars.format(start)+' · paper fills only':'Quarter-Kelly paper fills lock with ENTER calls. No real-money execution.';
+ const list=by('paperRecent');
+ if(!list)return;
+ list.replaceChildren();
+ for(const item of paper?.recent_trades||[]){
+  const row=document.createElement('div');
+  row.className='paper-fill';
+  const pnlItem=Number(item.paper_pnl);
+  row.dataset.tone=item.open?'muted':pnlItem>0?'good':pnlItem<0?'bad':'muted';
+  row.textContent=(item.asset||'')+' '+(item.locked_call||'')+' · '+(item.paper_contracts||0)+' @ '+(Number.isFinite(item.call_ask)?(100*item.call_ask).toFixed(1)+'¢':'—')+(item.open?' · OPEN':Number.isFinite(pnlItem)?' · '+(pnlItem>=0?'+':'')+dollars.format(pnlItem):'');
+  list.append(row);
+ }
+ if(!list.children.length){
+  const empty=document.createElement('p');
+  empty.className='intro';
+  empty.textContent='No paper fills yet. SIT OUT and WAIT never enter.';
+  list.append(empty);
+ }
+}
+function paintFomoPaper(data){
+ if(!by('fomoPaperCash'))return;
+ by('fomoPaperCash').textContent=moneyUsd(Number(data?.cash));
+ by('fomoPaperEquity').textContent=moneyUsd(Number(data?.equity));
+ const pnl=Number(data?.total_pnl);
+ by('fomoPaperPnl').textContent=Number.isFinite(pnl)?((pnl>=0?'+':'')+dollars.format(pnl)):'$0.00';
+ const open=data?.open_positions||[];
+ by('fomoPaperOpenCount').textContent=String(open.length);
+ by('fomoPaperState').textContent=open.length?open.length+' open paper position'+(open.length===1?'':'s')+' · safety-gated entries':'Virtual cash starts at $500. Entries wait for the token safety gate.';
+ const fill=(id,rows,empty,render)=>{
+  const list=by(id);if(!list)return;
+  list.replaceChildren();
+  if(!rows.length){const p=document.createElement('p');p.className='intro';p.textContent=empty;list.append(p);return;}
+  for(const item of rows){
+   const row=document.createElement('div');
+   row.className='paper-fill';
+   render(row,item);
+   list.append(row);
+  }
+ };
+ fill('fomoPaperOpen',open,'No open paper positions.',(row,item)=>{
+  const pct=Number(item.unrealized_pct);
+  row.dataset.tone=pct>0?'good':pct<0?'bad':'muted';
+  row.textContent=(item.symbol||item.mint||'TOKEN')+' · '+(Number.isFinite(pct)?((pct>=0?'+':'')+(100*pct).toFixed(1)+'%'):'mark pending')+' · '+moneyUsd(item.entry_usd);
+ });
+ fill('fomoPaperClosed',data?.closed_trades||[],'No closed paper trades yet.',(row,item)=>{
+  const pnlItem=Number(item.pnl_usd);
+  row.dataset.tone=pnlItem>0?'good':pnlItem<0?'bad':'muted';
+  row.textContent=(item.symbol||'TOKEN')+' · '+(item.exit_reason||'CLOSED')+' · '+(Number.isFinite(pnlItem)?((pnlItem>=0?'+':'')+dollars.format(pnlItem)):'—');
+ });
+ fill('fomoPaperRugs',data?.rejections||[],'No safety rejections recorded yet.',(row,item)=>{
+  row.dataset.tone='muted';
+  row.textContent=(item.symbol||'TOKEN')+' · '+(item.reason||'REJECTED');
+ });
+}
+async function refreshFomoPaper(){
+ try{
+  const res=await fetch('/admin/atlas/fomo-paper.json',{cache:'no-store',credentials:'same-origin'});
+  if(res.status===401){location.assign('/admin/');return;}
+  if(!res.ok)return;
+  paintFomoPaper(await res.json());
+ }catch{}
+}
+async function resetPaper(path,refresh){
+ try{
+  const res=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(res.status===401){location.assign('/admin/');return;}
+  if(res.ok)await refresh();
+ }catch{}
 }
 function svgNode(name,attrs){
  const el=document.createElementNS('http://www.w3.org/2000/svg',name);
@@ -1095,9 +1211,9 @@ function setTerminal(view){
  terminalView=view;
  for(const k of ['oracle','finance','fomo'])by(k+'Tab').setAttribute('aria-pressed',String(k===view));
  by('scanner').hidden=view!=='oracle';by('finance').hidden=view!=='finance';by('fomo').hidden=view!=='fomo';
- by('terminalNote').textContent=view==='finance'?'Kalshi Financials · Read-only quotes and finalized results. No forecast without a verified settlement reference.':view==='fomo'?'Solana discovery, not buy signals. This view never submits orders.':'Official Oracle index prices. Delayed prices never generate live estimates.';
+  by('terminalNote').textContent=view==='finance'?'Kalshi Financials · Read-only quotes and finalized results. No forecast without a verified settlement reference.':view==='fomo'?'Solana discovery plus a $500 paper bot. This view never submits live orders or uses wallet keys.':'Official Oracle index prices. Delayed prices never generate live estimates.';
  stopScanner();stopFinance();stopFomo();
- if(view==='finance')runFinance();else if(view==='fomo')runFomo();else runScanner();
+ if(view==='finance')runFinance();else if(view==='fomo'){refreshFomoPaper();runFomo();}else runScanner();
 }
 function financeDate(s){return Number.isFinite(Date.parse(s))?new Date(s).toLocaleString():'—';}
 function money(v){return Number.isFinite(v)?(v*100).toFixed(1)+'¢':'—';}
@@ -1144,7 +1260,7 @@ let fomoCtl=null,fomoTimer=null,fomoExpire=null;
 function stopFomo(){clearTimeout(fomoTimer);clearTimeout(fomoExpire);fomoCtl?.abort();fomoCtl=null;by('fomoRows').replaceChildren();}
 async function runFomo(){
  if(!full||document.hidden||terminalView!=='fomo')return;
- stopFomo();const ctl=new AbortController();fomoCtl=ctl;const timeout=setTimeout(()=>ctl.abort(),14000);
+ stopFomo();refreshFomoPaper();const ctl=new AbortController();fomoCtl=ctl;const timeout=setTimeout(()=>ctl.abort(),14000);
  by('fomoState').textContent='Discovering Solana pools…';
  try{
   const res=await fetch('/admin/atlas/fomo?filter='+encodeURIComponent(by('fomoFilter').value),{signal:ctl.signal,cache:'no-store',credentials:'same-origin'});
@@ -1226,6 +1342,8 @@ if(by('atlasBankroll')){
  by('atlasBankroll').addEventListener('change',()=>{const next=persistBankroll(by('atlasBankroll').value);by('atlasBankroll').value=String(next);paintTicket(lastTicketSnap,false);});
 }
 if(by('replayClose'))by('replayClose').onclick=()=>{by('replayDrawer').hidden=true;};
+if(by('paperReset'))by('paperReset').onclick=()=>resetPaper('/admin/atlas/paper/reset',refreshScoreboard);
+if(by('fomoPaperReset'))by('fomoPaperReset').onclick=()=>resetPaper('/admin/atlas/fomo-paper/reset',refreshFomoPaper);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stopScanner();if(full){stopFinance();stopFomo();}else refresh();}
  else if(!full){refresh();runScanner();refreshScoreboard();}
