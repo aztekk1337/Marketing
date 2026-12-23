@@ -101,7 +101,7 @@ export const atlasBgVideoSrc='/media/atlas-bg.mp4';
 
 const html = `<!doctype html>
 <html lang="en" data-fx="on"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/lightweight-charts.js" defer></script><script src="/admin/atlas/atlas.js" defer></script></head>
-<body><div id="fxLayer" aria-hidden="true"></div><div class="atlas-atmosphere" aria-hidden="true"><video id="bgVideo" class="atlas-bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"><source src="/media/atlas-bg.mp4" type="video/mp4"></video><div class="atlas-scrim"></div><img id="themeImage" alt="" hidden></div><main>
+<body><div id="fxLayer" aria-hidden="true"></div><div class="atlas-atmosphere" aria-hidden="true"><video id="bgVideo" class="atlas-bg-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"><source src="/media/atlas-bg.mp4" type="video/mp4"></video><div class="atlas-scrim"></div><img id="themeImage" alt="" hidden></div><main>
 <header class="topbar" aria-label="Atlas command bar">
 <a class="brand" href="/admin/">Aztekk HQ</a>
 <div class="asset-pills" role="tablist" aria-label="Oracle assets">
@@ -327,10 +327,11 @@ const html = `<!doctype html>
 const css = `
 :root{color-scheme:dark;--bg:#090B0E;--card:rgba(10,14,22,.24);--card-2:rgba(10,14,22,.22);--line:rgba(255,255,255,.36);--text:#F8FAFC;--muted:#D5DEEA;--emerald:#3DDC97;--rose:#FF6B8A;--amber:#F5C16C;--slate:#C5CEDB;--focus:#8EB6FF;--glass:rgba(10,14,22,.24);--glass-btn:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.05) 42%,rgba(255,255,255,.02) 55%,rgba(255,255,255,.07) 100%);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:transparent;color:var(--text)}
 *{box-sizing:border-box}[hidden]{display:none!important}
+html{background:#090B0E}
 body{margin:0;min-height:100vh;background:transparent;color:var(--text);text-shadow:0 1px 3px rgba(0,0,0,.65)}
-.atlas-atmosphere{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 12% -10%,rgba(61,220,151,.08),transparent 42%),radial-gradient(ellipse at 90% 0%,rgba(142,182,255,.07),transparent 38%),#090B0E}
-.atlas-atmosphere video.atlas-bg-video,.atlas-bg-video{position:fixed;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;pointer-events:none;border:0;background:transparent}
-.atlas-scrim{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,rgba(5,7,11,.10) 0%,rgba(5,7,11,.26) 55%,rgba(5,7,11,.44) 100%)}
+.atlas-atmosphere{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;isolation:isolate;contain:paint;background:radial-gradient(ellipse at 12% -10%,rgba(61,220,151,.08),transparent 42%),radial-gradient(ellipse at 90% 0%,rgba(142,182,255,.07),transparent 38%),#090B0E}
+.atlas-atmosphere video.atlas-bg-video,.atlas-bg-video{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;pointer-events:none;border:0;background:transparent}
+.atlas-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,rgba(5,7,11,.10) 0%,rgba(5,7,11,.26) 55%,rgba(5,7,11,.44) 100%)}
 .atlas-atmosphere img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;opacity:.16;filter:saturate(.7) contrast(1.05)}
 main{position:relative;z-index:3;max-width:1280px;margin:auto;padding:16px clamp(14px,3vw,28px) 32px}
 a{color:#D6E4FF;text-underline-offset:3px}a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
@@ -444,7 +445,7 @@ aside{background:rgba(10,14,22,.24);border:1px solid rgba(255,255,255,.36);borde
 .modes{margin:12px 0}.parity{margin-top:12px}.scan-grid details summary,.appearance summary{cursor:pointer}
 .appearance{margin:18px 0;color:var(--muted);font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance input{font:inherit;max-width:100%}
 footer{font-size:.75rem;padding:12px 0 88px}
-.paper-gui{position:fixed;z-index:40;right:18px;bottom:18px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:8px;max-width:min(380px,calc(100vw - 24px));pointer-events:none}
+.paper-gui,aside.paper-gui{position:fixed;z-index:40;right:18px;bottom:18px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:8px;max-width:min(380px,calc(100vw - 24px));pointer-events:none;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
 .paper-gui>*{pointer-events:auto}
 .paper-gui-pill,.paper-gui-tab,.paper-gui-auto,.paper-gui-chip{cursor:pointer;border:1px solid rgba(255,255,255,.28);background:var(--glass-btn);color:#F8FAFC;font:650 12px system-ui}
 .paper-gui-pill{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px 8px 10px;border-radius:999px;background:var(--glass-btn);backdrop-filter:blur(8px) saturate(150%);-webkit-backdrop-filter:blur(8px) saturate(150%);box-shadow:0 12px 40px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.42)}
@@ -493,8 +494,10 @@ footer{font-size:.75rem;padding:12px 0 88px}
 button,.kalshi-open,.outcome-pill,select{backdrop-filter:blur(8px) saturate(150%);-webkit-backdrop-filter:blur(8px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 0 12px rgba(255,255,255,.08);text-shadow:0 1px 3px rgba(0,0,0,.65);transition:box-shadow .18s ease,border-color .18s ease,background .18s ease,filter .18s ease}
 button:hover,.kalshi-open:hover,.outcome-pill:hover,select:hover{border-color:rgba(255,255,255,.48);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 16px rgba(186,214,255,.28),0 0 10px rgba(255,255,255,.12)}
 button[aria-pressed=true],.kalshi-open{box-shadow:inset 0 1px 0 rgba(255,255,255,.46),0 0 16px rgba(142,182,255,.28),0 0 10px rgba(255,255,255,.1)}
-#fxLayer{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+#fxLayer{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;isolation:isolate;contain:strict}
 html[data-fx=off] #fxLayer{display:none}
+html[data-page-hidden="1"] #fxLayer,html[data-page-hidden="1"] #fxLayer .fx-flake,html[data-page-hidden="1"] #fxLayer .fx-drop,html[data-page-hidden="1"][data-fx=on] .topbar::after,html[data-page-hidden="1"][data-fx=on] .card::after,html[data-page-hidden="1"][data-fx=on] .paper-gui-panel::after{animation-play-state:paused}
+.topbar button,.topbar select,.topbar .tag,.card button,.card select,.card .tag,.card .kalshi-open,.card .metrics article,.card .trade-ticket,.card .bankroll-field input,.card .paper-fill,.scan-strip article .tag,.scan-strip article button,.modes button,.replay-drawer button,.replay-drawer .tag,.paper-gui-panel button,.paper-gui-panel .tag,.paper-gui-panel .paper-fill,.paper-gui-stats article,.atlas-intro-card button,main .controls select{backdrop-filter:none;-webkit-backdrop-filter:none}
 .fx-toggle{min-width:9.5rem}
 html[data-fx=on] .topbar,html[data-fx=on] .card,html[data-fx=on] .paper-gui-panel,html[data-fx=on] .scan-strip article,html[data-fx=on] .replay-drawer{position:relative}
 html[data-fx=on] .topbar::after,html[data-fx=on] .card::after,html[data-fx=on] .paper-gui-panel::after{content:'';position:absolute;left:12px;right:12px;top:0;height:3px;border-radius:0 0 4px 4px;pointer-events:none;background-size:220% 100%;animation:fxGarland 7s linear infinite}
@@ -588,6 +591,16 @@ html[data-fx=on] .topbar::after,html[data-fx=on] .card::after,html[data-fx=on] .
 .atlas-intro,.atlas-intro.is-on,.atlas-intro-bar-fill,.atlas-intro.is-on .atlas-intro-bar-fill{animation:none;transition:none}
 .atlas-intro{display:none!important;pointer-events:none}
 }
+@media(max-width:900px),(hover:none) and (pointer:coarse){
+.topbar,.card,.scan-strip article,aside,.replay-drawer,.appearance,.atlas-intro-card{background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.04) 38%,rgba(10,14,22,.48) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 0 0 1px rgba(255,255,255,.08)}
+.paper-gui-panel{background:linear-gradient(180deg,rgba(18,22,30,.94) 0%,rgba(10,14,22,.90) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 0 0 1px rgba(255,255,255,.10),0 18px 40px rgba(0,0,0,.38)}
+.tag,.metrics article,.trade-ticket,.paper-fill,.score-grid article,.ticket-metrics article,.paper-gui-stats article,.bankroll-field input{background:linear-gradient(180deg,rgba(255,255,255,.08) 0%,rgba(10,14,22,.42) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+button,.kalshi-open,.outcome-pill,select,.paper-gui-pill,.asset-pill,.chime-toggle,.modes button,.replay-open,.paper-gui-tab,.paper-gui-auto,.paper-gui-chip{background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,.06) 46%,rgba(10,14,22,.40) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 0 0 1px rgba(255,255,255,.08)}
+.topbar,.card,.scan-strip article,aside,.replay-drawer,.appearance,.tag,.metrics article,.trade-ticket,.bankroll-field input,.paper-fill,.paper-gui-pill,.paper-gui-panel,.atlas-intro-card,button,.kalshi-open,.outcome-pill,select{backdrop-filter:none;-webkit-backdrop-filter:none}
+.advisor:before,.chart-card:before{filter:none}
+html[data-fx=on] .topbar::after,html[data-fx=on] .card::after,html[data-fx=on] .paper-gui-panel::after{animation:none}
+.fx-flake,.fx-drop{box-shadow:none}
+}
 `;
 
 const js = `
@@ -611,10 +624,21 @@ const indexPrecision=new Intl.NumberFormat('en-US',{style:'currency',currency:'U
 const indexed=v=>v<10?indexPrecision.format(v):dollars.format(v);
 let activeRequest=null,timer=null,expires=null,freshUntil=0;
 let historyPoints=new Map(), lastChart=null, tvChart=null, tvSeries=null, tvLines=[];
+let tvChartWidth=0,tvChartHeight=0,tvNeedFit=true;
 function disposeChart(){
   if(tvChart){try{tvChart.remove();}catch{} }
   tvChart=tvSeries=null;tvLines=[];
+  tvChartWidth=tvChartHeight=0;tvNeedFit=true;
   by('chart').replaceChildren();
+}
+function syncChartSize(){
+  if(!tvChart)return;
+  const host=by('chart');
+  if(!host)return;
+  const width=Math.round(host.clientWidth||0), height=Math.round(host.clientHeight||0);
+  if(!(width>0&&height>0))return;
+  if(width===tvChartWidth&&height===tvChartHeight)return;
+  tvChartWidth=width;tvChartHeight=height;
 }
 function renderTvChart(s,points,support,resistance){
   const lib=globalThis.LightweightCharts;
@@ -646,7 +670,9 @@ function renderTvChart(s,points,support,resistance){
   if(!s.spot&&Number.isFinite(s.target))tvLines.push(tvSeries.createPriceLine({price:s.target,color:'#FF6B8A',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'Target'}));
   if(support!==null)tvLines.push(tvSeries.createPriceLine({price:support,color:'#8EB6FF',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'Support'}));
   if(resistance!==null)tvLines.push(tvSeries.createPriceLine({price:resistance,color:'#F5C16C',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'Resistance'}));
-  tvChart.timeScale().fitContent();
+  syncChartSize();
+  if(tvNeedFit){try{tvChart.timeScale().fitContent();}catch{} tvNeedFit=false;}
+  else{try{tvChart.timeScale().scrollToRealTime();}catch{}}
 }
 function draw(s){
   lastChart=s;
@@ -800,7 +826,7 @@ function paintPaper(paper){
  const list=by('paperRecent');
  if(!list){paintPaperGui();return;}
  list.replaceChildren();
- for(const item of paper?.recent_trades||[]){
+ for(const item of (paper?.recent_trades||[]).slice(0,8)){
   const row=document.createElement('div');
   row.className='paper-fill';
   const pnlItem=Number(item.paper_pnl);
@@ -836,17 +862,17 @@ function paintFomoPaper(data){
    list.append(row);
   }
  };
- fill('fomoPaperOpen',open,'No open paper positions.',(row,item)=>{
+ fill('fomoPaperOpen',open.slice(0,12),'No open paper positions.',(row,item)=>{
   const pct=Number(item.unrealized_pct);
   row.dataset.tone=pct>0?'good':pct<0?'bad':'muted';
   row.textContent=(item.symbol||item.mint||'TOKEN')+' · '+(Number.isFinite(pct)?((pct>=0?'+':'')+(100*pct).toFixed(1)+'%'):'mark pending')+' · '+moneyUsd(item.entry_usd);
  });
- fill('fomoPaperClosed',data?.closed_trades||[],'No closed paper trades yet.',(row,item)=>{
+ fill('fomoPaperClosed',(data?.closed_trades||[]).slice(0,12),'No closed paper trades yet.',(row,item)=>{
   const pnlItem=Number(item.pnl_usd);
   row.dataset.tone=pnlItem>0?'good':pnlItem<0?'bad':'muted';
   row.textContent=(item.symbol||'TOKEN')+' · '+(item.exit_reason||'CLOSED')+' · '+(Number.isFinite(pnlItem)?((pnlItem>=0?'+':'')+dollars.format(pnlItem)):'—');
  });
- fill('fomoPaperRugs',data?.rejections||[],'No safety rejections recorded yet.',(row,item)=>{
+ fill('fomoPaperRugs',(data?.rejections||[]).slice(0,25),'No safety rejections recorded yet.',(row,item)=>{
   row.dataset.tone='muted';
   row.textContent=(item.symbol||'TOKEN')+' · '+(item.reason||'REJECTED');
  });
@@ -994,10 +1020,10 @@ function paintPaperGui(){
  feed.replaceChildren();
  const rows=[];
  if(desk==='fomo'){
-  for(const item of fomo.open_positions||[])rows.push({label:(item.symbol||'TOKEN')+' · OPEN · '+moneyUsd(item.entry_usd),tone:'muted',pnl:null});
-  for(const item of fomo.closed_trades||[])rows.push({label:(item.symbol||'TOKEN')+' · '+(item.exit_reason||'CLOSED'),tone:paperTone(Number(item.pnl_usd)),pnl:Number(item.pnl_usd)});
+  for(const item of (fomo.open_positions||[]).slice(0,12))rows.push({label:(item.symbol||'TOKEN')+' · OPEN · '+moneyUsd(item.entry_usd),tone:'muted',pnl:null});
+  for(const item of (fomo.closed_trades||[]).slice(0,12))rows.push({label:(item.symbol||'TOKEN')+' · '+(item.exit_reason||'CLOSED'),tone:paperTone(Number(item.pnl_usd)),pnl:Number(item.pnl_usd)});
  }else{
-  for(const item of oracle.recent_trades||[]){
+  for(const item of (oracle.recent_trades||[]).slice(0,8)){
    const pnlItem=Number(item.paper_pnl);
    rows.push({
     label:(item.asset||'')+' '+(item.locked_call||'')+' · '+moneyUsd(item.paper_stake)+(item.open?' · OPEN':''),
@@ -1805,7 +1831,7 @@ function toggle(next){
 }
 by('quick').onclick=()=>toggle(false);by('full').onclick=()=>toggle(true);
 by('scenario').addEventListener('change',refresh);
-for(const id of ['range','levels'])by(id).addEventListener('change',()=>{if(lastChart)draw(lastChart);});
+for(const id of ['range','levels'])by(id).addEventListener('change',()=>{tvNeedFit=true;if(lastChart)draw(lastChart);});
 if(typeof document.querySelectorAll==='function'){
  for(const btn of document.querySelectorAll('.asset-pill'))btn.addEventListener('click',()=>{by('scenario').value=btn.dataset.mode;refresh();});
 }
@@ -1829,6 +1855,7 @@ if(by('paperReset'))by('paperReset').onclick=()=>resetPaper('/admin/atlas/paper/
 if(by('fomoPaperReset'))by('fomoPaperReset').onclick=()=>resetPaper('/admin/atlas/fomo-paper/reset',refreshFomoPaper);
 bindPaperGui();
 document.addEventListener('visibilitychange',()=>{
+ syncAtlasPageVisibility();
  if(document.hidden){stopScanner();if(full){stopFinance();stopFomo();}else refresh();}
  else if(!full){refresh();runScanner();refreshScoreboard();refreshFomoPaper();}
  else setTerminal(terminalView);
@@ -1863,12 +1890,12 @@ function ensureBgFrame(){
  frame.defaultMuted=true;
  frame.loop=true;
  frame.playsInline=true;
- frame.preload='auto';
+ frame.preload='metadata';
  frame.setAttribute('autoplay','');
  frame.setAttribute('muted','');
  frame.setAttribute('loop','');
  frame.setAttribute('playsinline','');
- frame.setAttribute('preload','auto');
+ frame.setAttribute('preload','metadata');
  frame.setAttribute('aria-hidden','true');
  frame.tabIndex=-1;
  const source=document.createElement('source');
@@ -1878,12 +1905,35 @@ function ensureBgFrame(){
  host.insertBefore(frame,host.firstChild);
  return frame;
 }
-function removeBgFrame(){
- const frame=atlasBgFrame();
+function releaseBgFrame(frame){
  if(!frame)return;
  try{if(typeof frame.pause==='function')frame.pause();}catch{}
- if(typeof frame.remove==='function')frame.remove();
- else{frame.hidden=true;frame.removeAttribute?.('src');}
+ try{
+  const sources=typeof frame.querySelectorAll==='function'?[...frame.querySelectorAll('source')]:[];
+  for(const source of sources){
+   try{source.removeAttribute?.('src');}catch{}
+   try{source.remove?.();}catch{}
+  }
+ }catch{}
+ try{frame.removeAttribute?.('src');}catch{}
+ try{if('src' in frame)frame.src='';}catch{}
+ try{if(typeof frame.load==='function')frame.load();}catch{}
+ try{if(typeof frame.remove==='function')frame.remove();}
+ catch{frame.hidden=true;}
+}
+function removeBgFrame(){
+ releaseBgFrame(atlasBgFrame());
+}
+function pauseAtlasBgPlayback(){
+ const bgVideo=atlasBgFrame();
+ if(!bgVideo)return;
+ try{if(typeof bgVideo.pause==='function')bgVideo.pause();}catch{}
+}
+function syncAtlasPageVisibility(){
+ const hidden=typeof document!=='undefined'&&!!document.hidden;
+ try{if(document.documentElement)document.documentElement.dataset.pageHidden=hidden?'1':'0';}catch{}
+ if(hidden)pauseAtlasBgPlayback();
+ else kickAtlasBgPlayback();
 }
 function syncBgToggle(){
  const on=readBgMode()==='video', btn=by('bgToggle');
@@ -1934,6 +1984,7 @@ if(by('bgToggle'))by('bgToggle').onclick=()=>{
 };
 function kickAtlasBgPlayback(){
  if(readBgMode()!=='video')return;
+ if(typeof document!=='undefined'&&document.hidden)return;
  const bgVideo=atlasBgFrame();
  if(!bgVideo)return;
  try{bgVideo.muted=true;}catch{}
@@ -1945,6 +1996,7 @@ function kickAtlasBgPlayback(){
 }
 mountBgVideo();
 kickAtlasBgPlayback();
+syncAtlasPageVisibility();
 if(typeof document.addEventListener==='function'){
  document.addEventListener('pointerdown',kickAtlasBgPlayback,{once:true,passive:true});
  document.addEventListener('click',kickAtlasBgPlayback,{once:true});
@@ -1974,14 +2026,27 @@ function writeFxMode(mode){
 function fxRoot(){
  return typeof document!=='undefined'&&document.documentElement?document.documentElement:null;
 }
+function atlasCompactViewport(){
+ try{
+  if(typeof matchMedia!=='function')return false;
+  const mq=matchMedia('(max-width: 900px), (hover: none) and (pointer: coarse)');
+  if(!mq||!mq.matches)return false;
+  if(typeof mq.media==='string'&&mq.media)return true;
+  return typeof innerWidth==='number'&&innerWidth<=900;
+ }catch{return false;}
+}
+function fxParticleCount(){
+ return atlasCompactViewport()?10:28;
+}
 function paintFxLayer(weather){
  const layer=by('fxLayer');
  if(!layer||typeof layer.replaceChildren!=='function')return;
  layer.replaceChildren();
- if(readFxMode()!=='on'||typeof document.createElement!=='function')return;
- const kind=weather==='snow'?'fx-flake':weather==='rain'?'fx-drop':null;
+  if(readFxMode()!=='on'||typeof document.createElement!=='function')return;
+  const kind=weather==='snow'?'fx-flake':weather==='rain'?'fx-drop':null;
  if(!kind)return;
- for(let i=0;i<28;i++){
+ const count=fxParticleCount();
+ for(let i=0;i<count;i++){
   const bit=document.createElement('span');
   bit.className=kind;
   bit.dataset.i=String(i);
