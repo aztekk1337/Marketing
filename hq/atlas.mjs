@@ -334,6 +334,14 @@ const html = `<!doctype html>
 <button type="button" id="paperGuiFomoReset" class="paper-gui-chip">Reset</button>
 </div>
 </div>
+<details id="paperGuiBrain" class="paper-gui-brain">
+<summary>Brain &amp; Arena</summary>
+<div class="paper-gui-brain-meta">
+<span id="paperGuiBrainStatus" class="tag">CALIBRATING</span>
+<p id="paperGuiBrainCalib" class="intro">Waiting for brain readout</p>
+</div>
+<div id="paperGuiArena" class="paper-gui-arena" aria-label="Shadow strategy arena"></div>
+</details>
 <div id="paperGuiFeed" class="paper-gui-feed" aria-label="Recent paper activity"></div>
 </div>
 </aside>
@@ -486,6 +494,12 @@ footer{font-size:.75rem;padding:12px 0 88px}
 .paper-gui-fomo-meta{color:var(--muted);font-size:.75rem}
 .paper-gui-feed{display:grid;gap:6px}
 .paper-gui-feed .paper-fill{padding:7px 9px;font-size:.72rem}
+.paper-gui-brain{border:1px solid var(--line);border-radius:12px;padding:6px 8px;background:rgba(14,18,24,.55)}
+.paper-gui-brain summary{cursor:pointer;font:700 .7rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;color:var(--muted)}
+.paper-gui-brain-meta{display:grid;gap:6px;margin-top:6px}
+.paper-gui-arena{display:grid;gap:4px;margin-top:6px}
+.paper-gui-arena div{display:flex;justify-content:space-between;gap:8px;font-size:.72rem;color:var(--muted)}
+.paper-gui-arena strong{color:var(--text);font-weight:650}
 @media(min-width:760px){.scan-strip{grid-template-columns:repeat(4,1fr)}}
 @media(min-width:980px){
 .bento{grid-template-columns:repeat(12,1fr)}
@@ -769,6 +783,7 @@ function paintScoreboard(data){
   latest.onclick=()=>openReplay(data.latest_replay);
  }
  paintPaper(data?.paper);
+ lastOracleBrain=data?.brain||lastOracleBrain;
  paintPaperGui();
 }
 function moneyUsd(v){return Number.isFinite(v)?dollars.format(v):'—';}
@@ -858,7 +873,7 @@ async function resetPaper(path,refresh,starting){
  }catch{}
 }
 const PAPER_GUI_KEY='atlas_paper_gui_open';
-let lastOraclePaper=null,lastFomoPaper=null,paperGuiDesk='oracle',paperGuiTimer=null;
+let lastOraclePaper=null,lastFomoPaper=null,lastOracleBrain=null,paperGuiDesk='oracle',paperGuiTimer=null;
 function paperGuiMobile(){
  try{
   if(typeof window!=='undefined'&&Number.isFinite(window.innerWidth)&&window.innerWidth>0)return window.innerWidth<=720;
@@ -1006,6 +1021,51 @@ function paintPaperGui(){
   empty.className='intro';
   empty.textContent=desk==='fomo'?'No FOMO paper fills yet.':'No Oracle paper fills yet.';
   feed.append(empty);
+ }
+ paintPaperBrain();
+}
+function brainStatusLabel(brain,enabled){
+ if(enabled===false)return 'PAUSED';
+ const status=brain?.status||'';
+ if(status==='PAUSED: Drawdown'||brain?.blocked_reason==='daily_drawdown'||brain?.guardrails?.daily_drawdown)return 'PAUSED: Drawdown';
+ if(status==='COOLDOWN'||brain?.blocked_reason==='loss_streak_cooldown'||brain?.guardrails?.loss_streak_cooldown)return 'COOLDOWN';
+ if(status==='CALIBRATING'||brain?.calibration?.sit_out)return 'CALIBRATING';
+ if(status)return status;
+ return 'ACTIVE';
+}
+function paintPaperBrain(){
+ const desk=paperGuiDesk;
+ const brain=desk==='fomo'?(lastFomoPaper?.brain||{}):(lastOracleBrain||{});
+ const enabled=desk==='fomo'?lastFomoPaper?.enabled!==false:lastOraclePaper?.enabled!==false;
+ if(by('paperGuiBrainStatus'))by('paperGuiBrainStatus').textContent=brainStatusLabel(brain,enabled);
+ if(by('paperGuiBrainCalib')){
+  if(desk==='fomo'){
+   const avg=Number(brain.avg_safety_score);
+   by('paperGuiBrainCalib').textContent=Number.isFinite(avg)?'Avg safety score '+avg.toFixed(0)+' / 100':'Avg safety score —';
+  }else{
+   const cal=brain.calibration||{};
+   const wr=Number.isFinite(cal.win_rate)?(100*cal.win_rate).toFixed(0)+'%':'—';
+   const be=Number.isFinite(cal.avg_ask)?(100*cal.avg_ask).toFixed(0)+'%':'—';
+   const brier=Number.isFinite(cal.brier_score)?cal.brier_score.toFixed(3):'—';
+   const kelly=Number.isFinite(cal.kelly_multiplier)?cal.kelly_multiplier.toFixed(2):'1.00';
+   by('paperGuiBrainCalib').textContent='Win '+wr+' vs breakeven '+be+' · Brier '+brier+' · Kelly x'+kelly;
+  }
+ }
+ const arena=by('paperGuiArena');
+ if(!arena||typeof document.createElement!=='function')return;
+ arena.replaceChildren();
+ for(const row of brain.arena||[]){
+  const line=document.createElement('div');
+  const pnl=Number(row.net_pnl);
+  const wr=Number.isFinite(row.win_rate)?(100*row.win_rate).toFixed(0)+'%':'—';
+  const dd=Number.isFinite(row.max_drawdown)?moneyUsd(row.max_drawdown):'—';
+  const name=document.createElement('strong');
+  name.textContent=row.label||row.id||'Profile';
+  const stats=document.createElement('span');
+  stats.className='num';
+  stats.textContent=(Number.isFinite(pnl)?signedMoney(pnl):'—')+' · '+wr+' · DD '+dd;
+  line.append(name,stats);
+  arena.append(line);
  }
 }
 async function postPaperJson(path,body){

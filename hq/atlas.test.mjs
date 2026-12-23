@@ -843,6 +843,8 @@ test('live Oracle UI copy has no experimental estimate framing',async()=>{
  assert.match(html,/id="tradeTicket"/);
  assert.match(html,/id="atlasBankroll"/);
  assert.match(html,/id="kalshiLink"/);
+ assert.match(html,/id="paperGuiBrain"/);
+ assert.match(html,/Brain &amp; Arena/);
  assert.doesNotMatch(html,/\sstyle="/);
  assert.doesNotMatch(html,/<script(?![^>]*src=)/);
 });
