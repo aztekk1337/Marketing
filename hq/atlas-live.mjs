@@ -1,3 +1,4 @@
+import { recordCycle } from './atlas-scoreboard.mjs';
 const fields = new Set(['BTC','ETH','SOL','XRP']);
 const maxBytes = 100_000;
 export function atlasHost(env){
@@ -221,7 +222,7 @@ async function readJson(response){
     if(length>maxBytes){await reader.cancel();return null;}body+=decoder.decode(value,{stream:true});}
   return JSON.parse(body+decoder.decode());
 }
-export async function serveAtlasLive(request,url,env,headers,fetcher=(address, init)=>fetch(address,init)){
+export async function serveAtlasLive(request,url,env,headers,fetcher=(address, init)=>fetch(address,init),ctx=null){
   const json=(data,status)=>Response.json(data,{status,headers});
   if(request.method!=='GET')return json({error:'Read-only endpoint'},405);
   const asset=url.searchParams.get('asset')??'BTC';
@@ -247,6 +248,10 @@ export async function serveAtlasLive(request,url,env,headers,fetcher=(address, i
     }
     if(!response.ok)return json({error:'Live backend unavailable'},503);
     const model=sanitizeAtlas(await readJson(response),asset);
+    if(model?.ticker&&model.advisor&&['YES','NO','SIT_OUT'].includes(model.advisor.locked_call)){
+      const pending=recordCycle(env?.DB,model).catch(()=>{});
+      if(ctx?.waitUntil)ctx.waitUntil(pending);
+    }
     return model?json(model,200):json({error:'Waiting for a fresh snapshot'},503);
   }catch{return json({error:controller.signal.aborted?'Live backend request timed out':'Could not reach live backend'},503);}
   finally{clearTimeout(deadline);}

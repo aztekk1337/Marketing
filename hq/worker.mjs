@@ -2,6 +2,7 @@ import ui from './ui.mjs';
 import { atlasBackground } from './atlas-background.mjs';
 import { atlasHost, serveAtlasLive, serveAtlasFinance, serveAtlasFomo, serveAtlasDiagnostics } from './atlas-live.mjs';
 import { atlasPaths, atlasPages, serveAtlas } from './atlas.mjs';
+import { pingAtlasBackend, resolvePendingCycles, serveAtlasScoreboard } from './atlas-scoreboard.mjs';
 import { timingSafeEqual,createHmac,createHash,randomBytes } from 'node:crypto';
 const uiPaths = new Set(['/admin', '/admin/', '/admin/index.html']);
 const apiPath = '/admin/api/clients';
@@ -87,7 +88,7 @@ async function readBody(request,limit=maxBody){
   }
   return raw+td.decode();
 }
-export async function handle(request,env){
+export async function handle(request,env,ctx){
   const url=new URL(request.url),path=url.pathname;
   const isAtlas=path==='/admin/atlas'||path.startsWith('/admin/atlas/');
   if(!isAtlas && !uiPaths.has(path) && ![apiPath,'/admin/login','/admin/logout'].includes(path)) return env.ASSETS.fetch(request);
@@ -115,7 +116,8 @@ export async function handle(request,env){
     if(path==='/admin/atlas/diagnostics')return serveAtlasDiagnostics(request,url,env,baseline);
     if(path==='/admin/atlas/finance')return serveAtlasFinance(request,url,env,baseline);
     if(path==='/admin/atlas/fomo')return serveAtlasFomo(request,url,env,baseline);
-    if(path==='/admin/atlas/live')return await serveAtlasLive(request,url,env,baseline);
+    if(path==='/admin/atlas/live')return await serveAtlasLive(request,url,env,baseline,undefined,ctx);
+    if(path==='/admin/atlas/scoreboard.json')return serveAtlasScoreboard(request,env,baseline,ctx);
     if(isAtlas)return atlasPaths.has(path)?serveAtlas(request,url,baseline,!!atlasHost(env)):json({error:'Not found'},404);
     if(uiPaths.has(path)){
       if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'Method not allowed'},405,{Allow:'GET, HEAD'});
@@ -142,5 +144,15 @@ export async function handle(request,env){
     return json({ok:true});
   }catch{return json({error:'Dashboard is temporarily unavailable'},503);}
 }
-export default {fetch: (request,env)=>handle(request,env)};
+export async function scheduled(event,env,ctx){
+  const ping=pingAtlasBackend(env);
+  const settle=resolvePendingCycles(env?.DB).catch(()=>0);
+  if(ctx?.waitUntil){
+    ctx.waitUntil(ping);
+    ctx.waitUntil(settle);
+  }else{
+    await Promise.all([ping,settle]);
+  }
+}
+export default {fetch: (request,env,ctx)=>handle(request,env,ctx), scheduled};
 
