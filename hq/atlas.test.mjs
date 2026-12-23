@@ -929,7 +929,8 @@ test('jsdom scoreboard pills open the Round Replay drawer with call-time KPIs',a
 });
 
 test('rap background playlist IDs stay embeddable and the mute loop URL never enables audio',()=>{
- assert.ok(atlasRapPlaylist.length>=8&&atlasRapPlaylist.length<=12);
+ assert.equal(atlasRapPlaylist.length,1);
+ assert.deepEqual(atlasRapPlaylist.map(video=>video.id),['wAJjc-1lxg8']);
  const ids=new Set();
  for(const video of atlasRapPlaylist){
   assert.match(video.id,/^[A-Za-z0-9_-]{11}$/);
@@ -945,9 +946,11 @@ test('rap background playlist IDs stay embeddable and the mute loop URL never en
   assert.equal(withOrigin.includes('origin='+encodeURIComponent('https://aztekkdigital.com')),true);
   assert.doesNotMatch(atlasRapEmbedUrl(video.id,'http://localhost'),/origin=/);
  }
- assert.equal(ids.size,atlasRapPlaylist.length);
- const first=pickAtlasRapVideo(atlasRapPlaylist,'tvTRZJ-4EyI',()=>0);
- assert.notEqual(first.id,'tvTRZJ-4EyI');
+ assert.equal(ids.size,1);
+ assert.equal(pickAtlasRapVideo(atlasRapPlaylist,null,()=>0).id,'wAJjc-1lxg8');
+ assert.equal(pickAtlasRapVideo(atlasRapPlaylist,'wAJjc-1lxg8',()=>0).id,'wAJjc-1lxg8');
+ assert.equal(pickAtlasRapVideo(atlasRapPlaylist,'wAJjc-1lxg8',()=>0.99).id,'wAJjc-1lxg8');
+ assert.equal(pickAtlasRapVideo([],'wAJjc-1lxg8',()=>0),null);
 });
 
 test('jsdom paper GUI toggles, switches desks, pauses, and resets bankroll presets',async()=>{
@@ -996,17 +999,18 @@ test('jsdom paper GUI toggles, switches desks, pauses, and resets bankroll prese
  }finally{stop();}
 });
 
-test('jsdom Shuffle BG rotates the muted iframe and BG: Off removes it',async()=>{
+test('jsdom Shuffle BG keeps the single muted iframe looping and BG: Off removes it',async()=>{
  const {window,get,stop}=await atlasDom(async()=>Response.json(liveTick()));
  try{
   await waitForText(get,'prob',/YES 21\.9%/);
   const frame=get('bgVideo');
   assert.ok(frame);
   const src=frame.getAttribute('src')||frame.src;
-  assert.match(src,/^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}\?/);
+  assert.match(src,/^https:\/\/www\.youtube-nocookie\.com\/embed\/wAJjc-1lxg8\?/);
   assert.match(src,/autoplay=1/);
   assert.match(src,/mute=1/);
   assert.match(src,/loop=1/);
+  assert.match(src,/playlist=wAJjc-1lxg8/);
   assert.match(src,/playsinline=1/);
   assert.match(src,/enablejsapi=1/);
   assert.match(src,/origin=/);
@@ -1015,14 +1019,21 @@ test('jsdom Shuffle BG rotates the muted iframe and BG: Off removes it',async()=
   assert.equal(frame.getAttribute('aria-hidden'),'true');
   assert.equal(String(frame.getAttribute('tabindex')),'-1');
   const firstId=src.match(/embed\/([A-Za-z0-9_-]{11})/)[1];
+  assert.equal(firstId,'wAJjc-1lxg8');
   assert.equal(atlasRapPlaylist.some(v=>v.id===firstId),true);
   get('bgShuffle').onclick();
   const next=get('bgVideo');
   const nextSrc=next.getAttribute('src')||next.src;
   const nextId=nextSrc.match(/embed\/([A-Za-z0-9_-]{11})/)[1];
-  assert.notEqual(nextId,firstId);
+  assert.equal(nextId,'wAJjc-1lxg8');
   assert.match(nextSrc,/mute=1/);
-  assert.match(get('bgTrack').textContent,/.+/);
+  assert.match(nextSrc,/loop=1/);
+  assert.match(nextSrc,/playlist=wAJjc-1lxg8/);
+  assert.match(get('bgTrack').textContent,/Chuckyy/);
+  assert.match(get('bgTrack').textContent,/Welcome To The 'Raq/);
+  get('bgShuffle').onclick();
+  const again=get('bgVideo').getAttribute('src')||get('bgVideo').src;
+  assert.equal(again.match(/embed\/([A-Za-z0-9_-]{11})/)[1],'wAJjc-1lxg8');
   get('bgToggle').onclick();
   assert.equal(get('bgToggle').textContent,'BG: Off');
   assert.equal(window.localStorage.getItem('atlas_bg_mode'),'off');
@@ -1030,8 +1041,21 @@ test('jsdom Shuffle BG rotates the muted iframe and BG: Off removes it',async()=
   get('bgToggle').onclick();
   assert.equal(get('bgToggle').textContent,'BG: Video');
   assert.ok(window.document.getElementById('bgVideo'));
+  assert.match(window.document.getElementById('bgVideo').getAttribute('src'),/embed\/wAJjc-1lxg8\?/);
   assert.match(window.document.getElementById('bgVideo').getAttribute('src'),/mute=1/);
  }finally{stop();}
+});
+
+test('served Atlas JS playlist contains only the confirmed single background video',async()=>{
+ const js=await (await req('/admin/atlas/atlas.js')).text();
+ const html=await (await req('/admin/atlas/')).text();
+ assert.match(js,/const RAP_PLAYLIST=\[\{"id":"wAJjc-1lxg8","title":"Welcome To The 'Raq","artist":"Chuckyy"\}\]/);
+ assert.doesNotMatch(js,/tvTRZJ-4EyI|6ONRf7h3Mdk|XUqRem0W8L8|PsO6ZnUZI0g|Kbj2Zss-5GY|HmAsUQEFYGI|xvZqHgFz51I|oCveByMXd_0|_WCD3Z9UmJ4|Dst9gZkq1a8|NLZRYQMLDW4|l0U7SxXHkPY/);
+ assert.match(js,/loop=1&playlist=/);
+ assert.match(js,/function pickAtlasRapVideo/);
+ assert.match(js,/function kickAtlasBgPlayback/);
+ assert.doesNotMatch(html,/\sstyle="/);
+ assert.doesNotMatch(js,/\sstyle="/);
 });
 
 test('jsdom first tap posts mute and playVideo to the nocookie iframe',async()=>{
