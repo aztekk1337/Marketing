@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {JSDOM} from 'jsdom';
 import {handle} from './worker.mjs';
-import {serveAtlas, atlasRapEmbedUrl, atlasBgPlayerCommand, atlasBgListenCommand} from './atlas.mjs';
+import {serveAtlas, atlasBgVideoSrc} from './atlas.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -26,13 +26,16 @@ function liveTick(){
     leviathan:null};
 }
 
-async function atlasDom(){
+async function atlasDom({reducedMotion=false}={}){
   const html=await serveAtlas(new Request('https://atlas.example/admin/atlas/'),new URL('https://atlas.example/admin/atlas/'),{}).text();
   const js=await serveAtlas(new Request('https://atlas.example/admin/atlas/atlas.js'),new URL('https://atlas.example/admin/atlas/atlas.js'),{}).text();
   const dom=new JSDOM(html,{url:'https://aztekkdigital.com/admin/atlas/',pretendToBeVisual:true,runScripts:'outside-only'});
   const {window}=dom;
   const intervals=[], timeouts=[];
-  window.matchMedia=()=>({matches:true,addEventListener(){},addListener(){}});
+  window.matchMedia=query=>({
+    matches:reducedMotion&&String(query).includes('prefers-reduced-motion'),
+    addEventListener(){},addListener(){}
+  });
   window.setInterval=(fn,ms)=>{const id=setInterval(fn,ms);intervals.push(id);return id;};
   window.setTimeout=(fn,ms)=>{const id=setTimeout(fn,ms);timeouts.push(id);return id;};
   window.sessionStorage.setItem('atlas_intro_seen','1');
@@ -59,87 +62,91 @@ async function atlasDom(){
   return {window,stop,get:id=>window.document.getElementById(id)};
 }
 
-function stubPosts(frame){
-  const posts=[];
-  frame.contentWindow.postMessage=(message,origin)=>posts.push({message:String(message),origin:String(origin)});
-  return posts;
+function stubPlayback(video){
+  const calls={play:0,pause:0};
+  video.play=()=>{calls.play+=1;return Promise.resolve();};
+  video.pause=()=>{calls.pause+=1;};
+  return calls;
 }
 
-function dispatchYt(window, data, origin='https://www.youtube-nocookie.com'){
-  window.dispatchEvent(new window.MessageEvent('message',{data,origin}));
-}
-
-function restartPosts(posts){
-  return posts.filter(row=>/"func":"(mute|seekTo|playVideo)"/.test(row.message));
-}
-
-test('embed URL still loops a single nocookie video and command helpers stay JSON',()=>{
-  const url=atlasRapEmbedUrl('wAJjc-1lxg8','https://aztekkdigital.com');
-  for(const flag of ['autoplay=1','mute=1','loop=1','playlist=wAJjc-1lxg8','playsinline=1','enablejsapi=1'])
-    assert.equal(url.includes(flag),true,flag);
-  assert.equal(atlasBgListenCommand('bgVideo'),'{"event":"listening","id":"bgVideo"}');
-  assert.equal(atlasBgPlayerCommand('setLoop',[true]),'{"event":"command","func":"setLoop","args":[true]}');
-  assert.equal(atlasBgPlayerCommand('seekTo',[0,true]),'{"event":"command","func":"seekTo","args":[0,true]}');
+test('native background markup is a muted looping MP4 with no YouTube iframe API',async()=>{
+  const html=await (await req('/admin/atlas/')).text();
+  const js=await (await req('/admin/atlas/atlas.js')).text();
+  const css=await (await req('/admin/atlas/atlas.css')).text();
+  const page=await req('/admin/atlas/');
+  assert.equal(atlasBgVideoSrc,'/media/atlas-bg.mp4');
+  assert.match(html,/<video id="bgVideo" class="atlas-bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"><source src="\/media\/atlas-bg\.mp4" type="video\/mp4"><\/video>/);
+  assert.doesNotMatch(html,/<iframe\b|youtube|Shuffle BG|id="bgShuffle"|id="bgTrack"/);
+  assert.doesNotMatch(js,/youtube|iframe_api|enablejsapi|postMessage|playVideo|RAP_PLAYLIST/);
+  assert.match(js,/function kickAtlasBgPlayback/);
+  assert.match(js,/bgVideo\.muted=true/);
+  assert.match(js,/bgVideo\.play\(\)\.catch\(\(\)=>\{\}\)/);
+  assert.match(css,/\.atlas-bg-video\{[^}]*object-fit:cover/);
+  assert.match(css,/prefers-reduced-motion:reduce/);
+  assert.match(page.headers.get('content-security-policy'),/media-src 'self'/);
+  assert.match(page.headers.get('content-security-policy'),/frame-src 'none'/);
+  assert.doesNotMatch(page.headers.get('content-security-policy'),/youtube/);
 });
 
-test('jsdom iframe load sends the YouTube listening handshake without an external iframe_api script',async()=>{
+test('jsdom boot mutes and plays the native loop without a YouTube handshake',async()=>{
   const {window,get,stop}=await atlasDom();
   try{
-    const html=await (await req('/admin/atlas/')).text();
-    const js=await (await req('/admin/atlas/atlas.js')).text();
-    assert.doesNotMatch(html,/iframe_api|youtube.com\/iframe_api/);
-    assert.doesNotMatch(js,/iframe_api|youtube.com\/iframe_api/);
-    const frame=get('bgVideo');
-    const posts=stubPosts(frame);
-    frame.dispatchEvent(new window.Event('load'));
-    assert.equal(posts.some(row=>row.message===atlasBgListenCommand('bgVideo')),true);
-    assert.equal(posts.some(row=>row.message===atlasBgPlayerCommand('addEventListener',['onStateChange'])),true);
-    assert.equal(posts.some(row=>row.message===atlasBgPlayerCommand('setLoop',[true])),true);
-    assert.equal(posts.some(row=>row.message===atlasBgPlayerCommand('mute')),true);
-    assert.equal(posts.every(row=>row.origin==='https://www.youtube-nocookie.com'),true);
+    const video=get('bgVideo');
+    assert.equal(video.tagName,'VIDEO');
+    assert.equal(video.muted,true);
+    assert.equal(video.loop,true);
+    const calls=stubPlayback(video);
+    video.muted=false;
+    window.document.dispatchEvent(new window.Event('pointerdown'));
+    assert.equal(video.muted,true);
+    assert.ok(calls.play>=1);
   }finally{stop();}
 });
 
-test('jsdom onStateChange ended restarts muted playback from 0s',async()=>{
+test('jsdom first interaction remutes and plays the native background video',async()=>{
   const {window,get,stop}=await atlasDom();
   try{
-    const posts=stubPosts(get('bgVideo'));
-    dispatchYt(window, JSON.stringify({event:'onStateChange',info:0}));
-    assert.deepEqual(restartPosts(posts).map(row=>row.message),[
-      atlasBgPlayerCommand('mute'),
-      atlasBgPlayerCommand('seekTo',[0,true]),
-      atlasBgPlayerCommand('playVideo')
-    ]);
+    const video=get('bgVideo');
+    const calls=stubPlayback(video);
+    video.muted=false;
+    window.document.dispatchEvent(new window.Event('pointerdown'));
+    assert.equal(video.muted,true);
+    assert.ok(calls.play>=1);
+    window.document.dispatchEvent(new window.Event('click'));
+    assert.equal(video.muted,true);
+    assert.ok(calls.play>=1);
   }finally{stop();}
 });
 
-test('jsdom infoDelivery ended state restarts once and throttles duplicate events',async()=>{
-  const {window,get,stop}=await atlasDom();
+test('jsdom prefers-reduced-motion pauses the loop until the user turns BG video on',async()=>{
+  const {get,stop}=await atlasDom({reducedMotion:true});
   try{
-    const posts=stubPosts(get('bgVideo'));
-    dispatchYt(window, {event:'infoDelivery',info:{playerState:0}});
-    dispatchYt(window, JSON.stringify({event:'onStateChange',info:0}));
-    dispatchYt(window, {event:'infoDelivery',info:{playerState:0}});
-    assert.equal(restartPosts(posts).length,3);
-    await new Promise(r=>setTimeout(r,850));
-    dispatchYt(window, JSON.stringify({event:'onStateChange',info:0}));
-    assert.equal(restartPosts(posts).length,6);
-  }finally{stop();}
-});
-
-test('jsdom ignores ended events from the wrong origin and stays safe when BG is off',async()=>{
-  const {window,get,stop}=await atlasDom();
-  try{
-    const frame=get('bgVideo');
-    const posts=stubPosts(frame);
-    dispatchYt(window, JSON.stringify({event:'onStateChange',info:0}), 'https://www.youtube.com');
-    dispatchYt(window, 'not-json', 'https://www.youtube-nocookie.com');
-    assert.equal(posts.length,0);
+    const video=get('bgVideo');
+    const calls=stubPlayback(video);
+    video.dispatchEvent(new (video.ownerDocument.defaultView).Event('pointerdown'));
     get('bgToggle').onclick();
-    assert.equal(get('bgToggle').textContent,'BG: Off');
+    assert.equal(get('bgToggle').textContent,'BG: Static');
+    assert.equal(get('bgVideo'),null);
+    get('bgToggle').onclick();
+    const again=get('bgVideo');
+    const againCalls=stubPlayback(again);
+    again.muted=false;
+    again.ownerDocument.defaultView.document.dispatchEvent(new (again.ownerDocument.defaultView).Event('pointerdown'));
+    assert.equal(get('bgToggle').textContent,'BG: Video');
+    assert.equal(again.muted,true);
+    assert.ok(againCalls.play>=1);
+    assert.equal(calls.play,0);
+  }finally{stop();}
+});
+
+test('jsdom BG: Static removes the video and ignores later playback kicks',async()=>{
+  const {window,get,stop}=await atlasDom();
+  try{
+    get('bgToggle').onclick();
+    assert.equal(get('bgToggle').textContent,'BG: Static');
     assert.equal(window.document.getElementById('bgVideo'),null);
-    dispatchYt(window, JSON.stringify({event:'onStateChange',info:0}));
-    dispatchYt(window, {event:'infoDelivery',info:{playerState:0}});
+    window.document.dispatchEvent(new window.Event('pointerdown'));
+    window.document.dispatchEvent(new window.Event('click'));
     assert.equal(window.document.getElementById('bgVideo'),null);
   }finally{stop();}
 });

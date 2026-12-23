@@ -97,34 +97,11 @@ export function chartPoints(samples, timed, spot, windowSeconds, now=Date.now())
   return {values,points};
 }
 
-// Verified 2026-12-23: YouTube oEmbed 200 + youtube-nocookie embed playableInEmbed true.
-export const atlasRapPlaylist=[
-  {id:'wAJjc-1lxg8',title:"Welcome To The 'Raq",artist:'Chuckyy'}
-];
-export function atlasRapEmbedUrl(id, origin){
-  const safe=String(id||'').replace(/[^A-Za-z0-9_-]/g,'');
-  const host=typeof origin==='string'&&origin.indexOf('https://')===0?origin:'';
-  return 'https://www.youtube-nocookie.com/embed/'+safe+'?autoplay=1&mute=1&controls=0&loop=1&playlist='+safe+'&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&enablejsapi=1'+(host?'&origin='+encodeURIComponent(host):'');
-}
-export function atlasBgPlayerCommand(func,args){
-  return JSON.stringify({event:'command',func:String(func||'playVideo'),args:Array.isArray(args)?args:[]});
-}
-export function atlasBgListenCommand(id='bgVideo'){
-  return JSON.stringify({event:'listening',id:String(id||'bgVideo')});
-}
-export function pickAtlasRapVideo(playlist,avoidId,rand){
-  const list=Array.isArray(playlist)?playlist.filter(v=>v&&typeof v.id==='string'&&v.id):[];
-  if(!list.length)return null;
-  const pool=avoidId?list.filter(v=>v.id!==avoidId):list;
-  const choices=pool.length?pool:list;
-  const n=typeof rand==='function'?Number(rand()):Math.random();
-  const i=Math.min(choices.length-1,Math.max(0,Math.floor((Number.isFinite(n)?n:0)*choices.length)));
-  return choices[i];
-}
+export const atlasBgVideoSrc='/media/atlas-bg.mp4';
 
 const html = `<!doctype html>
 <html lang="en" data-fx="on"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/lightweight-charts.js" defer></script><script src="/admin/atlas/atlas.js" defer></script></head>
-<body><div id="fxLayer" aria-hidden="true"></div><div class="atlas-atmosphere" aria-hidden="true"><iframe id="bgVideo" class="atlas-bg-video" title="Muted rap music video background" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" aria-hidden="true" tabindex="-1"></iframe><div class="atlas-scrim"></div><img id="themeImage" alt="" hidden></div><main>
+<body><div id="fxLayer" aria-hidden="true"></div><div class="atlas-atmosphere" aria-hidden="true"><video id="bgVideo" class="atlas-bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"><source src="/media/atlas-bg.mp4" type="video/mp4"></video><div class="atlas-scrim"></div><img id="themeImage" alt="" hidden></div><main>
 <header class="topbar" aria-label="Atlas command bar">
 <a class="brand" href="/admin/">Aztekk HQ</a>
 <div class="asset-pills" role="tablist" aria-label="Oracle assets">
@@ -139,9 +116,7 @@ const html = `<!doctype html>
 <label class="pill-select">Window<select id="range"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option></select></label>
 <button type="button" id="chimeToggle" class="chime-toggle" aria-pressed="false">Chime: Off</button>
 <button type="button" id="fxToggle" class="chime-toggle fx-toggle" aria-pressed="true">FX: Holiday</button>
-<button type="button" id="bgShuffle" class="chime-toggle bg-toggle">Shuffle BG</button>
 <button type="button" id="bgToggle" class="chime-toggle bg-toggle" aria-pressed="true">BG: Video</button>
-<span id="bgTrack" class="tag bg-track" hidden></span>
 </div>
 </header>
 <section id="scanner" class="scan-strip" aria-label="Multi-asset advisor scanner"></section>
@@ -354,7 +329,7 @@ const css = `
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:transparent;color:var(--text);text-shadow:0 1px 3px rgba(0,0,0,.65)}
 .atlas-atmosphere{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 12% -10%,rgba(61,220,151,.08),transparent 42%),radial-gradient(ellipse at 90% 0%,rgba(142,182,255,.07),transparent 38%),#090B0E}
-.atlas-atmosphere iframe.atlas-bg-video{position:fixed;top:50%;left:50%;z-index:0;min-width:100vw;min-height:100vh;width:max(100vw,177.78vh);height:max(100vh,56.25vw);border:0;pointer-events:none;transform:translate(-50%,-50%) scale(1.06)}
+.atlas-atmosphere video.atlas-bg-video,.atlas-bg-video{position:fixed;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;pointer-events:none;border:0;background:transparent}
 .atlas-scrim{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,rgba(5,7,11,.10) 0%,rgba(5,7,11,.26) 55%,rgba(5,7,11,.44) 100%)}
 .atlas-atmosphere img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;opacity:.16;filter:saturate(.7) contrast(1.05)}
 main{position:relative;z-index:3;max-width:1280px;margin:auto;padding:16px clamp(14px,3vw,28px) 32px}
@@ -365,7 +340,6 @@ a{color:#D6E4FF;text-underline-offset:3px}a:focus-visible,button:focus-visible,s
 .asset-pills{margin-right:auto}
 .asset-pill,.chime-toggle,.modes button,.scan-strip button{cursor:pointer;border:1px solid rgba(255,255,255,.28);background:var(--glass-btn);color:#F8FAFC;border-radius:999px;min-height:40px;padding:8px 14px;font:650 13px system-ui}
 .asset-pill[aria-pressed=true],.modes button[aria-pressed=true],.chime-toggle[aria-pressed=true]{background:linear-gradient(180deg,rgba(186,214,255,.34) 0%,rgba(142,182,255,.16) 46%,rgba(142,182,255,.08) 100%);border-color:rgba(186,214,255,.5);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 0 16px rgba(142,182,255,.28)}
-.bg-track{max-width:min(240px,46vw);overflow:hidden;text-overflow:ellipsis}
 .conn-orb{width:10px;height:10px;border-radius:50%;background:var(--slate);box-shadow:0 0 0 4px rgba(154,166,184,.12)}
 .conn-orb[data-tone=good]{background:var(--emerald);box-shadow:0 0 12px rgba(61,220,151,.55)}
 .conn-orb[data-tone=warn]{background:var(--amber);box-shadow:0 0 12px rgba(245,193,108,.4)}
@@ -515,7 +489,7 @@ footer{font-size:.75rem;padding:12px 0 88px}
 .paper-gui-pill{width:100%;justify-content:space-between;border-radius:16px}
 .paper-gui-panel{width:100%;max-height:min(62vh,520px);overflow:auto;border-radius:18px}
 }
-@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.advisor:before,.chart-card:before{filter:none}}
+@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.atlas-bg-video{animation:none}.advisor:before,.chart-card:before{filter:none}}
 button,.kalshi-open,.outcome-pill,select{backdrop-filter:blur(8px) saturate(150%);-webkit-backdrop-filter:blur(8px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 0 12px rgba(255,255,255,.08);text-shadow:0 1px 3px rgba(0,0,0,.65);transition:box-shadow .18s ease,border-color .18s ease,background .18s ease,filter .18s ease}
 button:hover,.kalshi-open:hover,.outcome-pill:hover,select:hover{border-color:rgba(255,255,255,.48);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 16px rgba(186,214,255,.28),0 0 10px rgba(255,255,255,.12)}
 button[aria-pressed=true],.kalshi-open{box-shadow:inset 0 1px 0 rgba(255,255,255,.46),0 0 16px rgba(142,182,255,.28),0 0 10px rgba(255,255,255,.1)}
@@ -629,12 +603,8 @@ ${clampBankrollUsd.toString()}
 ${suggestedTicketSize.toString()}
 ${kalshiMarketUrl.toString()}
 ${livePollDelay.toString()}
-${atlasRapEmbedUrl.toString()}
-${atlasBgPlayerCommand.toString()}
-${atlasBgListenCommand.toString()}
-${pickAtlasRapVideo.toString()}
 ${classifyHoliday.toString()}
-const RAP_PLAYLIST=${JSON.stringify(atlasRapPlaylist)};
+const ATLAS_BG_VIDEO_SRC=${JSON.stringify(atlasBgVideoSrc)};
 const by=id=>document.getElementById(id);
 const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2});
 const indexPrecision=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:5});
@@ -1864,68 +1834,62 @@ document.addEventListener('visibilitychange',()=>{
  else setTerminal(terminalView);
 });
 const BG_MODE_KEY='atlas_bg_mode';
-const BG_LAST_KEY='atlas_bg_last';
-let bgTrackTimer=null,currentBgId='';
+let bgMotionOverride=false;
 function readBgMode(){
  try{return localStorage.getItem(BG_MODE_KEY)==='off'?'off':'video';}catch{return 'video';}
 }
 function writeBgMode(mode){
  try{localStorage.setItem(BG_MODE_KEY,mode==='off'?'off':'video');}catch{}
 }
-function readLastBgId(){
- try{return sessionStorage.getItem(BG_LAST_KEY)||'';}catch{return '';}
-}
-function writeLastBgId(id){
- try{if(id)sessionStorage.setItem(BG_LAST_KEY,id);}catch{}
+function atlasBgReducedMotion(){
+ try{return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}
 }
 function atmosphereHost(){
  return typeof document.querySelector==='function'?document.querySelector('.atlas-atmosphere'):null;
 }
+function atlasBgFrame(){
+ try{return typeof document.getElementById==='function'?document.getElementById('bgVideo'):null;}catch{return null;}
+}
 function ensureBgFrame(){
- let frame=typeof document.getElementById==='function'?document.getElementById('bgVideo'):null;
+ let frame=atlasBgFrame();
  if(frame)return frame;
  const host=atmosphereHost();
  if(!host||typeof document.createElement!=='function')return null;
- frame=document.createElement('iframe');
+ frame=document.createElement('video');
  frame.id='bgVideo';
  frame.className='atlas-bg-video';
- frame.title='Muted rap music video background';
- frame.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
- frame.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
+ frame.autoplay=true;
+ frame.muted=true;
+ frame.defaultMuted=true;
+ frame.loop=true;
+ frame.playsInline=true;
+ frame.preload='auto';
+ frame.setAttribute('autoplay','');
+ frame.setAttribute('muted','');
+ frame.setAttribute('loop','');
+ frame.setAttribute('playsinline','');
+ frame.setAttribute('preload','auto');
  frame.setAttribute('aria-hidden','true');
  frame.tabIndex=-1;
+ const source=document.createElement('source');
+ source.src=ATLAS_BG_VIDEO_SRC;
+ source.type='video/mp4';
+ frame.appendChild(source);
  host.insertBefore(frame,host.firstChild);
- bindAtlasBgFrame(frame);
  return frame;
 }
 function removeBgFrame(){
- const frame=typeof document.getElementById==='function'?document.getElementById('bgVideo'):null;
- bgFrameBound=null;
+ const frame=atlasBgFrame();
  if(!frame)return;
+ try{if(typeof frame.pause==='function')frame.pause();}catch{}
  if(typeof frame.remove==='function')frame.remove();
  else{frame.hidden=true;frame.removeAttribute?.('src');}
-}
-function showBgTrack(video){
- const pill=by('bgTrack'), shuffle=by('bgShuffle');
- const label=video?(video.artist+' — '+video.title):'';
- if(shuffle)shuffle.title=label||'Shuffle background video';
- if(!pill)return;
- pill.hidden=!label;
- pill.textContent=label;
- clearTimeout(bgTrackTimer);
- if(label)bgTrackTimer=setTimeout(()=>{try{const track=by('bgTrack');if(track)track.hidden=true;}catch{}},3200);
 }
 function syncBgToggle(){
  const on=readBgMode()==='video', btn=by('bgToggle');
  if(!btn)return;
  btn.setAttribute('aria-pressed',String(on));
- btn.textContent=on?'BG: Video':'BG: Off';
-}
-function atlasEmbedOrigin(){
- try{
-  const origin=globalThis.location&&globalThis.location.origin;
-  return typeof origin==='string'&&origin.indexOf('https://')===0?origin:'';
- }catch{return '';}
+ btn.textContent=on?'BG: Video':'BG: Static';
 }
 function hideThemeImage(){
  const img=by('themeImage');
@@ -1943,107 +1907,44 @@ function loadThemeImage(bust){
  if(img.getAttribute('src')!==next)img.src=next;
  else if(img.complete&&img.naturalWidth)img.hidden=false;
 }
-function mountBgVideo(shuffle){
+function mountBgVideo(){
  syncBgToggle();
  if(readBgMode()!=='video'){
   removeBgFrame();
-  currentBgId='';
-  showBgTrack(null);
   loadThemeImage();
   return;
  }
  hideThemeImage();
- const avoid=shuffle?(currentBgId||readLastBgId()):readLastBgId();
- const video=pickAtlasRapVideo(RAP_PLAYLIST,avoid);
- if(!video)return;
  const frame=ensureBgFrame();
  if(!frame)return;
- bindAtlasBgFrame(frame);
- currentBgId=video.id;
- writeLastBgId(video.id);
  frame.hidden=false;
- frame.src=atlasRapEmbedUrl(video.id,atlasEmbedOrigin());
- handshakeAtlasBgPlayer();
- showBgTrack(video);
+ frame.muted=true;
+ frame.loop=true;
+ frame.playsInline=true;
+ kickAtlasBgPlayback();
 }
 const themeImg=by('themeImage'),themeStatus=by('themeStatus');
 themeImg.onload=()=>{themeImg.hidden=readBgMode()==='video';};
 themeImg.onerror=()=>{themeImg.hidden=true;};
-if(by('bgShuffle'))by('bgShuffle').onclick=()=>{
- if(readBgMode()!=='video'){writeBgMode('video');}
- mountBgVideo(true);
-};
 if(by('bgToggle'))by('bgToggle').onclick=()=>{
- writeBgMode(readBgMode()==='video'?'off':'video');
- mountBgVideo(false);
+ const next=readBgMode()==='video'?'off':'video';
+ writeBgMode(next);
+ if(next==='video')bgMotionOverride=true;
+ mountBgVideo();
 };
-const ATLAS_YT_ORIGIN='https://www.youtube-nocookie.com';
-const ATLAS_BG_LOOP_GAP_MS=800;
-let bgKickDone=false,bgLoopRestartAt=0,bgMessageBound=false,bgFrameBound=null;
-function atlasBgFrame(){
- try{return typeof document.getElementById==='function'?document.getElementById('bgVideo'):null;}catch{return null;}
-}
-function atlasBgPost(payload){
- const frame=atlasBgFrame();
- const win=frame&&frame.contentWindow;
- if(!win||typeof win.postMessage!=='function')return;
- try{win.postMessage(typeof payload==='string'?payload:JSON.stringify(payload),ATLAS_YT_ORIGIN);}catch{}
-}
-function handshakeAtlasBgPlayer(){
- if(readBgMode()!=='video'||!atlasBgFrame())return;
- atlasBgPost(atlasBgListenCommand('bgVideo'));
- atlasBgPost(atlasBgPlayerCommand('addEventListener',['onStateChange']));
- atlasBgPost(atlasBgPlayerCommand('setLoop',[true]));
- atlasBgPost(atlasBgPlayerCommand('mute'));
-}
-function bindAtlasBgFrame(frame){
- if(!frame||typeof frame.addEventListener!=='function'||bgFrameBound===frame)return;
- bgFrameBound=frame;
- frame.addEventListener('load',handshakeAtlasBgPlayer);
-}
-function parseAtlasBgMessage(data){
- if(data==null)return null;
- if(typeof data==='object')return data;
- if(typeof data!=='string')return null;
- try{return JSON.parse(data);}catch{return null;}
-}
-function restartAtlasBgLoop(){
- if(readBgMode()!=='video'||!atlasBgFrame())return;
- const now=Date.now();
- if(now-bgLoopRestartAt<ATLAS_BG_LOOP_GAP_MS)return;
- bgLoopRestartAt=now;
- atlasBgPost(atlasBgPlayerCommand('mute'));
- atlasBgPost(atlasBgPlayerCommand('seekTo',[0,true]));
- atlasBgPost(atlasBgPlayerCommand('playVideo'));
-}
-function onAtlasBgMessage(event){
- try{
-  if(!event||event.origin!==ATLAS_YT_ORIGIN)return;
-  if(readBgMode()!=='video'||!atlasBgFrame())return;
-  const msg=parseAtlasBgMessage(event.data);
-  if(!msg||typeof msg!=='object')return;
-  const ended=(msg.event==='onStateChange'&&Number(msg.info)===0)||
-   (msg.event==='infoDelivery'&&msg.info&&Number(msg.info.playerState)===0);
-  if(ended)restartAtlasBgLoop();
- }catch{}
-}
-function bindAtlasBgMessages(){
- if(bgMessageBound)return;
- const root=typeof window!=='undefined'?window:globalThis;
- if(!root||typeof root.addEventListener!=='function')return;
- root.addEventListener('message',onAtlasBgMessage);
- bgMessageBound=true;
-}
 function kickAtlasBgPlayback(){
- if(bgKickDone||readBgMode()!=='video')return;
- bgKickDone=true;
- handshakeAtlasBgPlayer();
- atlasBgPost(atlasBgPlayerCommand('mute'));
- atlasBgPost(atlasBgPlayerCommand('playVideo'));
+ if(readBgMode()!=='video')return;
+ const bgVideo=atlasBgFrame();
+ if(!bgVideo)return;
+ try{bgVideo.muted=true;}catch{}
+ if(atlasBgReducedMotion()&&!bgMotionOverride){
+  try{if(typeof bgVideo.pause==='function')bgVideo.pause();}catch{}
+  return;
+ }
+ try{bgVideo.play().catch(()=>{});}catch{}
 }
-bindAtlasBgMessages();
-bindAtlasBgFrame(atlasBgFrame());
-mountBgVideo(false);
+mountBgVideo();
+kickAtlasBgPlayback();
 if(typeof document.addEventListener==='function'){
  document.addEventListener('pointerdown',kickAtlasBgPlayback,{once:true,passive:true});
  document.addEventListener('click',kickAtlasBgPlayback,{once:true});
@@ -2179,6 +2080,7 @@ function hideAtlasIntro(){
   overlay.setAttribute?.('aria-hidden','true');
   overlay.setAttribute?.('aria-modal','false');
  }catch{}
+ try{kickAtlasBgPlayback();}catch{}
 }
 function noteAtlasIntroReady(){
  if(!atlasIntroActive||atlasIntroDismissed)return;
@@ -2194,6 +2096,7 @@ function dismissAtlasIntro(immediate){
  atlasIntroDismissed=true;
  clearTimeout(atlasIntroTimer);clearTimeout(atlasIntroReadyTimer);
  atlasIntroTimer=atlasIntroReadyTimer=null;
+ try{kickAtlasBgPlayback();}catch{}
  if(!overlay||skipMotion){hideAtlasIntro();return;}
  overlay.classList?.add?.('is-leaving');
  clearTimeout(atlasIntroFadeTimer);
@@ -2218,6 +2121,7 @@ function startAtlasIntro(){
  if(atlasIntroSeen()||atlasIntroReducedMotion()){
   markAtlasIntroSeen();
   hideAtlasIntro();
+  try{kickAtlasBgPlayback();}catch{}
   return;
  }
  atlasIntroDismissed=false;
@@ -2263,7 +2167,7 @@ function sample(key){
 
 export function serveAtlas(request,url,baseline,liveEnabled=false){
   const headers={...baseline,'Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY',
-    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
+    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; frame-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return Response.json({error:'Method not allowed'},{status:405,headers:{...headers,Allow:'GET, HEAD'}});
   const deliver=(content,type,status=200)=>new Response(request.method==='HEAD'?null:content,{status,headers:{...headers,'Content-Type':type}});
   const path=url.pathname;
