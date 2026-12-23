@@ -2,6 +2,7 @@ import ui from './ui.mjs';
 import { atlasBackground } from './atlas-background.mjs';
 import { atlasHost, serveAtlasLive, serveAtlasFinance, serveAtlasFomo, serveAtlasDiagnostics } from './atlas-live.mjs';
 import { atlasPaths, atlasPages, serveAtlas } from './atlas.mjs';
+import { serveAtlasAtmosphere } from './atlas-atmosphere.mjs';
 import { pingAtlasBackend, resolvePendingCycles, serveAtlasPaperConfig, serveAtlasPaperReset, serveAtlasScoreboard } from './atlas-scoreboard.mjs';
 import { serveFomoPaper, serveFomoPaperConfig, serveFomoPaperReset, stepFomoPaper } from './fomo-paper.mjs';
 import { timingSafeEqual,createHmac,createHash,randomBytes } from 'node:crypto';
@@ -113,6 +114,7 @@ export async function handle(request,env,ctx){
       if(uiPaths.has(path)&&request.method==='HEAD')return new Response(null,{headers:baseline});
       return json({error:'Sign in required'},401);
     }
+    if(path==='/admin/atlas/atmosphere.json')return serveAtlasAtmosphere(request,baseline);
     if(path==='/admin/atlas/background')return atlasBackground(request,env.DB,baseline,sameOriginApi(request,url));
     if(path==='/admin/atlas/diagnostics')return serveAtlasDiagnostics(request,url,env,baseline);
     if(path==='/admin/atlas/finance')return serveAtlasFinance(request,url,env,baseline);

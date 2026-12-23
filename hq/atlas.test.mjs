@@ -26,7 +26,7 @@ test('unlisted page, JS, CSS and data do not render without a session',async()=>
     assert.equal(result.headers.get('location'),'/admin/');
     assert.equal(await result.text(),'');
   }
-  for(const route of ['atlas.css','atlas.js','lightweight-charts.js','snapshot','scoreboard.json','not-found']){
+  for(const route of ['atlas.css','atlas.js','lightweight-charts.js','snapshot','scoreboard.json','atmosphere.json','not-found']){
     const result=await req('/admin/atlas/'+route,{signed:false});
     assert.equal(result.status,401);
     assert.ok(result.headers.get('cache-control').includes('no-store'));
@@ -75,7 +75,7 @@ test('browser controls update the chart, range, fallback label and stale estimat
   const doc={addEventListener(){},getElementById(id){if(!cells.has(id))cells.set(id,mock());return cells.get(id);},createElementNS(){return mock();}};
   const get=doc.getElementById.bind(doc);
   get('scenario').value='socket';get('range').value='60';
-  const context={document:doc,AbortController,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},performance,fetch:async path=>req(path),location:{assign(){assert.fail('session should be present');}}};
+  const context={document:doc,AbortController,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},performance,fetch:async path=>String(path).includes('/atmosphere.json')?Response.json({holiday:'christmas',holiday_label:'Holiday',weather:'clear',condition:'Clear',temp_f:48,city:'',is_day:true}):req(path),location:{assign(){assert.fail('session should be present');}}};
   const pending=new Script(awaitedJs).runInNewContext(context);
   await pending;
   assert.equal(get('prob').textContent,'YES 62% · NO 38.0%');
@@ -107,6 +107,7 @@ test('live Oracle refresh does not blank the estimate during the normal poll gap
           source_ms:now,valid_for_ms:700,remaining:532000,yes:0.219,lean:'NO',transport:'websocket',
           series:[{time_ms:now,value:47416.14}],book:{},leviathan:null});
       }
+      if(String(path).includes('/atmosphere.json'))return Response.json({holiday:'christmas',holiday_label:'Holiday',weather:'clear',condition:'Clear',temp_f:48,city:'',is_day:true});
       return req(path);
     },location:{assign(){assert.fail('session should be present');}}};
   await new Script(awaitedJs).runInNewContext(context);
@@ -182,6 +183,9 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  assert.match(html,/referrerpolicy="strict-origin-when-cross-origin"/);
  assert.doesNotMatch(html,/<iframe\b[^>]*streamlit/i);
  assert.match(html,/Open old Atlas separately/);
+ assert.match(html,/id="fxToggle"/);
+ assert.match(html,/id="fxLayer"/);
+ assert.match(html,/data-fx="on"/);
  assert.match(html,/lightweight-charts\.js/);
  assert.match(html,/Charting by TradingView Lightweight Charts/);
  assert.match(page.headers.get('content-security-policy'),/frame-src https:\/\/www\.youtube-nocookie\.com/);
@@ -545,6 +549,7 @@ async function atlasDom(fetchLive,fetchScoreboard){
   if(String(path).includes('/live?'))return fetchLive(path,init);
   if(String(path).includes('/spot'))return Response.json({price:45000,time:Date.now(),ttl:15000});
   if(String(path).includes('/background'))return new Response(null,{status:404});
+  if(String(path).includes('/atmosphere.json'))return Response.json({holiday:'christmas',holiday_label:'Holiday',weather:'snow',condition:'Snow',temp_f:28,city:'Denver',is_day:false});
   if(String(path).includes('/scoreboard.json'))return fetchScoreboard?fetchScoreboard(path):Response.json({resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null,paper:{starting_balance:500,balance:512.40,total_pnl:12.40,roi:0.0248,max_drawdown:4.2,trades:3,wins:2,losses:1,open_trades:1,recent_trades:[{asset:'BTC',locked_call:'YES',paper_stake:25,paper_pnl:8.1,open:false},{asset:'ETH',locked_call:'NO',paper_stake:18,paper_pnl:null,open:true}],enabled:true,sizing_mode:'kelly',fixed_stake:25}});
   if(String(path).includes('/fomo-paper.json'))return Response.json({starting_balance:500,cash:475,equity:508.2,total_pnl:8.2,open_positions:[{symbol:'BONK',entry_usd:25,unrealized_pct:0.04}],closed_trades:[{symbol:'WIF',exit_reason:'TAKE_PROFIT',pnl_usd:6.1}],rejections:[{symbol:'RUG',reason:'FREEZE_AUTHORITY'}],enabled:true,account:{starting_balance:500,cash:475,enabled:true}});
   if(String(path).includes('/paper/config')||String(path).includes('/fomo-paper/config')||String(path).includes('/paper/reset')||String(path).includes('/fomo-paper/reset')){
@@ -1044,5 +1049,36 @@ test('jsdom keeps #themeImage hidden while BG: Video is active even if the wallp
   assert.equal(img.hidden,true);
   img.dispatchEvent(new window.Event('load'));
   assert.equal(img.hidden,true);
+ }finally{stop();}
+});
+
+test('jsdom applies weather-driven holiday FX datasets and toggles #fxToggle',async()=>{
+ const {window,get,stop}=await atlasDom(async()=>Response.json(liveTick()));
+ try{
+  await waitForText(get,'fxToggle',/28°F/);
+  assert.equal(window.document.documentElement.dataset.fx,'on');
+  assert.equal(window.document.documentElement.dataset.holiday,'christmas');
+  assert.equal(window.document.documentElement.dataset.weather,'snow');
+  assert.match(get('fxToggle').textContent,/FX: Holiday/);
+  assert.match(get('fxToggle').textContent,/Snow/);
+  assert.equal(get('fxToggle').getAttribute('aria-pressed'),'true');
+  assert.ok(get('fxLayer').querySelectorAll('.fx-flake').length>=20);
+  const css=await serveAtlas(new Request('https://atlas.example/admin/atlas/atlas.css'),new URL('https://atlas.example/admin/atlas/atlas.css'),{}).text();
+  assert.match(css,/#fxLayer\{[^}]*pointer-events:none/);
+  assert.match(css,/prefers-reduced-motion:reduce/);
+  assert.match(css,/button,\.kalshi-open,\.outcome-pill\{[^}]*backdrop-filter:blur\(10px\) saturate\(140%\)/);
+  assert.match(css,/button,\.kalshi-open,\.outcome-pill\{[^}]*-webkit-backdrop-filter:blur\(10px\) saturate\(140%\)/);
+  assert.match(css,/inset 0 1px 0 rgba\(255,255,255,\.28\)/);
+  get('fxToggle').onclick();
+  assert.equal(window.document.documentElement.dataset.fx,'off');
+  assert.equal(get('fxToggle').textContent,'FX: Off');
+  assert.equal(get('fxToggle').getAttribute('aria-pressed'),'false');
+  assert.equal(window.localStorage.getItem('atlas_fx_mode'),'off');
+  assert.equal(get('fxLayer').querySelectorAll('.fx-flake').length,0);
+  get('fxToggle').onclick();
+  await waitForText(get,'fxToggle',/28°F/);
+  assert.equal(window.document.documentElement.dataset.fx,'on');
+  assert.equal(window.document.documentElement.dataset.weather,'snow');
+  assert.equal(window.localStorage.getItem('atlas_fx_mode'),'on');
  }finally{stop();}
 });
