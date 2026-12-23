@@ -69,3 +69,11 @@ CREATE TABLE IF NOT EXISTS atlas_background_run (
   last_run_ms INTEGER NOT NULL,
   summary TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS atlas_discord_state (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  last_hourly_ms INTEGER,
+  last_error_fp TEXT,
+  last_error_ms INTEGER,
+  unhealthy INTEGER DEFAULT 0,
+  cooldown_until_ms INTEGER
+);

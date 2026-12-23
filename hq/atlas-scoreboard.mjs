@@ -400,7 +400,7 @@ export async function ensureScoreboardTable(db){
 }
 
 function emptyBackground(){
-  return {last_run_ms:null,ok:null,oracle:null,fomo:null};
+  return {last_run_ms:null,ok:null,oracle:null,fomo:null,discord_configured:false};
 }
 
 function parseBackgroundSummary(raw){
@@ -421,7 +421,8 @@ export async function readBackgroundStatus(db){
       last_run_ms:finite(row.last_run_ms),
       ok:summary.ok===true?true:summary.ok===false?false:null,
       oracle:summary.oracle&&typeof summary.oracle==='object'?summary.oracle:null,
-      fomo:summary.fomo&&typeof summary.fomo==='object'?summary.fomo:null
+      fomo:summary.fomo&&typeof summary.fomo==='object'?summary.fomo:null,
+      discord_configured:summary.discord_configured===true
     };
   }catch{return emptyBackground();}
 }
@@ -445,7 +446,8 @@ export async function writeBackgroundStatus(db,summary,now=Date.now()){
         skipped:Number(summary.fomo.skipped)||0,
         errors:Number(summary.fomo.errors)||0,
         enabled:summary.fomo.enabled!==false
-      }:null
+      }:null,
+      discord_configured:summary?.discord_configured===true
     };
     await db.prepare(`INSERT INTO atlas_background_run (id,last_run_ms,summary) VALUES (1,?,?)
       ON CONFLICT(id) DO UPDATE SET last_run_ms=excluded.last_run_ms, summary=excluded.summary`).bind(now,JSON.stringify(payload)).run();
@@ -607,8 +609,21 @@ async function freezePaperEntry(db,snapshot,locked,action,ask,ev,now){
   return plan;
 }
 
+async function oracleOpenEvent(db,asset,ticker,side,contracts,stake,ask,ev){
+  const paper=await paperBalance(db);
+  return {
+    type:'oracle_open',
+    asset,ticker,side,
+    contracts:Number(contracts)||0,
+    stake:finite(stake),
+    ask:finite(ask),
+    ev:finite(ev),
+    balance:paper.balance
+  };
+}
+
 export async function recordCycle(db,snapshot,now=Date.now()){
-  const idle={recorded:false,opened:false,skipped:true,wrote:false};
+  const idle={recorded:false,opened:false,skipped:true,wrote:false,events:[]};
   try{
     if(!await ensureScoreboardTable(db))return idle;
     const ticker=typeof snapshot?.ticker==='string'?snapshot.ticker:'';
@@ -640,7 +655,11 @@ export async function recordCycle(db,snapshot,now=Date.now()){
           filled?.paper_stake??null,filled?.paper_contracts??null,filled?.paper_fee??null,
           paper?.blocked?paper.reason:null
         ).run();
-      return {recorded:true,opened:Number(filled?.paper_contracts)>0,skipped:!(Number(filled?.paper_contracts)>0),wrote:true};
+      const opened=Number(filled?.paper_contracts)>0;
+      return {
+        recorded:true,opened,skipped:!opened,wrote:true,
+        events:opened?[await oracleOpenEvent(db,asset,ticker,locked,filled.paper_contracts,filled.paper_stake,ask,ev)]:[]
+      };
     }
     const keepLock=existing.locked_call==='YES'||existing.locked_call==='NO';
     const nextLock=keepLock?existing.locked_call:(locked==='YES'||locked==='NO'?locked:existing.locked_call);
@@ -659,7 +678,7 @@ export async function recordCycle(db,snapshot,now=Date.now()){
     const paperSame=existing.paper_contracts!=null||(!(Number(paperContracts)>0)&&(!paperBlock||paperBlock===existing.paper_block_reason));
     const closeSame=!closeTime||existing.close_time===closeTime;
     if(replaySame&&lockSame&&paperSame&&closeSame){
-      return {recorded:true,opened:false,skipped:!(Number(existing.paper_contracts)>0),wrote:false};
+      return {recorded:true,opened:false,skipped:!(Number(existing.paper_contracts)>0),wrote:false,events:[]};
     }
     await db.prepare(`UPDATE atlas_cycle_outcomes SET
       locked_call=?, action=?, prob_yes=COALESCE(?,prob_yes), locked_at_ms=COALESCE(locked_at_ms,?),
@@ -671,7 +690,11 @@ export async function recordCycle(db,snapshot,now=Date.now()){
         nextLock,nextAction,prob,lockedAt,closeTime,target,nextAsk,nextEv,replay,now,
         paperStake,paperContracts,paperFee,paperContracts,paperBlock,ticker
       ).run();
-    return {recorded:true,opened:Number(paperContracts)>0,skipped:!(Number(existing.paper_contracts)>0||Number(paperContracts)>0),wrote:true};
+    const opened=Number(paperContracts)>0;
+    return {
+      recorded:true,opened,skipped:!(Number(existing.paper_contracts)>0||opened),wrote:true,
+      events:opened?[await oracleOpenEvent(db,asset,ticker,nextLock,paperContracts,paperStake,nextAsk,nextEv)]:[]
+    };
   }catch{return idle;}
 }
 
@@ -695,14 +718,23 @@ async function readMarket(ticker,fetcher){
   finally{clearTimeout(timer);}
 }
 
+function oracleBrainLabel(brain){
+  const n=Number(brain?.calibration?.n)||0;
+  if(n<8||brain?.status==='CALIBRATING')return 'CALIBRATING · '+n+'/8';
+  if(brain?.status&&brain.status!=='ACTIVE')return String(brain.status);
+  return 'ACTIVE';
+}
+
 export async function resolvePendingCycles(db,fetcher=fetch,now=Date.now()){
+  const empty={resolved:0,events:[]};
   try{
-    if(!await ensureScoreboardTable(db))return 0;
+    if(!await ensureScoreboardTable(db))return empty;
     const iso=new Date(now).toISOString();
-    const {results}=await db.prepare(`SELECT ticker, locked_call, call_ask, paper_contracts, paper_fee FROM atlas_cycle_outcomes
+    const {results}=await db.prepare(`SELECT ticker, asset, locked_call, call_ask, paper_contracts, paper_fee FROM atlas_cycle_outcomes
       WHERE outcome IS NULL AND close_time IS NOT NULL AND close_time < ?
       ORDER BY close_time ASC LIMIT 10`).bind(iso).all();
     let resolved=0;
+    const settled=[];
     for(const row of results||[]){
       if(!tickerOk.test(row?.ticker??''))continue;
       const outcome=await readMarket(row.ticker,fetcher);
@@ -714,15 +746,33 @@ export async function resolvePendingCycles(db,fetcher=fetch,now=Date.now()){
       await db.prepare(`UPDATE atlas_cycle_outcomes SET outcome=?, resolved_at_ms=?, updated_at_ms=?, paper_pnl=COALESCE(paper_pnl,?)
         WHERE ticker=? AND outcome IS NULL`).bind(outcome,now,now,pnl,row.ticker).run();
       resolved++;
+      settled.push({
+        asset:row.asset,ticker:row.ticker,outcome,
+        win:row.locked_call===outcome,
+        pnl:finite(pnl)??0
+      });
     }
-    return resolved;
-  }catch{return 0;}
+    if(!settled.length)return {resolved,events:[]};
+    const brain=await readOracleBrain(db,now);
+    const paper=await readPaperScoreboard(db);
+    const label=oracleBrainLabel(brain);
+    const rolling=Number(brain?.calibration?.n)||Number(paper?.trades)||resolved;
+    return {
+      resolved,
+      events:settled.map(row=>({
+        type:'oracle_settle',
+        asset:row.asset,ticker:row.ticker,outcome:row.outcome,
+        win:row.win,pnl:row.pnl,resolved:rolling,brain:label
+      }))
+    };
+  }catch{return empty;}
 }
 
 export async function maybeResolvePending(db,fetcher=fetch,now=Date.now(),minInterval=30000){
   if(now-lastLazyResolve<minInterval)return 0;
   lastLazyResolve=now;
-  return resolvePendingCycles(db,fetcher,now);
+  const result=await resolvePendingCycles(db,fetcher,now);
+  return Number(result?.resolved??result)||0;
 }
 
 function correctCall(locked,outcome){

@@ -92,7 +92,9 @@ test('resolvePendingCycles writes Kalshi YES/NO results and scoreboard replay pa
     assert.match(String(url),/api\.elections\.kalshi\.com\/trade-api\/v2\/markets\/KXBTC15M-FIXTURE/);
     return Response.json({market:{result:'Yes'}});
   });
-  assert.equal(resolved,1);
+  assert.equal(resolved.resolved,1);
+  assert.equal(resolved.events[0].type,'oracle_settle');
+  assert.equal(resolved.events[0].brain,'CALIBRATING · 1/8');
   const board=await readScoreboard(db);
   assert.equal(board.resolved,1);
   assert.equal(board.wins,1);

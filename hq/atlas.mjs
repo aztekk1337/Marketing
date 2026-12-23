@@ -907,7 +907,7 @@ function bgRunnerLabel(bg){
  const mins=Math.max(1,Math.round(ago/60000));
  const when=ago<45000?'just now':mins===1?'1m ago':mins+'m ago';
  const state=bg?.ok===false?'error':ago>5*60000?'stale':'active';
- return 'BG runner · '+state+' · '+when;
+ return 'BG runner · '+state+' · '+when+(bg?.discord_configured===true?' · Discord on':'');
 }
 function paperGuiMobile(){
  try{

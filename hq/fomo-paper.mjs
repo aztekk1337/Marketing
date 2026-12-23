@@ -556,11 +556,36 @@ async function closePosition(db,account,position,exit,reason,now){
   const cash=account.cash+proceeds;
   await writeCash(db,cash,now);
   account.cash=cash;
+  return {pnl,reason,symbol:position.symbol,usd:position.entry_usd};
+}
+
+function fomoReasonLabel(reason){
+  const raw=String(reason||'').trim();
+  const key=raw.toLowerCase();
+  if(key==='take_profit_partial'||key==='take_profit'||key==='take_profit_full')return 'TAKE_PROFIT';
+  if(key==='trailing_stop'||key==='trail')return 'TRAIL';
+  if(key==='stop_loss')return 'STOP_LOSS';
+  if(key==='max_hold')return 'MAX_HOLD';
+  if(key==='no_liquidity'||key==='liquidity_drop')return 'NO_LIQUIDITY';
+  if(key==='breakeven')return 'BREAKEVEN';
+  return (raw.replace(/[^A-Za-z0-9_]/g,'_').toUpperCase()||'CLOSED').slice(0,32);
 }
 
 async function updateOpenPositions(db,account,fetcher,now){
   const {results}=await db.prepare(`SELECT * FROM fomo_paper_positions WHERE status='OPEN' ORDER BY opened_at_ms ASC`).all();
   let marked=0, closed=0;
+  const events=[];
+  async function noteClose(closedRow){
+    const open=await openCount(db);
+    events.push({
+      type:'fomo_close',
+      symbol:closedRow?.symbol||'?',
+      reason:fomoReasonLabel(closedRow?.reason),
+      pnl:finite(closedRow?.pnl)??0,
+      usd:finite(closedRow?.usd),
+      open
+    });
+  }
   for(const position of results||[]){
     const quote=await quoteExit(position,fetcher);
     const price=finite(quote.price);
@@ -581,7 +606,7 @@ async function updateOpenPositions(db,account,fetcher,now){
     });
     if(!decision.reason)continue;
     if(decision.reason==='NO_LIQUIDITY'){
-      await closePosition(db,account,position,{usd:0,price:0,fee:0,source:quote.source||'none',slippage_usd:0},'NO_LIQUIDITY',now);
+      await noteClose(await closePosition(db,account,position,{usd:0,price:0,fee:0,source:quote.source||'none',slippage_usd:0},'NO_LIQUIDITY',now));
       closed++;
       continue;
     }
@@ -600,15 +625,15 @@ async function updateOpenPositions(db,account,fetcher,now){
       continue;
     }
     if(!Number.isFinite(quote.usd)){
-      await closePosition(db,account,position,{usd:0,price:0,fee:0,source:'none'},decision.reason==='MAX_HOLD'?'NO_LIQUIDITY':decision.reason,now);
+      await noteClose(await closePosition(db,account,position,{usd:0,price:0,fee:0,source:'none'},decision.reason==='MAX_HOLD'?'NO_LIQUIDITY':decision.reason,now));
       closed++;
       continue;
     }
     const costed=applyExitCosts(quote.usd,finite(position.entry_usd)??ENTRY_USD,quote.liquidity);
-    await closePosition(db,account,{...position,peak_price:peak}, {usd:costed.usd,price:quote.price,fee:costed.fee,source:quote.source,slippage_usd:costed.slippage_usd}, decision.reason, now);
+    await noteClose(await closePosition(db,account,{...position,peak_price:peak}, {usd:costed.usd,price:quote.price,fee:costed.fee,source:quote.source,slippage_usd:costed.slippage_usd}, decision.reason, now));
     closed++;
   }
-  return {marked,closed};
+  return {marked,closed,events};
 }
 
 async function recentlyTraded(db,mint,now){
@@ -622,8 +647,8 @@ async function openCount(db){
 }
 
 async function openNewPositions(db,account,env,fetcher,now){
-  if(account.enabled===0)return {opened:0,skipped:1};
-  if(account.cash<ENTRY_USD+PRIORITY_FEE)return {opened:0,skipped:1};
+  if(account.enabled===0)return {opened:0,skipped:1,events:[]};
+  if(account.cash<ENTRY_USD+PRIORITY_FEE)return {opened:0,skipped:1,events:[]};
   const closed=(await db.prepare(`SELECT pnl_usd, closed_at_ms FROM fomo_paper_positions WHERE status='CLOSED'`).all()).results||[];
   const openRows=(await db.prepare(`SELECT current_price, tokens, entry_usd FROM fomo_paper_positions WHERE status='OPEN'`).all()).results||[];
   const marked=openRows.reduce((sum,row)=>{
@@ -631,11 +656,12 @@ async function openNewPositions(db,account,env,fetcher,now){
     return sum+(px!==null&&tok!==null?px*tok:finite(row.entry_usd)||0);
   },0);
   const guards=evaluateFomoGuardrails({enabled:account.enabled,starting:account.starting_balance,equity:account.cash+marked,closed,now});
-  if(guards.blocked_reason)return {opened:0,skipped:1};
+  if(guards.blocked_reason)return {opened:0,skipped:1,events:[]};
   let open=await openCount(db);
-  if(open>=MAX_OPEN)return {opened:0,skipped:1};
+  if(open>=MAX_OPEN)return {opened:0,skipped:1,events:[]};
   const candidates=await loadCandidates(env,fetcher);
   let opened=0, skipped=0, scanned=0;
+  const events=[];
   for(const candidate of candidates){
     if(open>=MAX_OPEN||account.cash<ENTRY_USD+PRIORITY_FEE)break;
     if(scanned>=SCAN_LIMIT)break;
@@ -694,8 +720,9 @@ async function openNewPositions(db,account,env,fetcher,now){
     await writeCash(db,account.cash,now);
     open++;
     opened++;
+    events.push({type:'fomo_open',symbol:candidate.symbol,usd:ENTRY_USD,open});
   }
-  return {opened,skipped};
+  return {opened,skipped,events};
 }
 
 function positionPayload(row){
@@ -718,7 +745,7 @@ function positionPayload(row){
 }
 
 async function readBackgroundSafe(db){
-  const empty={last_run_ms:null,ok:null,oracle:null,fomo:null};
+  const empty={last_run_ms:null,ok:null,oracle:null,fomo:null,discord_configured:false};
   try{
     const row=await db.prepare('SELECT last_run_ms, summary FROM atlas_background_run WHERE id=1').first();
     if(!row)return empty;
@@ -729,14 +756,15 @@ async function readBackgroundSafe(db){
       last_run_ms:finite(row.last_run_ms),
       ok:summary.ok===true?true:summary.ok===false?false:null,
       oracle:summary.oracle&&typeof summary.oracle==='object'?summary.oracle:null,
-      fomo:summary.fomo&&typeof summary.fomo==='object'?summary.fomo:null
+      fomo:summary.fomo&&typeof summary.fomo==='object'?summary.fomo:null,
+      discord_configured:summary.discord_configured===true
     };
   }catch{return empty;}
 }
 
 export async function readFomoPaper(db){
   const emptyBrain={guardrails:evaluateFomoGuardrails({enabled:true,starting:START,equity:START,closed:[]}),avg_safety_score:null,arena:replayFomoArena([],[],START),status:'ACTIVE',blocked_reason:null};
-  const empty={starting_balance:START,cash:START,equity:START,total_pnl:0,open_positions:[],closed_trades:[],rejections:[],enabled:true,brain:emptyBrain,background:{last_run_ms:null,ok:null,oracle:null,fomo:null}};
+  const empty={starting_balance:START,cash:START,equity:START,total_pnl:0,open_positions:[],closed_trades:[],rejections:[],enabled:true,brain:emptyBrain,background:{last_run_ms:null,ok:null,oracle:null,fomo:null,discord_configured:false}};
   try{
     if(!await ensureFomoPaperTables(db))return empty;
     const account=await readAccount(db);
@@ -801,7 +829,7 @@ export async function updateFomoPaperConfig(db,input={}){
 }
 
 export async function stepFomoPaper(db,env={},fetcher=fetch,now=Date.now()){
-  const summary={ok:false,opened:0,closed:0,marked:0,skipped:0,errors:0,enabled:true};
+  const summary={ok:false,opened:0,closed:0,marked:0,skipped:0,errors:0,enabled:true,events:[]};
   try{
     if(!await ensureFomoPaperTables(db)){
       summary.errors=1;
@@ -812,10 +840,12 @@ export async function stepFomoPaper(db,env={},fetcher=fetch,now=Date.now()){
     const marks=await updateOpenPositions(db,account,fetcher,now);
     summary.marked=Number(marks?.marked)||0;
     summary.closed=Number(marks?.closed)||0;
+    if(Array.isArray(marks?.events))summary.events.push(...marks.events);
     if(account.enabled!==0){
       const opened=await openNewPositions(db,account,env,fetcher,now);
       summary.opened=Number(opened?.opened)||0;
       summary.skipped=Number(opened?.skipped)||0;
+      if(Array.isArray(opened?.events))summary.events.push(...opened.events);
     }else summary.skipped=1;
     summary.ok=true;
     return summary;
