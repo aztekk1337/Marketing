@@ -4,7 +4,9 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHmac} from 'node:crypto';
 import {
   ensureFomoPaperTables,stepFomoPaper,readFomoPaper,resetFomoPaper,
-  evaluateRugcheck,evaluateGoplus,checkTokenSafety,updateFomoPaperConfig
+  evaluateRugcheck,evaluateGoplus,checkTokenSafety,updateFomoPaperConfig,
+  scoreCandidate,fetchRugSummary,evaluateFomoExit,evaluateFomoGuardrails,
+  replayFomoArena,fomoSlippageRate
 } from './fomo-paper.mjs';
 import {handle} from './worker.mjs';
 
@@ -85,7 +87,9 @@ test('Jupiter quote fill opens a $25 paper position and DexScreener fallback sti
   assert.equal(paper.open_positions.length,1);
   assert.equal(paper.open_positions[0].quote_source,'jupiter');
   assert.equal(paper.open_positions[0].entry_usd,25);
-  assert.equal(paper.cash,475);
+  assert.equal(paper.cash,474.98);
+  assert.ok(paper.open_positions[0].slippage_usd>0);
+  assert.ok(paper.open_positions[0].safety_score>=55);
 
   const db2=wrap(new DatabaseSync(':memory:'));
   await stepFomoPaper(db2,env,marketFetch({
@@ -107,10 +111,10 @@ test('open positions exit on stop-loss, take-profit, max hold, and liquidity col
       VALUES (?,?,?,'OPEN',25,1,25,0,1,'RUGCHECK_OK','jupiter',?)`).bind(MINT,'BONK',PAIR,openedAt).run();
   }
   const cases=[
-    {name:'STOP_LOSS',outUsd:21.5,liq:85000,opened:Date.now()-1000},
-    {name:'TAKE_PROFIT',outUsd:32,liq:85000,opened:Date.now()-1000},
-    {name:'MAX_HOLD',outUsd:25,liq:85000,opened:Date.now()-7*60*60*1000},
-    {name:'NO_LIQUIDITY',outUsd:25,liq:900,opened:Date.now()-1000}
+    {name:'STOP_LOSS',outUsd:21.5,liq:85000,opened:Date.now()-1000,closed:true},
+    {name:'take_profit_partial',outUsd:32,liq:85000,opened:Date.now()-1000,closed:false},
+    {name:'MAX_HOLD',outUsd:25,liq:85000,opened:Date.now()-7*60*60*1000,closed:true},
+    {name:'NO_LIQUIDITY',outUsd:25,liq:900,opened:Date.now()-1000,closed:true}
   ];
   for(const row of cases){
     const db=wrap(new DatabaseSync(':memory:'));
@@ -122,9 +126,15 @@ test('open positions exit on stop-loss, take-profit, max hold, and liquidity col
       return json({pools:[]});
     },Date.now());
     const paper=await readFomoPaper(db);
-    assert.equal(paper.open_positions.length,0,row.name);
-    assert.equal(paper.closed_trades[0].exit_reason,row.name);
-    if(row.name==='NO_LIQUIDITY')assert.equal(paper.closed_trades[0].pnl_usd,-25);
+    if(row.closed){
+      assert.equal(paper.open_positions.length,0,row.name);
+      assert.equal(paper.closed_trades[0].exit_reason,row.name);
+      if(row.name==='NO_LIQUIDITY')assert.equal(paper.closed_trades[0].pnl_usd,-25);
+    }else{
+      assert.equal(paper.open_positions.length,1,row.name);
+      assert.equal(paper.open_positions[0].partial_exit_done,true);
+      assert.ok(paper.open_positions[0].tokens<25);
+    }
   }
 });
 
@@ -169,8 +179,8 @@ test('paused FOMO paper still exits open positions and skips new entries',async(
   let paper=await readFomoPaper(db);
   assert.equal(paper.enabled,false);
   assert.equal(paper.account.enabled,false);
-  assert.equal(paper.open_positions.length,0);
-  assert.equal(paper.closed_trades[0].exit_reason,'TAKE_PROFIT');
+  assert.equal(paper.open_positions.length,1);
+  assert.equal(paper.open_positions[0].partial_exit_done,true);
 
   const db2=wrap(new DatabaseSync(':memory:'));
   await updateFomoPaperConfig(db2,{enabled:false});
@@ -216,4 +226,137 @@ test('FOMO paper config and preset reset stay admin-only and same-origin checked
   const paper=(await reset.json()).paper;
   assert.equal(paper.cash,1000);
   assert.equal(paper.starting_balance,1000);
+  assert.equal(typeof paper.brain,'object');
+});
+
+test('composite safety score passes healthy tokens and rejects rugs, knives, and blow-offs',async()=>{
+  const healthy=scoreCandidate({
+    liquidity:85000,
+    pair:{liquidity:{usd:85000},pairCreatedAt:Date.now()-3*86400000,txns:{h1:{buys:80,sells:40},m5:{buys:12,sells:6}},volume:{m5:12000,h1:40000},priceChange:{m5:4,h1:12}},
+    rug:{unknown:false,mintAuthority:false,freezeAuthority:false,top10:0.22,lpUnlocked:false,danger:false},
+    now:Date.now()
+  });
+  assert.equal(healthy.reject,false);
+  assert.ok(healthy.score>=55);
+  assert.equal(scoreCandidate({liquidity:4000,pair:{liquidity:{usd:4000}}}).reason,'LOW_LIQUIDITY');
+  assert.equal(scoreCandidate({
+    liquidity:85000,pair:{priceChange:{h1:12},pairCreatedAt:Date.now()-86400000},
+    rug:{unknown:false,mintAuthority:true,freezeAuthority:false}
+  }).reason,'MINT_AUTHORITY');
+  assert.equal(scoreCandidate({liquidity:85000,pair:{priceChange:{m5:340,h1:410},pairCreatedAt:Date.now()-86400000},rug:{unknown:false}}).reason,'BLOW_OFF');
+  assert.equal(scoreCandidate({liquidity:85000,pair:{priceChange:{m5:-12,h1:-48},pairCreatedAt:Date.now()-86400000},rug:{unknown:false}}).reason,'KNIFE');
+  const unknown=scoreCandidate({liquidity:85000,pair:{liquidity:{usd:85000},pairCreatedAt:Date.now()-86400000},rug:{unknown:true}});
+  assert.equal(unknown.note.includes('rugcheck unknown'),true);
+  const timed=await fetchRugSummary(MINT,abortingFetch());
+  assert.equal(timed.unknown,true);
+  const degraded=scoreCandidate({liquidity:85000,pair:{liquidity:{usd:85000},pairCreatedAt:Date.now()-86400000},rug:timed});
+  assert.equal(typeof degraded.score,'number');
+});
+
+test('trailing stop arms after +15% and exits on a 10% pullback from peak',async()=>{
+  const armed=evaluateFomoExit({entry_price:1,peak_price:1.16,current_price:1.16,entry_liquidity:85000,live_liquidity:85000,opened_at_ms:Date.now()-1000,partial_exit_done:0});
+  assert.equal(armed.reason,null);
+  const trail=evaluateFomoExit({entry_price:1,peak_price:1.16,current_price:1.04,entry_liquidity:85000,live_liquidity:85000,opened_at_ms:Date.now()-1000,partial_exit_done:0});
+  assert.equal(trail.reason,'trailing_stop');
+
+  const db=wrap(new DatabaseSync(':memory:'));
+  await ensureFomoPaperTables(db);
+  await db.prepare('UPDATE fomo_paper_account SET cash=475, updated_at_ms=? WHERE id=1').bind(Date.now()).run();
+  await db.prepare(`INSERT INTO fomo_paper_positions
+    (mint,symbol,pair_address,status,entry_usd,entry_price,tokens,entry_fee_usd,current_price,safety_note,quote_source,opened_at_ms,peak_price,entry_liquidity)
+    VALUES (?,?,?,'OPEN',25,1,25,0,1,'ok','jupiter',?,1,85000)`).bind(MINT,'BONK',PAIR,Date.now()-1000).run();
+  const env={};
+  await stepFomoPaper(db,env,async url=>{
+    const href=String(url);
+    if(href.includes('lite-api.jup.ag'))return json({outAmount:String(Math.round(29*1e6)),outUsdValue:29});
+    if(href.includes('dexscreener.com'))return json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'1.16',liquidity:{usd:85000},baseToken:{address:MINT,decimals:0}}]});
+    return json({pools:[]});
+  },Date.now());
+  let paper=await readFomoPaper(db);
+  assert.equal(paper.open_positions.length,1);
+  assert.ok(paper.open_positions[0].peak_price>=1.16);
+  await stepFomoPaper(db,env,async url=>{
+    const href=String(url);
+    if(href.includes('lite-api.jup.ag'))return json({outAmount:String(Math.round(26*1e6)),outUsdValue:26});
+    if(href.includes('dexscreener.com'))return json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'1.04',liquidity:{usd:85000},baseToken:{address:MINT,decimals:0}}]});
+    return json({pools:[]});
+  },Date.now());
+  paper=await readFomoPaper(db);
+  assert.equal(paper.open_positions.length,0);
+  assert.equal(paper.closed_trades[0].exit_reason,'trailing_stop');
+});
+
+test('partial scale-out sells half at +25% and the runner stops at breakeven',async()=>{
+  const db=wrap(new DatabaseSync(':memory:'));
+  await ensureFomoPaperTables(db);
+  await db.prepare('UPDATE fomo_paper_account SET cash=475, updated_at_ms=? WHERE id=1').bind(Date.now()).run();
+  await db.prepare(`INSERT INTO fomo_paper_positions
+    (mint,symbol,pair_address,status,entry_usd,entry_price,tokens,entry_fee_usd,current_price,safety_note,quote_source,opened_at_ms,peak_price,entry_liquidity)
+    VALUES (?,?,?,'OPEN',25,1,25,0,1,'ok','jupiter',?,1,85000)`).bind(MINT,'BONK',PAIR,Date.now()-1000).run();
+  await stepFomoPaper(db,{},async url=>{
+    const href=String(url);
+    if(href.includes('lite-api.jup.ag'))return json({outAmount:String(Math.round(31.25*1e6)),outUsdValue:31.25});
+    if(href.includes('dexscreener.com'))return json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'1.25',liquidity:{usd:85000},baseToken:{address:MINT,decimals:0}}]});
+    return json({pools:[]});
+  },Date.now());
+  let paper=await readFomoPaper(db);
+  assert.equal(paper.open_positions.length,1);
+  assert.equal(paper.open_positions[0].partial_exit_done,true);
+  assert.equal(paper.open_positions[0].tokens,12.5);
+  assert.ok(paper.cash>475);
+  await stepFomoPaper(db,{},async url=>{
+    const href=String(url);
+    if(href.includes('lite-api.jup.ag'))return json({outAmount:String(Math.round(12.5*1e6)),outUsdValue:12.5});
+    if(href.includes('dexscreener.com'))return json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'1',liquidity:{usd:85000},baseToken:{address:MINT,decimals:0}}]});
+    return json({pools:[]});
+  },Date.now());
+  paper=await readFomoPaper(db);
+  assert.equal(paper.open_positions.length,0);
+  assert.equal(paper.closed_trades[0].exit_reason,'BREAKEVEN');
+});
+
+test('emergency exit fires when live liquidity drops more than 30% from entry',async()=>{
+  const drop=evaluateFomoExit({entry_price:1,peak_price:1,current_price:1.02,entry_liquidity:85000,live_liquidity:50000,opened_at_ms:Date.now()-1000});
+  assert.equal(drop.reason,'liquidity_drop');
+  const db=wrap(new DatabaseSync(':memory:'));
+  await ensureFomoPaperTables(db);
+  await db.prepare('UPDATE fomo_paper_account SET cash=475, updated_at_ms=? WHERE id=1').bind(Date.now()).run();
+  await db.prepare(`INSERT INTO fomo_paper_positions
+    (mint,symbol,pair_address,status,entry_usd,entry_price,tokens,entry_fee_usd,current_price,safety_note,quote_source,opened_at_ms,peak_price,entry_liquidity)
+    VALUES (?,?,?,'OPEN',25,1,25,0,1,'ok','jupiter',?,1,85000)`).bind(MINT,'BONK',PAIR,Date.now()-1000).run();
+  await stepFomoPaper(db,{},async url=>{
+    const href=String(url);
+    if(href.includes('lite-api.jup.ag'))return json({outAmount:String(Math.round(25*1e6)),outUsdValue:25});
+    if(href.includes('dexscreener.com'))return json({pairs:[{chainId:'solana',pairAddress:PAIR,priceUsd:'1',liquidity:{usd:50000},baseToken:{address:MINT,decimals:0}}]});
+    return json({pools:[]});
+  },Date.now());
+  const paper=await readFomoPaper(db);
+  assert.equal(paper.closed_trades[0].exit_reason,'liquidity_drop');
+});
+
+test('paper fills apply liquidity-scaled slippage and a simulated priority fee',()=>{
+  assert.equal(fomoSlippageRate(25,85000),0.0035);
+  assert.ok(fomoSlippageRate(25,2000)<=0.05);
+  assert.ok(fomoSlippageRate(25,2000)>0.0035);
+  const guards=evaluateFomoGuardrails({
+    enabled:true,starting:500,equity:449,now:Date.UTC(2026,11,23,4),
+    closed:[{pnl_usd:-51,closed_at_ms:Date.UTC(2026,11,23,3)}]
+  });
+  assert.equal(guards.daily_drawdown,true);
+  const cool=evaluateFomoGuardrails({
+    enabled:true,starting:500,equity:480,now:1_700_000_000_000,
+    closed:[
+      {pnl_usd:-2,closed_at_ms:1_700_000_000_000-120000},
+      {pnl_usd:-2,closed_at_ms:1_700_000_000_000-80000},
+      {pnl_usd:-2,closed_at_ms:1_700_000_000_000-40000}
+    ]
+  });
+  assert.equal(cool.loss_streak_cooldown,true);
+  const arena=replayFomoArena(
+    [{pnl_usd:4,safety_score:80,closed_at_ms:1},{pnl_usd:-3,safety_score:50,closed_at_ms:2},{pnl_usd:2,safety_score:60,closed_at_ms:3}],
+    [{safety_score:40}],
+    500
+  );
+  assert.deepEqual(arena.map(row=>row.id),['conservative','balanced','aggressive']);
+  assert.ok(arena[0].trades<=arena[2].trades);
 });

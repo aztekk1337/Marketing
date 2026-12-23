@@ -6,7 +6,8 @@ import {
   appendReplayPoint,ensureScoreboardTable,recordCycle,resolvePendingCycles,
   readScoreboard,serveAtlasScoreboard,resetScoreboardThrottle,pingAtlasBackend,
   paperEntryPlan,paperSettlementPnl,kalshiPaperFee,readPaperScoreboard,resetPaperAccount,
-  updatePaperConfig,clampFixedStake
+  updatePaperConfig,clampFixedStake,calibrationDecision,rollingCalibration,
+  evaluateOracleGuardrails,replayOracleArena,signalQualityGate,readOracleBrain
 } from './atlas-scoreboard.mjs';
 import {handle, scheduled} from './worker.mjs';
 import {serveAtlasLive} from './atlas-live.mjs';
@@ -325,4 +326,153 @@ test('paper config pause skips new entries, fixed stake sizes fills, and config 
   assert.equal(payload.paper.enabled,false);
   assert.equal(payload.paper.sizing_mode,'fixed');
   assert.equal(payload.paper.fixed_stake,500);
+  assert.equal(typeof payload.brain,'object');
+  assert.ok(Array.isArray(payload.brain.arena));
+});
+
+function resolvedRow(extra={}){
+  return {
+    ticker:'KXBTC15M-A',asset:'BTC',locked_call:'YES',outcome:'YES',prob_yes:0.62,call_ask:0.54,call_ev:0.08,
+    paper_contracts:10,paper_stake:5.4,paper_fee:0.2,paper_pnl:4.4,
+    locked_at_ms:1_700_000_000_000,resolved_at_ms:1_700_000_900_000,close_time:new Date(1_700_000_900_000).toISOString(),
+    ...extra
+  };
+}
+
+test('oracle calibration scales Kelly and sits out below fee-adjusted breakeven',()=>{
+  const warming=calibrationDecision({n:5,win_rate:0.4,avg_ask:0.56,edge_vs_breakeven:-0.16});
+  assert.equal(warming.kelly_multiplier,1);
+  assert.equal(warming.sit_out,false);
+  const healthy=calibrationDecision({n:20,win_rate:0.7,avg_ask:0.56,edge_vs_breakeven:0.14});
+  assert.equal(healthy.kelly_multiplier,1);
+  assert.equal(healthy.sit_out,false);
+  const soft=calibrationDecision({n:10,win_rate:0.5,avg_ask:0.56,edge_vs_breakeven:-0.06});
+  assert.ok(soft.kelly_multiplier<1);
+  assert.ok(soft.kelly_multiplier>=0.25);
+  assert.equal(soft.sit_out,false);
+  const sit=calibrationDecision({n:12,win_rate:0.4,avg_ask:0.56,edge_vs_breakeven:-0.16});
+  assert.equal(sit.sit_out,true);
+  assert.equal(sit.kelly_multiplier,0);
+  assert.match(sit.reason,/breakeven/i);
+  const stats=rollingCalibration([
+    resolvedRow({outcome:'YES',prob_yes:0.62}),
+    resolvedRow({ticker:'KXETH15M-B',asset:'ETH',locked_call:'NO',outcome:'YES',prob_yes:0.4,call_ask:0.58,paper_pnl:-6})
+  ]);
+  assert.equal(stats.n,2);
+  assert.equal(stats.win_rate,0.5);
+  assert.ok(stats.avg_ask>0.5);
+  assert.ok(stats.brier_score>=0);
+  assert.equal(stats.by_asset.BTC.n,1);
+});
+
+test('oracle exposure cap, daily drawdown, and loss-streak cooldown block new paper entries',async()=>{
+  const guards=evaluateOracleGuardrails({
+    enabled:1,balance:500,starting:500,now:1_700_000_000_000,
+    openRows:[{paper_stake:25,paper_fee:1},{paper_stake:25,paper_fee:1},{paper_stake:25,paper_fee:1}],
+    resolvedRows:[]
+  });
+  assert.ok(guards.open_exposure>=0.15);
+  assert.equal(guards.blocked_reason,'exposure_cap');
+
+  const midnight=Date.UTC(2026,11,23);
+  const dd=evaluateOracleGuardrails({
+    enabled:1,balance:450,starting:500,now:midnight+3600000,
+    openRows:[],
+    resolvedRows:[resolvedRow({paper_pnl:-50,resolved_at_ms:midnight+1000,locked_call:'YES',outcome:'NO'})]
+  });
+  assert.equal(dd.daily_drawdown,true);
+  assert.equal(dd.blocked_reason,'daily_drawdown');
+
+  const now=midnight+10*60*1000;
+  const cool=evaluateOracleGuardrails({
+    enabled:1,balance:480,starting:500,now,
+    openRows:[],
+    resolvedRows:[
+      resolvedRow({ticker:'A',paper_pnl:-5,locked_call:'YES',outcome:'NO',resolved_at_ms:now-120000}),
+      resolvedRow({ticker:'B',paper_pnl:-5,locked_call:'YES',outcome:'NO',resolved_at_ms:now-80000}),
+      resolvedRow({ticker:'C',paper_pnl:-5,locked_call:'YES',outcome:'NO',resolved_at_ms:now-40000})
+    ]
+  });
+  assert.equal(cool.loss_streak,3);
+  assert.equal(cool.loss_streak_cooldown,true);
+  assert.equal(cool.blocked_reason,'loss_streak_cooldown');
+
+  const db=wrap(new DatabaseSync(':memory:'));
+  await ensureScoreboardTable(db);
+  await updatePaperConfig(db,{sizing_mode:'fixed',fixed_stake:25});
+  const close=new Date(Date.now()+600000).toISOString();
+  for(const [ticker,asset] of [['KXBTC15M-CAP1','BTC'],['KXETH15M-CAP2','ETH'],['KXSOL15M-CAP3','SOL'],['KXXRP15M-CAP4','XRP']]){
+    await recordCycle(db,snap({ticker,asset,close_time:close,remaining:600000}),Date.now());
+  }
+  const filled=await db.prepare('SELECT COUNT(*) AS n FROM atlas_cycle_outcomes WHERE paper_contracts>0').first();
+  assert.ok(Number(filled.n)<4);
+  const blocked=await db.prepare(`SELECT paper_contracts, paper_block_reason FROM atlas_cycle_outcomes
+    WHERE paper_block_reason='exposure_cap' LIMIT 1`).first();
+  assert.equal(blocked.paper_contracts,null);
+  assert.equal(blocked.paper_block_reason,'exposure_cap');
+});
+
+test('shadow strategy arena replays Conservative, Balanced, and Aggressive from resolved rows',()=>{
+  const rows=[];
+  for(let i=0;i<9;i++){
+    const win=i%3!==0;
+    rows.push(resolvedRow({
+      ticker:'KXBTC15M-AR'+i,
+      locked_call:'YES',
+      outcome:win?'YES':'NO',
+      prob_yes:win?0.66:0.58,
+      call_ask:0.52,
+      call_ev:0.06,
+      locked_at_ms:1_700_000_000_000+i*900000,
+      resolved_at_ms:1_700_000_900_000+i*900000,
+      close_time:new Date(1_700_000_900_000+i*900000).toISOString(),
+      paper_pnl:win?4:-6
+    }));
+  }
+  const arena=replayOracleArena(rows,500);
+  assert.deepEqual(arena.map(row=>row.id),['conservative','balanced','aggressive']);
+  for(const row of arena){
+    assert.equal(typeof row.trades,'number');
+    assert.equal(typeof row.net_pnl,'number');
+    assert.equal(typeof row.max_drawdown,'number');
+    assert.equal(typeof row.ending_balance,'number');
+    assert.ok(row.ending_balance===500+row.net_pnl);
+  }
+  assert.ok(arena[2].trades>=arena[0].trades);
+});
+
+test('signal quality gate skips wide spreads and stays optional for old callers',()=>{
+  assert.equal(paperEntryPlan({locked:'YES',action:'ENTER_YES',ask:0.54,fair:0.62,ev:0.08,balance:500}).paper_contracts>0,true);
+  const wide=signalQualityGate({
+    snapshot:{asset:'BTC',book:{yes_bid:0.40,yes_ask:0.54,no_bid:0.44,no_ask:0.60}},
+    locked:'YES',ask:0.54,fair:0.62,ev:0.08
+  });
+  assert.equal(wide.ok,false);
+  assert.equal(wide.reason,'wide_spread');
+  const adverse=signalQualityGate({
+    snapshot:{asset:'ETH',lead_lag:-12,book:{yes_bid:0.52,yes_ask:0.54,no_bid:0.46,no_ask:0.48}},
+    locked:'YES',ask:0.54,fair:0.62,ev:0.08
+  });
+  assert.equal(adverse.ok,false);
+  assert.equal(adverse.reason,'adverse_btc_lead');
+});
+
+test('calibration sit-out persists on the next Oracle paper cycle',async()=>{
+  const db=wrap(new DatabaseSync(':memory:'));
+  await ensureScoreboardTable(db);
+  const now=Date.now();
+  for(let i=0;i<12;i++){
+    await db.prepare(`INSERT INTO atlas_cycle_outcomes
+      (ticker,asset,locked_call,action,prob_yes,locked_at_ms,close_time,outcome,resolved_at_ms,updated_at_ms,call_ask,call_ev)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
+        'KXBTC15M-SIT'+i,'BTC','YES','ENTER_YES',0.62,now-200000+i,new Date(now-1000).toISOString(),
+        'NO',now-500+i,now-500+i,0.54,0.08
+      ).run();
+  }
+  const brain=await readOracleBrain(db,now);
+  assert.equal(brain.calibration.sit_out,true);
+  await recordCycle(db,snap({ticker:'KXETH15M-AFTERSIT',asset:'ETH'}),now);
+  const row=await db.prepare('SELECT paper_contracts, paper_block_reason FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-AFTERSIT').first();
+  assert.equal(row.paper_contracts,null);
+  assert.equal(row.paper_block_reason,'calibration_sit_out');
 });
