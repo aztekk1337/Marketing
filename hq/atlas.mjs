@@ -3,7 +3,7 @@ import {kalshiFee,kalshiNetEv,cappedQuarterKelly} from './atlas-live.mjs';
 import {classifyHoliday} from './atlas-atmosphere.mjs';
 
 const root = '/admin/atlas/';
-export const atlasPaths = new Set(['/admin/atlas', root, root+'index.html', root+'atlas.css', root+'atlas.js', root+'lightweight-charts.js', root+'spot', root+'snapshot']);
+export const atlasPaths = new Set(['/admin/atlas', root, root+'index.html', root+'atlas.css', root+'atlas.js', root+'atlas-intro-boot.js', root+'lightweight-charts.js', root+'spot', root+'snapshot']);
 export const atlasPages = new Set(['/admin/atlas', root, root+'index.html']);
 
 // Visualization only: 5s buckets of observed index ticks, not exchange OHLC bars.
@@ -101,7 +101,45 @@ export const atlasBgVideoSrc='/media/atlas-bg.mp4';
 
 const html = `<!doctype html>
 <html lang="en" data-fx="on"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Project Atlas | Aztekk HQ</title><link rel="stylesheet" href="/admin/atlas/atlas.css"><script src="/admin/atlas/lightweight-charts.js" defer></script><script src="/admin/atlas/atlas.js" defer></script></head>
-<body><div id="fxLayer" aria-hidden="true"></div><div class="atlas-atmosphere" aria-hidden="true"><video id="bgVideo" class="atlas-bg-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"><source src="/media/atlas-bg.mp4" type="video/mp4"></video><div class="atlas-scrim"></div><img id="themeImage" alt="" hidden></div><main>
+<body><div id="atlasIntro" class="atlas-intro" hidden role="dialog" aria-modal="true" aria-labelledby="atlasIntroTitle" aria-describedby="atlasIntroStatus">
+<div class="atlas-intro-grid" aria-hidden="true"></div>
+<div class="atlas-intro-vignette" aria-hidden="true"></div>
+<div class="atlas-intro-scan" aria-hidden="true"></div>
+<div class="atlas-intro-stage">
+<span class="atlas-intro-corner atlas-intro-corner-tl" aria-hidden="true"></span>
+<span class="atlas-intro-corner atlas-intro-corner-tr" aria-hidden="true"></span>
+<span class="atlas-intro-corner atlas-intro-corner-bl" aria-hidden="true"></span>
+<span class="atlas-intro-corner atlas-intro-corner-br" aria-hidden="true"></span>
+<div class="atlas-intro-card">
+<svg class="atlas-intro-emblem" viewBox="0 0 80 80" width="72" height="72" aria-hidden="true" focusable="false">
+<circle class="atlas-intro-orbit atlas-intro-orbit-outer" cx="40" cy="40" r="34" fill="none" stroke="rgba(142,182,255,.58)" stroke-width="1.15" stroke-dasharray="7 5"/>
+<circle class="atlas-intro-orbit atlas-intro-orbit-inner" cx="40" cy="40" r="23.5" fill="none" stroke="rgba(61,220,151,.78)" stroke-width="1.35" stroke-dasharray="38 110"/>
+<circle class="atlas-intro-reticle" cx="40" cy="40" r="13.5" fill="none" stroke="#E8EEF8" stroke-width="1.25" stroke-dasharray="86" stroke-dashoffset="86"/>
+<path d="M40 7.5v11M40 61.5v11M7.5 40h11M61.5 40h11" fill="none" stroke="rgba(214,228,255,.82)" stroke-width="1.15"/>
+<circle cx="40" cy="40" r="2.15" fill="#8EB6FF"/>
+</svg>
+<p class="atlas-intro-kicker">PROJECT ORACLE</p>
+<h1 id="atlasIntroTitle" class="atlas-intro-title">ATLAS TERMINAL</h1>
+<p class="atlas-intro-sub">Private HQ · Kalshi 15m Signal Desk</p>
+<p class="atlas-intro-brand">AZTEKK HQ</p>
+<p id="atlasIntroBadge" class="atlas-intro-badge" data-state="booting">BOOTING</p>
+<ol class="atlas-intro-checks" aria-label="Atlas boot telemetry">
+<li id="atlasIntroVideo" class="atlas-intro-check is-wait"><span class="atlas-intro-check-name">Video Background</span><span class="atlas-intro-check-state" id="atlasIntroVideoState">Checking…</span></li>
+<li id="atlasIntroOracle" class="atlas-intro-check is-wait"><span class="atlas-intro-check-name">Oracle Engine</span><span class="atlas-intro-check-state" id="atlasIntroOracleState">Syncing…</span></li>
+<li id="atlasIntroPaper" class="atlas-intro-check is-wait"><span class="atlas-intro-check-name">Paper Engine</span><span class="atlas-intro-check-state" id="atlasIntroPaperState">Queued</span></li>
+<li id="atlasIntroFx" class="atlas-intro-check is-wait"><span class="atlas-intro-check-name">FX &amp; Atmosphere</span><span class="atlas-intro-check-state" id="atlasIntroFxState">Loading…</span></li>
+</ol>
+<div class="atlas-intro-rail">
+<div class="atlas-intro-bar" aria-hidden="true"><span id="atlasIntroBarFill" class="atlas-intro-bar-fill" data-p="0"></span></div>
+<p class="atlas-intro-pct"><span id="atlasIntroPct">0%</span></p>
+</div>
+<p id="atlasIntroStatus" class="atlas-intro-status">Booting Atlas…</p>
+<button type="button" id="atlasIntroSkip" class="atlas-intro-skip">Skip</button>
+</div>
+</div>
+</div>
+<script src="/admin/atlas/atlas-intro-boot.js"></script>
+<div id="fxLayer" aria-hidden="true"></div><div class="atlas-atmosphere" aria-hidden="true"><video id="bgVideo" class="atlas-bg-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"><source src="/media/atlas-bg.mp4" type="video/mp4"></video><div class="atlas-scrim"></div><img id="themeImage" alt="" hidden></div><main>
 <header class="topbar" aria-label="Atlas command bar">
 <a class="brand" href="/admin/">Aztekk HQ</a>
 <div class="asset-pills" role="tablist" aria-label="Oracle assets">
@@ -313,16 +351,6 @@ const html = `<!doctype html>
 <div id="paperGuiFeed" class="paper-gui-feed" aria-label="Recent paper activity"></div>
 </div>
 </aside>
-<div id="atlasIntro" class="atlas-intro" hidden role="dialog" aria-modal="true" aria-labelledby="atlasIntroTitle" aria-describedby="atlasIntroStatus">
-<div class="atlas-intro-card">
-<p class="atlas-intro-kicker">AZTEKK HQ</p>
-<h1 id="atlasIntroTitle" class="atlas-intro-title">ATLAS</h1>
-<p class="atlas-intro-sub">PROJECT ORACLE</p>
-<div class="atlas-intro-bar" aria-hidden="true"><span class="atlas-intro-bar-fill"></span></div>
-<p id="atlasIntroStatus" class="atlas-intro-status">Connecting live feeds…</p>
-<button type="button" id="atlasIntroSkip" class="atlas-intro-skip">Skip</button>
-</div>
-</div>
 </body></html>`;
 
 const css = `
@@ -568,28 +596,86 @@ html[data-fx=on][data-weather=cloudy] button,html[data-fx=on][data-weather=cloud
 html[data-fx=on] .topbar::after,html[data-fx=on] .card::after,html[data-fx=on] .paper-gui-panel::after,.fx-flake,.fx-drop{animation:none}
 .fx-flake,.fx-drop{opacity:.4}
 }
-.atlas-intro{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px 16px;background:rgba(5,7,11,.34);pointer-events:auto}
+.atlas-intro{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px 16px;background:#05070b;pointer-events:auto;overflow:hidden}
 .atlas-intro[hidden]{display:none!important;pointer-events:none}
-.atlas-intro.is-leaving{opacity:0;pointer-events:none;transition:opacity .32s ease}
-.atlas-intro-card{width:min(420px,100%);padding:28px 24px 22px;border:1px solid rgba(255,255,255,.38);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.04) 42%,rgba(10,14,22,.28) 100%);backdrop-filter:blur(10px) saturate(145%);-webkit-backdrop-filter:blur(10px) saturate(145%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 0 22px rgba(255,255,255,.1),0 18px 48px rgba(0,0,0,.22);text-align:center}
-.atlas-intro-kicker{margin:0;font:700 .7rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.18em;color:var(--muted)}
-.atlas-intro-title{margin:.28rem 0 0;font-size:clamp(2.4rem,8vw,3.4rem);letter-spacing:.16em;font-weight:750;line-height:1}
-.atlas-intro-sub{margin:.45rem 0 0;font:700 .72rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;color:#D6E4FF}
-.atlas-intro-bar{margin:22px auto 0;width:min(240px,78%);height:3px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
-.atlas-intro-bar-fill{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,rgba(142,182,255,.35),#8EB6FF 42%,#3DDC97);box-shadow:0 0 10px rgba(142,182,255,.45)}
-.atlas-intro.is-on .atlas-intro-bar-fill{animation:atlasIntroFill 2.2s linear forwards}
-.atlas-intro-status{margin:12px 0 0;font:650 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:var(--muted)}
-.atlas-intro-skip{margin-top:16px;min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:var(--glass-btn);color:#F8FAFC;font:650 13px system-ui;cursor:pointer}
+.atlas-intro.is-leaving{opacity:0;pointer-events:none;transition:opacity .28s ease}
+.atlas-intro-grid,.atlas-intro-vignette,.atlas-intro-scan{position:absolute;inset:0;pointer-events:none}
+.atlas-intro-grid{background-image:linear-gradient(rgba(142,182,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(142,182,255,.055) 1px,transparent 1px);background-size:42px 42px;opacity:.9}
+.atlas-intro-vignette{background:radial-gradient(ellipse at center,rgba(5,7,11,.08) 0%,rgba(5,7,11,.42) 58%,rgba(2,3,6,.88) 100%)}
+.atlas-intro-scan{height:22%;background:linear-gradient(180deg,transparent,rgba(142,182,255,.10) 46%,rgba(232,238,248,.16) 50%,rgba(61,220,151,.08) 54%,transparent);transform:translate3d(0,-120%,0);opacity:0}
+.atlas-intro.is-on .atlas-intro-scan{animation:atlasIntroScan 2.4s linear infinite}
+.atlas-intro-stage{position:relative;width:min(468px,100%);padding:18px;transform:translate3d(0,10px,0) scale(.985);opacity:0}
+.atlas-intro.is-on .atlas-intro-stage{animation:atlasIntroStageIn .42s ease forwards}
+.atlas-intro.is-leaving .atlas-intro-stage{animation:none;transform:translate3d(0,-12px,0) scale(.978);opacity:0;transition:transform .28s ease,opacity .28s ease}
+.atlas-intro-corner{position:absolute;width:18px;height:18px;pointer-events:none;opacity:.86}
+.atlas-intro-corner-tl{top:0;left:0;border-top:1.5px solid rgba(142,182,255,.78);border-left:1.5px solid rgba(142,182,255,.78)}
+.atlas-intro-corner-tr{top:0;right:0;border-top:1.5px solid rgba(142,182,255,.78);border-right:1.5px solid rgba(142,182,255,.78)}
+.atlas-intro-corner-bl{bottom:0;left:0;border-bottom:1.5px solid rgba(61,220,151,.7);border-left:1.5px solid rgba(61,220,151,.7)}
+.atlas-intro-corner-br{bottom:0;right:0;border-bottom:1.5px solid rgba(61,220,151,.7);border-right:1.5px solid rgba(61,220,151,.7)}
+.atlas-intro-card{width:min(460px,100%);margin:0 auto;padding:26px 22px 20px;border:1px solid rgba(255,255,255,.38);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.04) 42%,rgba(10,14,22,.28) 100%);backdrop-filter:blur(10px) saturate(145%);-webkit-backdrop-filter:blur(10px) saturate(145%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 0 22px rgba(255,255,255,.1),0 18px 48px rgba(0,0,0,.22);text-align:center}
+.atlas-intro-emblem{display:block;margin:0 auto 10px;overflow:visible}
+.atlas-intro-orbit{transform-box:fill-box;transform-origin:center}
+.atlas-intro.is-on .atlas-intro-orbit-outer{animation:atlasIntroSpin 9s linear infinite}
+.atlas-intro.is-on .atlas-intro-orbit-inner{animation:atlasIntroSpin 6.4s linear infinite reverse}
+.atlas-intro.is-on .atlas-intro-reticle{animation:atlasIntroStroke 1.05s ease forwards}
+.atlas-intro-kicker{margin:0;font:700 .68rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.22em;color:#D6E4FF}
+.atlas-intro-title{margin:.34rem 0 0;font-size:clamp(1.38rem,5.5vw,2.02rem);letter-spacing:.14em;font-weight:750;line-height:1.05;white-space:nowrap;opacity:0;transform:translate3d(0,8px,0)}
+.atlas-intro.is-on .atlas-intro-title{animation:atlasIntroTitleIn .5s ease .08s forwards}
+.atlas-intro-sub{margin:.5rem 0 0;font:650 .78rem system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.02em;color:#D5DEEA}
+.atlas-intro-brand{margin:.28rem 0 0;font:700 .64rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.18em;color:var(--muted)}
+.atlas-intro-badge{display:inline-block;margin:12px 0 0;padding:4px 10px;border-radius:999px;border:1px solid rgba(245,193,108,.42);background:rgba(245,193,108,.1);color:#F5C16C;font:700 .66rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em}
+.atlas-intro-badge[data-state=ready]{border-color:rgba(61,220,151,.48);background:rgba(61,220,151,.12);color:#3DDC97}
+.atlas-intro-checks{margin:16px 0 0;padding:0;list-style:none;text-align:left}
+.atlas-intro-check{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:7px 0;border-top:1px solid rgba(255,255,255,.08);font:650 .72rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em}
+.atlas-intro-check:first-child{border-top:0}
+.atlas-intro-check-name{color:#E8EEF8}
+.atlas-intro-check-state{color:var(--muted);text-align:right}
+.atlas-intro-check.is-wait .atlas-intro-check-state{color:#F5C16C}
+.atlas-intro-check.is-ok .atlas-intro-check-state{color:#3DDC97}
+.atlas-intro-check.is-warn .atlas-intro-check-state{color:#F5C16C}
+.atlas-intro-rail{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin:14px 0 0}
+.atlas-intro-bar{margin:0;width:100%;height:4px;border-radius:999px;overflow:hidden;background:repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 9px,transparent 9px 12px),rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.atlas-intro-bar-fill{display:block;height:100%;width:100%;border-radius:inherit;background:linear-gradient(90deg,rgba(142,182,255,.4),#8EB6FF 42%,#3DDC97);box-shadow:0 0 10px rgba(142,182,255,.45);transform:scaleX(0);transform-origin:left center;transition:transform .16s linear}
+.atlas-intro-bar-fill[data-p="5"]{transform:scaleX(.05)}
+.atlas-intro-bar-fill[data-p="10"]{transform:scaleX(.1)}
+.atlas-intro-bar-fill[data-p="15"]{transform:scaleX(.15)}
+.atlas-intro-bar-fill[data-p="20"]{transform:scaleX(.2)}
+.atlas-intro-bar-fill[data-p="25"]{transform:scaleX(.25)}
+.atlas-intro-bar-fill[data-p="30"]{transform:scaleX(.3)}
+.atlas-intro-bar-fill[data-p="35"]{transform:scaleX(.35)}
+.atlas-intro-bar-fill[data-p="40"]{transform:scaleX(.4)}
+.atlas-intro-bar-fill[data-p="45"]{transform:scaleX(.45)}
+.atlas-intro-bar-fill[data-p="50"]{transform:scaleX(.5)}
+.atlas-intro-bar-fill[data-p="55"]{transform:scaleX(.55)}
+.atlas-intro-bar-fill[data-p="60"]{transform:scaleX(.6)}
+.atlas-intro-bar-fill[data-p="65"]{transform:scaleX(.65)}
+.atlas-intro-bar-fill[data-p="70"]{transform:scaleX(.7)}
+.atlas-intro-bar-fill[data-p="75"]{transform:scaleX(.75)}
+.atlas-intro-bar-fill[data-p="80"]{transform:scaleX(.8)}
+.atlas-intro-bar-fill[data-p="85"]{transform:scaleX(.85)}
+.atlas-intro-bar-fill[data-p="90"]{transform:scaleX(.9)}
+.atlas-intro-bar-fill[data-p="95"]{transform:scaleX(.95)}
+.atlas-intro-bar-fill[data-p="100"]{transform:scaleX(1)}
+.atlas-intro-pct{margin:0;min-width:2.6rem;font:700 .72rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:#D6E4FF;text-align:right}
+.atlas-intro-status{margin:10px 0 0;font:650 .78rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:var(--muted)}
+.atlas-intro-skip{margin-top:14px;min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:var(--glass-btn);color:#F8FAFC;font:650 13px system-ui;cursor:pointer}
 .atlas-intro.is-on:not(.is-leaving){animation:atlasIntroFailsafe 3.4s forwards}
-@keyframes atlasIntroFill{from{width:0}to{width:100%}}
+.atlas-intro[hidden] .atlas-intro-scan,.atlas-intro[hidden] .atlas-intro-orbit,.atlas-intro[hidden] .atlas-intro-reticle,.atlas-intro[hidden] .atlas-intro-stage,.atlas-intro[hidden] .atlas-intro-title,.atlas-intro:not(.is-on) .atlas-intro-scan,.atlas-intro:not(.is-on) .atlas-intro-orbit,.atlas-intro.is-leaving .atlas-intro-scan,.atlas-intro.is-leaving .atlas-intro-orbit,.atlas-intro.is-leaving .atlas-intro-reticle,html[data-page-hidden="1"] .atlas-intro-scan,html[data-page-hidden="1"] .atlas-intro-orbit,html[data-page-hidden="1"] .atlas-intro-reticle,html[data-page-hidden="1"] .atlas-intro-stage,html[data-page-hidden="1"] .atlas-intro-title{animation-play-state:paused}
+@keyframes atlasIntroScan{0%{transform:translate3d(0,-120%,0);opacity:0}12%{opacity:.7}100%{transform:translate3d(0,520%,0);opacity:0}}
+@keyframes atlasIntroStageIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes atlasIntroTitleIn{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes atlasIntroSpin{to{transform:rotate(360deg)}}
+@keyframes atlasIntroStroke{to{stroke-dashoffset:0}}
 @keyframes atlasIntroFailsafe{0%,88%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden;pointer-events:none}}
 @media(max-width:720px){
 .atlas-intro{padding:18px 12px}
+.atlas-intro-stage{padding:14px}
 .atlas-intro-card{padding:22px 16px 18px;border-radius:18px;backdrop-filter:blur(8px) saturate(140%);-webkit-backdrop-filter:blur(8px) saturate(140%)}
 .atlas-intro-title{letter-spacing:.12em}
+.atlas-intro-check{font-size:.68rem}
 }
 @media(prefers-reduced-motion:reduce){
-.atlas-intro,.atlas-intro.is-on,.atlas-intro-bar-fill,.atlas-intro.is-on .atlas-intro-bar-fill{animation:none;transition:none}
+.atlas-intro,.atlas-intro.is-on,.atlas-intro-bar-fill,.atlas-intro.is-on .atlas-intro-bar-fill,.atlas-intro-scan,.atlas-intro-orbit,.atlas-intro-reticle,.atlas-intro-stage,.atlas-intro-title,.atlas-intro.is-on .atlas-intro-scan,.atlas-intro.is-on .atlas-intro-orbit-outer,.atlas-intro.is-on .atlas-intro-orbit-inner,.atlas-intro.is-on .atlas-intro-reticle,.atlas-intro.is-on .atlas-intro-stage,.atlas-intro.is-on .atlas-intro-title{animation:none;transition:none}
 .atlas-intro{display:none!important;pointer-events:none}
 }
 @media(max-width:900px),(hover:none) and (pointer:coarse){
@@ -2131,23 +2217,107 @@ loadAtmosphere();
 const media=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');
 if(media?.matches){themeImg.dataset.animated='true';}
 const ATLAS_INTRO_KEY='atlas_intro_seen';
-const ATLAS_INTRO_MS=2200;
-const ATLAS_INTRO_FADE_MS=320;
-const ATLAS_INTRO_READY_MS=1400;
+const ATLAS_INTRO_MS=2400;
+const ATLAS_INTRO_FADE_MS=280;
+const ATLAS_INTRO_READY_MS=1500;
 const ATLAS_INTRO_FAILSAFE_MS=3400;
-let atlasIntroTimer=null,atlasIntroFadeTimer=null,atlasIntroReadyTimer=null,atlasIntroFailsafeTimer=null,atlasIntroDismissed=false,atlasIntroActive=false;
+let atlasIntroTimer=null,atlasIntroFadeTimer=null,atlasIntroReadyTimer=null,atlasIntroFailsafeTimer=null,atlasIntroTick=null,atlasIntroDismissed=false,atlasIntroActive=false,atlasIntroStarted=0,atlasIntroOracleState='wait',atlasIntroFallback=false;
 function atlasIntroReducedMotion(){
  try{return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}
 }
 function atlasIntroSeen(){
  try{return sessionStorage.getItem(ATLAS_INTRO_KEY)==='1';}catch{return false;}
 }
+function atlasIntroForced(){
+ try{
+  const search=typeof location!=='undefined'?String(location.search||''):'';
+  if(typeof URLSearchParams==='function')return new URLSearchParams(search).get('intro')==='1';
+  return /(?:^|[?&])intro=1(?:&|$)/.test(search);
+ }catch{return false;}
+}
 function markAtlasIntroSeen(){
  try{sessionStorage.setItem(ATLAS_INTRO_KEY,'1');}catch{}
+}
+function stopAtlasIntroTick(){
+ if(atlasIntroTick){clearInterval(atlasIntroTick);atlasIntroTick=null;}
+}
+function setAtlasIntroCheck(rowId,stateId,cls,label){
+ const row=by(rowId);
+ if(row){
+  row.classList?.remove?.('is-wait','is-ok','is-warn');
+  row.classList?.add?.(cls);
+ }
+ const state=by(stateId);
+ if(state)state.textContent=label;
+}
+function atlasIntroVideoCheck(){
+ try{
+  if(readBgMode()!=='video')return {cls:'is-ok',label:'BG: Static'};
+  const video=atlasBgFrame();
+  if(video&&Number(video.readyState)>=2)return {cls:'is-ok',label:'Ready'};
+  if(atlasIntroFallback)return {cls:'is-warn',label:video?'Buffering…':'Standby'};
+  return {cls:'is-wait',label:'Checking…'};
+ }catch{return {cls:atlasIntroFallback?'is-warn':'is-wait',label:atlasIntroFallback?'Standby':'Checking…'};}
+}
+function atlasIntroOracleCheck(){
+ if(atlasIntroOracleState==='ok')return {cls:'is-ok',label:'Live'};
+ if(atlasIntroFallback)return {cls:'is-warn',label:'Queued'};
+ return {cls:'is-wait',label:'Syncing…'};
+}
+function atlasIntroPaperCheck(){
+ if(lastOraclePaper||lastFomoPaper)return {cls:'is-ok',label:'Linked'};
+ if(atlasIntroFallback)return {cls:'is-warn',label:'Standby'};
+ return {cls:'is-wait',label:'Queued'};
+}
+function atlasIntroFxCheck(){
+ try{
+  if(readFxMode()!=='on')return {cls:'is-ok',label:'FX: Off'};
+  if(lastAtmosphere){
+   const weather=lastAtmosphere.condition||lastAtmosphere.weather||'Loaded';
+   const holiday=lastAtmosphere.holiday_label||'';
+   return {cls:'is-ok',label:(holiday?holiday+' · ':'')+weather};
+  }
+  if(atlasIntroFallback)return {cls:'is-warn',label:'Standby'};
+  return {cls:'is-wait',label:'Loading…'};
+ }catch{return {cls:atlasIntroFallback?'is-warn':'is-wait',label:atlasIntroFallback?'Standby':'Loading…'};}
+}
+function setAtlasIntroProgress(pct){
+ const exact=Math.max(0,Math.min(100,Math.round(pct)));
+ const stepped=Math.max(0,Math.min(100,Math.round(exact/5)*5));
+ const fill=by('atlasIntroBarFill');
+ if(fill)fill.setAttribute('data-p',String(stepped));
+ const label=by('atlasIntroPct');
+ if(label)label.textContent=exact+'%';
+}
+function paintAtlasIntroTelemetry(){
+ if(!atlasIntroActive||atlasIntroDismissed)return;
+ if(typeof document!=='undefined'&&document.hidden)return;
+ const video=atlasIntroVideoCheck();
+ const oracle=atlasIntroOracleCheck();
+ const paper=atlasIntroPaperCheck();
+ const fx=atlasIntroFxCheck();
+ setAtlasIntroCheck('atlasIntroVideo','atlasIntroVideoState',video.cls,video.label);
+ setAtlasIntroCheck('atlasIntroOracle','atlasIntroOracleState',oracle.cls,oracle.label);
+ setAtlasIntroCheck('atlasIntroPaper','atlasIntroPaperState',paper.cls,paper.label);
+ setAtlasIntroCheck('atlasIntroFx','atlasIntroFxState',fx.cls,fx.label);
+ const checks=[video,oracle,paper,fx];
+ const done=checks.filter(item=>item.cls!=='is-wait').length;
+ const elapsed=atlasIntroStarted?Math.min(1,(Date.now()-atlasIntroStarted)/ATLAS_INTRO_MS):0;
+ const pct=Math.min(100,Math.round(Math.max(done/4,elapsed)*100));
+ setAtlasIntroProgress(done===4?100:pct);
+ const ready=done===4||atlasIntroFallback;
+ const badge=by('atlasIntroBadge');
+ if(badge){
+  badge.textContent=ready?'READY':'BOOTING';
+  badge.setAttribute('data-state',ready?'ready':'booting');
+ }
+ const status=by('atlasIntroStatus');
+ if(status)status.textContent=ready?'Ready':'Booting Atlas…';
 }
 function hideAtlasIntro(){
  atlasIntroActive=false;
  atlasIntroDismissed=true;
+ stopAtlasIntroTick();
  clearTimeout(atlasIntroTimer);clearTimeout(atlasIntroFadeTimer);clearTimeout(atlasIntroReadyTimer);clearTimeout(atlasIntroFailsafeTimer);
  atlasIntroTimer=atlasIntroFadeTimer=atlasIntroReadyTimer=atlasIntroFailsafeTimer=null;
  try{
@@ -2161,9 +2331,14 @@ function hideAtlasIntro(){
  try{kickAtlasBgPlayback();}catch{}
 }
 function noteAtlasIntroReady(){
+ atlasIntroOracleState='ok';
  if(!atlasIntroActive||atlasIntroDismissed)return;
- const status=by('atlasIntroStatus');
- if(status)status.textContent='Ready';
+ paintAtlasIntroTelemetry();
+}
+function fallbackAtlasIntroChecks(){
+ if(!atlasIntroActive||atlasIntroDismissed)return;
+ atlasIntroFallback=true;
+ paintAtlasIntroTelemetry();
 }
 function dismissAtlasIntro(immediate){
  if(atlasIntroDismissed&&!atlasIntroActive)return;
@@ -2172,6 +2347,7 @@ function dismissAtlasIntro(immediate){
  const skipMotion=immediate||atlasIntroReducedMotion();
  atlasIntroActive=false;
  atlasIntroDismissed=true;
+ stopAtlasIntroTick();
  clearTimeout(atlasIntroTimer);clearTimeout(atlasIntroReadyTimer);
  atlasIntroTimer=atlasIntroReadyTimer=null;
  try{kickAtlasBgPlayback();}catch{}
@@ -2196,7 +2372,7 @@ function onAtlasIntroSkip(event){
 function startAtlasIntro(){
  const overlay=by('atlasIntro');
  if(!overlay)return;
- if(atlasIntroSeen()||atlasIntroReducedMotion()){
+ if((atlasIntroSeen()&&!atlasIntroForced())||atlasIntroReducedMotion()){
   markAtlasIntroSeen();
   hideAtlasIntro();
   try{kickAtlasBgPlayback();}catch{}
@@ -2204,6 +2380,9 @@ function startAtlasIntro(){
  }
  atlasIntroDismissed=false;
  atlasIntroActive=true;
+ atlasIntroFallback=false;
+ atlasIntroOracleState='wait';
+ atlasIntroStarted=Date.now();
  markAtlasIntroSeen();
  overlay.hidden=false;
  overlay.classList?.add?.('is-on');
@@ -2211,13 +2390,19 @@ function startAtlasIntro(){
  overlay.removeAttribute?.('aria-hidden');
  overlay.setAttribute?.('aria-modal','true');
  const status=by('atlasIntroStatus');
- if(status)status.textContent='Connecting live feeds…';
+ if(status)status.textContent='Booting Atlas…';
+ const badge=by('atlasIntroBadge');
+ if(badge){badge.textContent='BOOTING';badge.setAttribute('data-state','booting');}
+ setAtlasIntroProgress(0);
  overlay.addEventListener?.('pointerdown',onAtlasIntroSkip,{passive:true});
  overlay.addEventListener?.('click',onAtlasIntroSkip);
  const skip=by('atlasIntroSkip');
  if(skip)skip.addEventListener?.('click',onAtlasIntroSkip);
  if(typeof document.addEventListener==='function')document.addEventListener('keydown',onAtlasIntroKey,true);
- atlasIntroReadyTimer=setTimeout(noteAtlasIntroReady,ATLAS_INTRO_READY_MS);
+ paintAtlasIntroTelemetry();
+ stopAtlasIntroTick();
+ atlasIntroTick=setInterval(paintAtlasIntroTelemetry,80);
+ atlasIntroReadyTimer=setTimeout(fallbackAtlasIntroChecks,ATLAS_INTRO_READY_MS);
  atlasIntroTimer=setTimeout(()=>dismissAtlasIntro(false),ATLAS_INTRO_MS);
  atlasIntroFailsafeTimer=setTimeout(hideAtlasIntro,ATLAS_INTRO_FAILSAFE_MS);
 }
@@ -2229,6 +2414,22 @@ scoreTimer=setInterval(refreshScoreboard,60000);
 paperGuiTimer=setInterval(refreshPaperGui,15000);
 refresh();
 `;
+
+const introBoot = `(function(){
+ try{
+  var reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var forced=false;
+  try{forced=new URLSearchParams(location.search).get('intro')==='1';}catch(e){}
+  var seen=false;
+  try{seen=sessionStorage.getItem('atlas_intro_seen')==='1';}catch(e){}
+  if(reduce||(seen&&!forced))return;
+  var overlay=document.getElementById('atlasIntro');
+  if(!overlay)return;
+  overlay.hidden=false;
+  overlay.classList.add('is-on');
+  overlay.removeAttribute('aria-hidden');
+ }catch(e){}
+})();`;
 
 const scenarios = {
   socket:{label:'SAMPLE · SOCKET',source:'Example: official WebSocket',yes:62,reason:'Example estimate from a healthy source. Not a real prediction.'},
@@ -2253,6 +2454,7 @@ export function serveAtlas(request,url,baseline,liveEnabled=false){
   if(path===root+'spot')return spotPrice(headers);
   if(path===root+'atlas.css')return deliver(css,'text/css; charset=utf-8');
   if(path===root+'atlas.js')return deliver(js,'text/javascript; charset=utf-8');
+  if(path===root+'atlas-intro-boot.js')return deliver(introBoot,'text/javascript; charset=utf-8');
   if(path===root+'lightweight-charts.js')return deliver(lightweightChartsJs,'text/javascript; charset=utf-8');
   const model=sample(url.searchParams.get('scenario')??'socket');
   return model?deliver(JSON.stringify(model),'application/json; charset=utf-8'):deliver('{"error":"Unknown scenario"}','application/json; charset=utf-8',400);
