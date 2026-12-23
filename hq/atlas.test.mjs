@@ -1066,6 +1066,9 @@ test('jsdom applies weather-driven holiday FX datasets and toggles #fxToggle',as
   const css=await serveAtlas(new Request('https://atlas.example/admin/atlas/atlas.css'),new URL('https://atlas.example/admin/atlas/atlas.css'),{}).text();
   assert.match(css,/#fxLayer\{[^}]*pointer-events:none/);
   assert.match(css,/prefers-reduced-motion:reduce/);
+  assert.match(css,/button,\.kalshi-open,\.outcome-pill\{[^}]*backdrop-filter:blur\(10px\) saturate\(140%\)/);
+  assert.match(css,/button,\.kalshi-open,\.outcome-pill\{[^}]*-webkit-backdrop-filter:blur\(10px\) saturate\(140%\)/);
+  assert.match(css,/inset 0 1px 0 rgba\(255,255,255,\.28\)/);
   get('fxToggle').onclick();
   assert.equal(window.document.documentElement.dataset.fx,'off');
   assert.equal(get('fxToggle').textContent,'FX: Off');
