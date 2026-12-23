@@ -50,6 +50,10 @@ const REENTRY_MS=24*60*60*1000;
 const MIN_LIQ=10000;
 const SOFT_LIQ=25000;
 const SAFETY_MIN=55;
+export const GOPLUS_FALLBACK_MIN_LIQ=25000;
+export const GOPLUS_FALLBACK_SAFETY=65;
+export const GOPLUS_FALLBACK_RUG_SCORE=30;
+const GOPLUS_FALLBACK_NOTE='RugCheck-only (GoPlus empty)';
 const SCAN_LIMIT=5;
 const REJECT_TTL_MS=30*60*1000;
 const PRIORITY_FEE=0.02;
@@ -257,8 +261,16 @@ function dangerText(value){
   return /honeypot|danger|freeze|mint authority|rug|scam|malicious/i.test(String(value??''));
 }
 
-export function evaluateRugcheck(data){
-  if(!data||typeof data!=='object')return {ok:false,reason:'RUGCHECK_EMPTY'};
+function rugcheckPresent(data){
+  if(!data||typeof data!=='object'||Array.isArray(data))return false;
+  return data.score!=null||data.score_normalised!=null||Array.isArray(data.risks)||
+    Object.hasOwn(data,'mintAuthority')||Object.hasOwn(data,'mint_authority')||
+    Object.hasOwn(data,'freezeAuthority')||Object.hasOwn(data,'freeze_authority')||
+    (data.token&&typeof data.token==='object')||data.rugged===true||data.rugged===false;
+}
+
+export function evaluateRugcheck(data,opts={}){
+  if(!rugcheckPresent(data))return {ok:false,reason:'RUGCHECK_EMPTY'};
   if(authorityOn(data.freezeAuthority??data.freeze_authority??data.token?.freezeAuthority))return {ok:false,reason:'FREEZE_AUTHORITY'};
   if(authorityOn(data.mintAuthority??data.mint_authority??data.token?.mintAuthority))return {ok:false,reason:'MINT_AUTHORITY'};
   const risks=Array.isArray(data.risks)?data.risks:[];
@@ -267,11 +279,18 @@ export function evaluateRugcheck(data){
     if(level==='danger'||level==='critical'||dangerText(risk?.name)||dangerText(risk?.description))
       return {ok:false,reason:short(risk?.name,60)||'RUGCHECK_DANGER'};
   }
+  const strict=opts?.strict===true;
+  const scoreCap=strict?GOPLUS_FALLBACK_RUG_SCORE:50;
+  const rawCap=strict?600:1000;
   const normalised=finite(data.score_normalised);
   const raw=finite(data.score);
-  if(normalised!==null&&normalised>50)return {ok:false,reason:'RUGCHECK_SCORE'};
-  if(normalised===null&&raw!==null&&raw>1000)return {ok:false,reason:'RUGCHECK_SCORE'};
+  if(normalised!==null&&normalised>scoreCap)return {ok:false,reason:'RUGCHECK_SCORE'};
+  if(normalised===null&&raw!==null&&raw>rawCap)return {ok:false,reason:'RUGCHECK_SCORE'};
   if(data.rugged===true)return {ok:false,reason:'RUGGED'};
+  if(strict){
+    const summary=parseRugSummary(data);
+    if(summary.lpUnlocked)return {ok:false,reason:'LP_UNLOCKED'};
+  }
   return {ok:true,reason:'RUGCHECK_OK'};
 }
 
@@ -296,7 +315,7 @@ export function fomoSlippageRate(entryUsd,liquidity){
 }
 
 export function parseRugSummary(data){
-  if(!data||typeof data!=='object')return {unknown:true};
+  if(!rugcheckPresent(data))return {unknown:true};
   const mintAuthority=authorityOn(data.mintAuthority??data.mint_authority??data.token?.mintAuthority);
   const freezeAuthority=authorityOn(data.freezeAuthority??data.freeze_authority??data.token?.freezeAuthority);
   let top10=finite(data.topHoldersPct??data.top10??data.top_10_holder_pct);
@@ -327,12 +346,13 @@ export async function fetchRugSummary(mint,fetcher){
   return parseRugSummary(got.data);
 }
 
-export function scoreCandidate({liquidity,pair,created_at_ms,rug,now=Date.now(),threshold=SAFETY_MIN}={}){
+export function scoreCandidate({liquidity,pair,created_at_ms,rug,now=Date.now(),threshold=SAFETY_MIN,minLiq=MIN_LIQ,requireLpLocked=false,requireRug=false}={}){
   try{
     const notes=[];
     let score=72;
     const liq=finite(liquidity)??finite(pair?.liquidity?.usd);
-    if(liq!==null&&liq<MIN_LIQ)return {score:0,note:'LOW_LIQUIDITY',reject:true,reason:'LOW_LIQUIDITY'};
+    const floor=Number.isFinite(minLiq)&&minLiq>0?minLiq:MIN_LIQ;
+    if(liq!==null&&liq<floor)return {score:0,note:'LOW_LIQUIDITY',reject:true,reason:'LOW_LIQUIDITY'};
     if(liq!==null&&liq<SOFT_LIQ){score-=18;notes.push('thin liquidity');}
     else if(liq!==null&&liq>=80000)score+=8;
     const tx=pair?.txns||{};
@@ -364,13 +384,17 @@ export function scoreCandidate({liquidity,pair,created_at_ms,rug,now=Date.now(),
     if((ch5!==null&&ch5<-40)||(ch1!==null&&ch1<-40))return {score:Math.min(score,18),note:'KNIFE',reject:true,reason:'KNIFE'};
     if((ch5!==null&&ch5>80)||(ch1!==null&&ch1>120)){score-=10;notes.push('extended');}
     if(!rug||rug.unknown){
+      if(requireRug)return {score:0,note:'RUGCHECK_EMPTY',reject:true,reason:'RUGCHECK_EMPTY'};
       score-=8;notes.push('rugcheck unknown');
     }else{
       if(rug.freezeAuthority)return {score:0,note:'FREEZE_AUTHORITY',reject:true,reason:'FREEZE_AUTHORITY'};
       if(rug.mintAuthority)return {score:0,note:'MINT_AUTHORITY',reject:true,reason:'MINT_AUTHORITY'};
       if(rug.danger)return {score:5,note:'RUGCHECK_DANGER',reject:true,reason:'RUGCHECK_DANGER'};
       if(finite(rug.top10)!==null&&rug.top10>=0.5){score-=18;notes.push('concentrated holders');}
-      if(rug.lpUnlocked){score-=14;notes.push('unlocked LP');}
+      if(rug.lpUnlocked){
+        if(requireLpLocked)return {score:0,note:'LP_UNLOCKED',reject:true,reason:'LP_UNLOCKED'};
+        score-=14;notes.push('unlocked LP');
+      }
       else score+=4;
     }
     score=Math.max(0,Math.min(100,Math.round(score)));
@@ -474,14 +498,25 @@ export function replayFomoArena(closed,rejections,starting=START){
   });
 }
 
+function goplusMissing(go,goEval){
+  if(!go?.ok)return true;
+  return !goEval||goEval.reason==='GOPLUS_EMPTY';
+}
+
 export async function checkTokenSafety(mint,fetcher){
   const rug=await fetchJson(fetcher,'https://api.rugcheck.xyz/v1/tokens/'+encodeURIComponent(mint)+'/report/summary',4000);
   const go=await fetchJson(fetcher,'https://api.gopluslabs.io/api/v1/solana/token_security?contract_addresses='+encodeURIComponent(mint),4000);
   const rugEval=rug.ok?evaluateRugcheck(rug.data):null;
   const goEval=go.ok?evaluateGoplus(go.data,mint):null;
   if(rugEval&&!rugEval.ok)return {ok:false,reason:rugEval.reason,timeout:false};
-  if(goEval&&!goEval.ok)return {ok:false,reason:goEval.reason,timeout:false};
-  if(rugEval?.ok||goEval?.ok)return {ok:true,reason:(rugEval?.ok?rugEval.reason:goEval.reason),timeout:false};
+  if(goEval&&!goEval.ok&&goEval.reason!=='GOPLUS_EMPTY')return {ok:false,reason:goEval.reason,timeout:false};
+  if(rugEval?.ok&&goEval?.ok)return {ok:true,reason:rugEval.reason,timeout:false,fallback:false};
+  if(rugEval?.ok&&goplusMissing(go,goEval)){
+    const strict=evaluateRugcheck(rug.data,{strict:true});
+    if(!strict.ok)return {ok:false,reason:strict.reason,timeout:false};
+    return {ok:true,reason:'RUGCHECK_OK',timeout:false,fallback:true,note:GOPLUS_FALLBACK_NOTE};
+  }
+  if(goEval?.ok)return {ok:true,reason:goEval.reason,timeout:false,fallback:false};
   const timeout=!!(rug.timeout||go.timeout||(!rug.ok&&!go.ok));
   return {ok:false,reason:timeout?'SAFETY_TIMEOUT':'SAFETY_UNAVAILABLE',timeout:true};
 }
@@ -681,9 +716,19 @@ async function openNewPositions(db,account,env,fetcher,now){
     }
     const pair=await dexPair(candidate.mint,candidate.pair_address,fetcher);
     const rug=await fetchRugSummary(candidate.mint,fetcher);
+    const fallback=safety.fallback===true;
+    const minLiq=fallback?GOPLUS_FALLBACK_MIN_LIQ:MIN_LIQ;
+    const liveLiq=finite(pair?.liquidity?.usd)??candidate.liquidity;
+    if(fallback&&Number.isFinite(liveLiq)&&liveLiq<minLiq){
+      await recordRejection(db,candidate.mint,candidate.symbol,'LOW_LIQUIDITY',now,0,'LOW_LIQUIDITY');
+      skipped++;
+      continue;
+    }
     const scored=scoreCandidate({
-      liquidity:finite(pair?.liquidity?.usd)??candidate.liquidity,
-      pair,created_at_ms:candidate.created_at_ms,rug,now,threshold:SAFETY_MIN
+      liquidity:liveLiq,
+      pair,created_at_ms:candidate.created_at_ms,rug,now,
+      threshold:fallback?GOPLUS_FALLBACK_SAFETY:SAFETY_MIN,
+      minLiq,requireLpLocked:fallback,requireRug:fallback
     });
     if(scored.reject){
       await recordRejection(db,candidate.mint,candidate.symbol,scored.reason,now,scored.score,scored.note);
@@ -696,7 +741,7 @@ async function openNewPositions(db,account,env,fetcher,now){
       skipped++;
       continue;
     }
-    if(Number.isFinite(fill.liquidity)&&fill.liquidity<MIN_LIQ){
+    if(Number.isFinite(fill.liquidity)&&fill.liquidity<(safety.fallback===true?GOPLUS_FALLBACK_MIN_LIQ:MIN_LIQ)){
       await recordRejection(db,candidate.mint,candidate.symbol,'LOW_LIQUIDITY',now,scored.score,'LOW_LIQUIDITY');
       skipped++;
       continue;
@@ -713,7 +758,7 @@ async function openNewPositions(db,account,env,fetcher,now){
     await db.prepare(`INSERT INTO fomo_paper_positions
       (mint,symbol,pair_address,status,entry_usd,entry_price,tokens,entry_fee_usd,current_price,safety_note,quote_source,opened_at_ms,peak_price,entry_liquidity,partial_exit_done,safety_score,slippage_usd,partial_proceeds)
       VALUES (?,?,?,'OPEN',?,?,?,?,?,?,?,?,?,?,0,?,?,0)`).bind(
-        candidate.mint,candidate.symbol,fill.pair_address||candidate.pair_address,ENTRY_USD,entryPrice,tokens,fill.entry_fee_usd+PRIORITY_FEE,entryPrice,scored.note||safety.reason,fill.quote_source,now,
+        candidate.mint,candidate.symbol,fill.pair_address||candidate.pair_address,ENTRY_USD,entryPrice,tokens,fill.entry_fee_usd+PRIORITY_FEE,entryPrice,safety.fallback===true?(GOPLUS_FALLBACK_NOTE+(scored.note&&scored.note!=='ok'?'; '+scored.note:'')):(scored.note||safety.reason),fill.quote_source,now,
         entryPrice,finite(fill.liquidity),scored.score,slipUsd
       ).run();
     account.cash-=ENTRY_USD+PRIORITY_FEE;

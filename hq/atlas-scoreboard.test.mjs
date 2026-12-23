@@ -7,7 +7,8 @@ import {
   readScoreboard,serveAtlasScoreboard,resetScoreboardThrottle,pingAtlasBackend,
   paperEntryPlan,paperSettlementPnl,kalshiPaperFee,readPaperScoreboard,resetPaperAccount,
   updatePaperConfig,clampFixedStake,calibrationDecision,rollingCalibration,
-  evaluateOracleGuardrails,replayOracleArena,signalQualityGate,readOracleBrain
+  evaluateOracleGuardrails,replayOracleArena,signalQualityGate,readOracleBrain,
+  PAPER_MAX_ASK,PAPER_MIN_EV,directionAgrees
 } from './atlas-scoreboard.mjs';
 import {handle, scheduled} from './worker.mjs';
 import {serveAtlasLive} from './atlas-live.mjs';
@@ -447,13 +448,13 @@ test('shadow strategy arena replays Conservative, Balanced, and Aggressive from 
 test('signal quality gate skips wide spreads and stays optional for old callers',()=>{
   assert.equal(paperEntryPlan({locked:'YES',action:'ENTER_YES',ask:0.54,fair:0.62,ev:0.08,balance:500}).paper_contracts>0,true);
   const wide=signalQualityGate({
-    snapshot:{asset:'BTC',book:{yes_bid:0.40,yes_ask:0.54,no_bid:0.44,no_ask:0.60}},
+    snapshot:{asset:'BTC',yes:0.62,book:{yes_bid:0.40,yes_ask:0.54,no_bid:0.44,no_ask:0.60}},
     locked:'YES',ask:0.54,fair:0.62,ev:0.08
   });
   assert.equal(wide.ok,false);
   assert.equal(wide.reason,'wide_spread');
   const adverse=signalQualityGate({
-    snapshot:{asset:'ETH',lead_lag:-12,book:{yes_bid:0.52,yes_ask:0.54,no_bid:0.46,no_ask:0.48}},
+    snapshot:{asset:'ETH',yes:0.62,lead_lag:-12,book:{yes_bid:0.52,yes_ask:0.54,no_bid:0.46,no_ask:0.48}},
     locked:'YES',ask:0.54,fair:0.62,ev:0.08
   });
   assert.equal(adverse.ok,false);
@@ -478,4 +479,139 @@ test('calibration sit-out persists on the next Oracle paper cycle',async()=>{
   const row=await db.prepare('SELECT paper_contracts, paper_block_reason FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-AFTERSIT').first();
   assert.equal(row.paper_contracts,null);
   assert.equal(row.paper_block_reason,'calibration_sit_out');
+});
+
+test('recordCycle keeps lock-time prob_yes and blocks a reversed live fill',async()=>{
+  const db=wrap(new DatabaseSync(':memory:'));
+  await recordCycle(db,snap({
+    ticker:'KXETH15M-26DEC230400-00',asset:'ETH',yes:0.22,
+    advisor:advisor({locked_call:'NO',action:'ENTER_NO'}),
+    book:{yes_ask:0.86,no_ask:0.15},
+    ev:{yes:-0.08,no:0.14}
+  }),1_700_000_000_100);
+  let row=await db.prepare('SELECT locked_call, action, prob_yes, call_ask, call_ev, paper_contracts, paper_block_reason FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-26DEC230400-00').first();
+  assert.equal(row.locked_call,'NO');
+  assert.equal(row.action,'ENTER_NO');
+  assert.equal(row.prob_yes,0.22);
+  assert.equal(row.call_ask,0.15);
+  assert.ok(Number(row.paper_contracts)>0);
+  await recordCycle(db,snap({
+    ticker:'KXETH15M-26DEC230400-00',asset:'ETH',yes:0.9776030426965383,
+    value:47440,source_ms:1_700_000_020_000,
+    advisor:advisor({locked_call:'NO',action:'ENTER_NO'}),
+    book:{yes_ask:0.86,no_ask:0.15},
+    ev:{yes:0.10,no:-0.12}
+  }),1_700_000_020_000);
+  row=await db.prepare('SELECT locked_call, action, prob_yes, call_ask, paper_contracts FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-26DEC230400-00').first();
+  assert.equal(row.locked_call,'NO');
+  assert.equal(row.action,'ENTER_NO');
+  assert.equal(row.prob_yes,0.22);
+  assert.equal(row.call_ask,0.15);
+  assert.ok(Number(row.paper_contracts)>0);
+
+  const blocked=wrap(new DatabaseSync(':memory:'));
+  await recordCycle(blocked,snap({
+    ticker:'KXETH15M-MISMATCH',asset:'ETH',yes:0.9776030426965383,
+    advisor:advisor({locked_call:'NO',action:'ENTER_NO'}),
+    book:{yes_ask:0.86,no_ask:0.15},
+    ev:{yes:-0.08,no:0.14}
+  }),1_700_000_000_100);
+  const miss=await blocked.prepare('SELECT locked_call, action, prob_yes, paper_contracts, paper_block_reason FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-MISMATCH').first();
+  assert.equal(miss.locked_call,'NO');
+  assert.equal(miss.prob_yes,0.9776030426965383);
+  assert.equal(miss.paper_contracts,null);
+  assert.equal(miss.paper_block_reason,'direction_mismatch');
+  assert.equal(directionAgrees('NO',0.9776030426965383),false);
+  assert.equal(directionAgrees('YES',0.62),true);
+
+  const delayed=wrap(new DatabaseSync(':memory:'));
+  await recordCycle(delayed,snap({
+    ticker:'KXBTC15M-REVERSE',asset:'BTC',yes:0.62,
+    advisor:advisor({locked_call:'YES',action:'WAIT'}),
+    book:{yes_ask:0.54,no_ask:0.48,yes_bid:0.52,no_bid:0.46},
+    ev:{yes:0.08,no:-0.04}
+  }),1_700_000_000_100);
+  await recordCycle(delayed,snap({
+    ticker:'KXBTC15M-REVERSE',asset:'BTC',yes:0.22,
+    value:47440,source_ms:1_700_000_020_000,
+    advisor:advisor({locked_call:'YES',action:'ENTER_YES'}),
+    book:{yes_ask:0.54,no_ask:0.48,yes_bid:0.52,no_bid:0.46},
+    ev:{yes:0.08,no:-0.04}
+  }),1_700_000_020_000);
+  const reversed=await delayed.prepare('SELECT locked_call, prob_yes, paper_contracts, paper_block_reason FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-REVERSE').first();
+  assert.equal(reversed.locked_call,'YES');
+  assert.equal(reversed.prob_yes,0.62);
+  assert.equal(reversed.paper_contracts,null);
+  assert.equal(reversed.paper_block_reason,'direction_mismatch');
+});
+
+test('paper entry gate blocks extreme asks and razor-thin EV',async()=>{
+  assert.equal(PAPER_MAX_ASK,0.85);
+  assert.equal(PAPER_MIN_EV,0.03);
+  const capped=signalQualityGate({
+    snapshot:{asset:'XRP',yes:0.04,book:{yes_bid:0.04,yes_ask:0.06,no_bid:0.93,no_ask:0.948}},
+    locked:'NO',ask:0.948,fair:0.96,ev:0.05
+  });
+  assert.equal(capped.ok,false);
+  assert.equal(capped.reason,'price_cap');
+  const allowedAsk=signalQualityGate({
+    snapshot:{asset:'BTC',yes:0.92,book:{yes_bid:0.83,yes_ask:0.85,no_bid:0.13,no_ask:0.16}},
+    locked:'YES',ask:0.85,fair:0.92,ev:0.05
+  });
+  assert.equal(allowedAsk.ok,true);
+  const thin=signalQualityGate({
+    snapshot:{asset:'BTC',yes:0.78,book:{yes_bid:0.68,yes_ask:0.70,no_bid:0.28,no_ask:0.31}},
+    locked:'YES',ask:0.70,fair:0.78,ev:0.0141
+  });
+  assert.equal(thin.ok,false);
+  assert.equal(thin.reason,'low_ev');
+  const buffered=signalQualityGate({
+    snapshot:{asset:'BTC',yes:0.78,book:{yes_bid:0.68,yes_ask:0.70,no_bid:0.28,no_ask:0.31}},
+    locked:'YES',ask:0.70,fair:0.78,ev:0.03
+  });
+  assert.equal(buffered.ok,true);
+
+  const db=wrap(new DatabaseSync(':memory:'));
+  await recordCycle(db,snap({
+    ticker:'KXXRP15M-26DEC230400-00',asset:'XRP',yes:0.04,
+    advisor:advisor({locked_call:'NO',action:'ENTER_NO'}),
+    book:{yes_ask:0.06,no_ask:0.948,yes_bid:0.04,no_bid:0.93},
+    ev:{yes:-0.04,no:0.05}
+  }),1_700_000_000_100);
+  let row=await db.prepare('SELECT paper_contracts, paper_block_reason, call_ask FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXXRP15M-26DEC230400-00').first();
+  assert.equal(row.call_ask,0.948);
+  assert.equal(row.paper_contracts,null);
+  assert.equal(row.paper_block_reason,'price_cap');
+
+  await recordCycle(db,snap({
+    ticker:'KXBTC15M-ASKCAP',asset:'BTC',yes:0.92,
+    advisor:advisor({locked_call:'YES',action:'ENTER_YES'}),
+    book:{yes_ask:0.85,no_ask:0.16,yes_bid:0.83,no_bid:0.13},
+    ev:{yes:0.05,no:-0.08}
+  }),1_700_000_000_200);
+  row=await db.prepare('SELECT paper_contracts, paper_block_reason, call_ask FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-ASKCAP').first();
+  assert.equal(row.call_ask,0.85);
+  assert.ok(Number(row.paper_contracts)>0);
+  assert.equal(row.paper_block_reason,null);
+
+  await recordCycle(db,snap({
+    ticker:'KXBTC15M-26DEC230430-30',asset:'BTC',yes:0.22,
+    advisor:advisor({locked_call:'NO',action:'ENTER_NO'}),
+    book:{yes_ask:0.31,no_ask:0.70,yes_bid:0.28,no_bid:0.68},
+    ev:{yes:-0.04,no:0.0141}
+  }),1_700_000_000_300);
+  row=await db.prepare('SELECT paper_contracts, paper_block_reason, call_ev FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXBTC15M-26DEC230430-30').first();
+  assert.equal(row.call_ev,0.0141);
+  assert.equal(row.paper_contracts,null);
+  assert.equal(row.paper_block_reason,'low_ev');
+
+  await recordCycle(db,snap({
+    ticker:'KXETH15M-EVBUF',asset:'ETH',yes:0.22,
+    advisor:advisor({locked_call:'NO',action:'ENTER_NO'}),
+    book:{yes_ask:0.31,no_ask:0.70,yes_bid:0.28,no_bid:0.68},
+    ev:{yes:-0.04,no:0.03}
+  }),1_700_000_000_400);
+  row=await db.prepare('SELECT paper_contracts, paper_block_reason, call_ev FROM atlas_cycle_outcomes WHERE ticker=?').bind('KXETH15M-EVBUF').first();
+  assert.equal(row.call_ev,0.03);
+  assert.ok(Number(row.paper_contracts)>0);
 });

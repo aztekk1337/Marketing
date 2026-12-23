@@ -33,6 +33,8 @@ const EXPOSURE_CAP=0.15;
 const DAILY_DD=-0.10;
 const LOSS_STREAK=3;
 const COOLDOWN_MS=30*60*1000;
+export const PAPER_MAX_ASK=0.85;
+export const PAPER_MIN_EV=0.03;
 const ARENA_PROFILES=[
   {id:'conservative',label:'Conservative',kelly:'quarter',cap:0.03,exposure:0.10,streak:2,min_edge:0.04,min_n:8},
   {id:'balanced',label:'Balanced',kelly:'quarter',cap:0.05,exposure:0.15,streak:3,min_edge:0,min_n:0},
@@ -209,8 +211,27 @@ export function calibrationDecision(stats){
   return {kelly_multiplier:1,sit_out:false,reason:'Calibration healthy.',status:'ACTIVE'};
 }
 
+function unitProb(value){
+  const raw=finite(value);
+  if(raw===null)return null;
+  const prob=raw>1?raw/100:raw;
+  return prob>=0&&prob<=1?prob:null;
+}
+
+export function directionAgrees(locked,probYes){
+  const prob=unitProb(probYes);
+  if(prob===null)return false;
+  if(locked==='YES')return prob>0.5;
+  if(locked==='NO')return prob<0.5;
+  return false;
+}
+
 export function signalQualityGate({snapshot,locked,ask,fair,ev}={}){
   if(!snapshot||typeof snapshot!=='object')return {ok:true,reason:null};
+  if((locked==='YES'||locked==='NO')&&!directionAgrees(locked,snapshot.yes))
+    return {ok:false,reason:'direction_mismatch',note:'Live probability no longer agrees with the locked call.'};
+  if(Number.isFinite(ask)&&ask>PAPER_MAX_ASK)
+    return {ok:false,reason:'price_cap',note:'Entry ask is above the paper price cap.'};
   const book=snapshot.book||{};
   const bid=locked==='YES'?finite(book.yes_bid):locked==='NO'?finite(book.no_bid):null;
   let spread=finite(snapshot.spread)??finite(snapshot?.advisor?.market_flow?.spread_cents);
@@ -219,6 +240,7 @@ export function signalQualityGate({snapshot,locked,ask,fair,ev}={}){
   const fee=kalshiPaperFee(ask);
   const net=finite(ev)??(finite(fair)!==null&&fee!==null?fair-(ask+fee):null);
   if(net!==null&&net<=0)return {ok:false,reason:'negative_edge',note:'Net edge after the Kalshi fee is not positive.'};
+  if(net!==null&&net<PAPER_MIN_EV)return {ok:false,reason:'low_ev',note:'Net edge is below the paper EV buffer.'};
   let imbalance=finite(snapshot.imbalance)??finite(snapshot.book_imbalance);
   const yesBid=finite(book.yes_bid), noBid=finite(book.no_bid);
   if(imbalance===null&&yesBid!==null&&noBid!==null&&yesBid+noBid>0)imbalance=(yesBid-noBid)/(yesBid+noBid);
@@ -319,11 +341,13 @@ export function replayOracleArena(rows,starting=PAPER_START){
         }
       }
       const ask=finite(row.call_ask);
+      if(ask!==null&&ask>PAPER_MAX_ASK)continue;
       const fair=row.locked_call==='YES'?(finite(row.prob_yes)>1?finite(row.prob_yes)/100:finite(row.prob_yes)):
         (finite(row.prob_yes)!==null?1-(finite(row.prob_yes)>1?finite(row.prob_yes)/100:finite(row.prob_yes)):null);
+      if(!directionAgrees(row.locked_call,row.prob_yes))continue;
       const fee=kalshiPaperFee(ask);
       const edge=fair!==null&&fee!==null?fair-(ask+fee):finite(row.call_ev);
-      if(!(edge>profile.min_edge))continue;
+      if(!(edge>Math.max(profile.min_edge,PAPER_MIN_EV)))continue;
       if(profile.min_n){
         const prior=decided.filter(item=>(finite(item.resolved_at_ms)??0)<t);
         const stats=metricBucket(prior);
@@ -478,9 +502,8 @@ function callEvOf(snapshot,locked){
 }
 
 function fairOf(snapshot,locked){
-  const yes=finite(snapshot?.yes);
-  if(yes===null)return null;
-  const p=yes>1?yes/100:yes;
+  const p=unitProb(snapshot?.yes);
+  if(p===null)return null;
   if(locked==='YES')return p;
   if(locked==='NO')return 1-p;
   return null;
@@ -638,7 +661,7 @@ export async function recordCycle(db,snapshot,now=Date.now()){
     const target=finite(snapshot.target);
     const stamp=replayStamp(snapshot,now);
     const price=finite(snapshot.value);
-    const existing=await db.prepare('SELECT locked_call, action, call_ask, call_ev, replay_points, paper_contracts, paper_block_reason, close_time FROM atlas_cycle_outcomes WHERE ticker=?').bind(ticker).first();
+    const existing=await db.prepare('SELECT locked_call, action, prob_yes, call_ask, call_ev, replay_points, paper_contracts, paper_block_reason, close_time FROM atlas_cycle_outcomes WHERE ticker=?').bind(ticker).first();
     const points=appendReplayPoint(existing?.replay_points,stamp,price);
     const replay=JSON.stringify(points);
     if(!existing){
@@ -667,6 +690,7 @@ export async function recordCycle(db,snapshot,now=Date.now()){
     const firstLock=(nextLock==='YES'||nextLock==='NO')&&existing.call_ask==null;
     const nextAsk=existing.call_ask!=null?existing.call_ask:(firstLock?callAskOf(snapshot,nextLock):null);
     const nextEv=existing.call_ev!=null?existing.call_ev:(firstLock||((nextLock==='YES'||nextLock==='NO')&&existing.call_ev==null)?callEvOf(snapshot,nextLock):null);
+    const nextProb=keepLock?(finite(existing.prob_yes)??prob):(firstLock?prob:(prob??finite(existing.prob_yes)));
     let paperStake=null,paperContracts=null,paperFee=null,paperBlock=null;
     if(existing.paper_contracts==null&&(nextLock==='YES'||nextLock==='NO')){
       const paper=await freezePaperEntry(db,snapshot,nextLock,nextAction,nextAsk,nextEv,now);
@@ -681,13 +705,13 @@ export async function recordCycle(db,snapshot,now=Date.now()){
       return {recorded:true,opened:false,skipped:!(Number(existing.paper_contracts)>0),wrote:false,events:[]};
     }
     await db.prepare(`UPDATE atlas_cycle_outcomes SET
-      locked_call=?, action=?, prob_yes=COALESCE(?,prob_yes), locked_at_ms=COALESCE(locked_at_ms,?),
+      locked_call=?, action=?, prob_yes=?, locked_at_ms=COALESCE(locked_at_ms,?),
       close_time=COALESCE(?,close_time), target_price=COALESCE(target_price,?),
       call_ask=COALESCE(call_ask,?), call_ev=COALESCE(call_ev,?), replay_points=?, updated_at_ms=?,
       paper_stake=COALESCE(paper_stake,?), paper_contracts=COALESCE(paper_contracts,?), paper_fee=COALESCE(paper_fee,?),
       paper_block_reason=CASE WHEN COALESCE(paper_contracts,?) IS NOT NULL THEN NULL ELSE COALESCE(?,paper_block_reason) END
       WHERE ticker=? AND outcome IS NULL`).bind(
-        nextLock,nextAction,prob,lockedAt,closeTime,target,nextAsk,nextEv,replay,now,
+        nextLock,nextAction,nextProb,lockedAt,closeTime,target,nextAsk,nextEv,replay,now,
         paperStake,paperContracts,paperFee,paperContracts,paperBlock,ticker
       ).run();
     const opened=Number(paperContracts)>0;
