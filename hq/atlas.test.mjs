@@ -181,6 +181,11 @@ test('native workspace never embeds Streamlit and uses only authenticated local 
  assert.match(html,/<iframe\b[^>]*id="bgVideo"/);
  assert.match(html,/allow="autoplay; encrypted-media; picture-in-picture"/);
  assert.match(html,/referrerpolicy="strict-origin-when-cross-origin"/);
+ assert.match(html,/name="referrer" content="strict-origin-when-cross-origin"/);
+ assert.equal(page.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
+ assert.equal((await req('/admin/atlas/atlas.css')).headers.get('referrer-policy'),'strict-origin-when-cross-origin');
+ assert.equal((await req('/admin/atlas/atlas.js')).headers.get('referrer-policy'),'strict-origin-when-cross-origin');
+ assert.equal((await req('/admin/')).headers.get('referrer-policy'),'same-origin');
  assert.doesNotMatch(html,/<iframe\b[^>]*streamlit/i);
  assert.match(html,/Open old Atlas separately/);
  assert.match(html,/id="fxToggle"/);
@@ -1027,6 +1032,28 @@ test('jsdom Shuffle BG rotates the muted iframe and BG: Off removes it',async()=
  }finally{stop();}
 });
 
+test('jsdom first tap posts mute and playVideo to the nocookie iframe',async()=>{
+ const {window,get,stop}=await atlasDom(async()=>Response.json(liveTick()));
+ try{
+  await waitForText(get,'prob',/YES 21\.9%/);
+  const frame=get('bgVideo');
+  const posts=[];
+  frame.contentWindow.postMessage=(message,origin)=>posts.push({message:String(message),origin:String(origin)});
+  window.document.dispatchEvent(new window.Event('pointerdown'));
+  assert.equal(posts.length,2);
+  assert.match(posts[0].message,/"func":"mute"/);
+  assert.match(posts[1].message,/"func":"playVideo"/);
+  assert.equal(posts[0].origin,'https://www.youtube-nocookie.com');
+  assert.equal(posts[1].origin,'https://www.youtube-nocookie.com');
+  window.document.dispatchEvent(new window.Event('click'));
+  assert.equal(posts.length,2);
+  const js=await (await req('/admin/atlas/atlas.js')).text();
+  assert.match(js,/function kickAtlasBgPlayback/);
+  assert.match(js,/atlasBgPlayerCommand\('playVideo'\)/);
+  assert.match(js,/https:\/\/www\.youtube-nocookie\.com/);
+ }finally{stop();}
+});
+
 test('jsdom keeps #themeImage hidden while BG: Video is active even if the wallpaper loads',async()=>{
  const {window,get,stop}=await atlasDom(async()=>Response.json(liveTick()));
  try{
@@ -1066,9 +1093,14 @@ test('jsdom applies weather-driven holiday FX datasets and toggles #fxToggle',as
   const css=await serveAtlas(new Request('https://atlas.example/admin/atlas/atlas.css'),new URL('https://atlas.example/admin/atlas/atlas.css'),{}).text();
   assert.match(css,/#fxLayer\{[^}]*pointer-events:none/);
   assert.match(css,/prefers-reduced-motion:reduce/);
-  assert.match(css,/button,\.kalshi-open,\.outcome-pill\{[^}]*backdrop-filter:blur\(10px\) saturate\(140%\)/);
-  assert.match(css,/button,\.kalshi-open,\.outcome-pill\{[^}]*-webkit-backdrop-filter:blur\(10px\) saturate\(140%\)/);
-  assert.match(css,/inset 0 1px 0 rgba\(255,255,255,\.28\)/);
+  assert.match(css,/button,\.kalshi-open,\.outcome-pill,select\{[^}]*backdrop-filter:blur\(8px\) saturate\(150%\)/);
+  assert.match(css,/button,\.kalshi-open,\.outcome-pill,select\{[^}]*-webkit-backdrop-filter:blur\(8px\) saturate\(150%\)/);
+  assert.match(css,/inset 0 1px 0 rgba\(255,255,255,\.42\)/);
+  assert.doesNotMatch(css,/\.scan-strip button\{[^}]*backdrop-filter:none/);
+  assert.doesNotMatch(css,/#0E1218|#171C24|#111419/);
+  assert.doesNotMatch(css,/\.scan-strip article\{background:var\(--card-2\)/);
+  assert.match(css,/rgba\(10,14,22,\.2[246]\)/);
+  assert.match(css,/linear-gradient\(180deg,rgba\(255,255,255,\.16\) 0%,rgba\(255,255,255,\.05\) 42%,rgba\(255,255,255,\.02\) 55%,rgba\(255,255,255,\.07\) 100%\)/);
   get('fxToggle').onclick();
   assert.equal(window.document.documentElement.dataset.fx,'off');
   assert.equal(get('fxToggle').textContent,'FX: Off');

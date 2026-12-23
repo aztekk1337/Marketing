@@ -33,6 +33,10 @@ test('owner sign-in, saves edits, rotation invalidates session, and sign-out rev
  const Cookie=header.split(';')[0];
  const ui=await req('/admin/',{headers:{Cookie}});assert.match(await ui.text(),/DIGITAL HQ/);
  assert.equal(ui.headers.get('cache-control'),'private, no-store');
+ assert.equal(ui.headers.get('referrer-policy'),'same-origin');
+ const atlas=await req('/admin/atlas/',{headers:{Cookie}});
+ assert.equal(atlas.status,200);
+ assert.equal(atlas.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
  const headers={Cookie,Origin:origin,'X-Aztekk-Admin':'1','Content-Type':'application/json'};
  const c={id:crypto.randomUUID(),name:'Sample Bakery',status:'New lead',quote:'149.00',deposit:'75.00'};
  const save=(body,h=headers)=>req(api,{method:'POST',headers:h,body:JSON.stringify(body)});
