@@ -24,6 +24,11 @@ const PAPER_ACCOUNT_SQL=`CREATE TABLE IF NOT EXISTS atlas_paper_account (
 )`;
 const EXTRA_COLUMNS=['target_price REAL','call_ask REAL','call_ev REAL','replay_points TEXT','paper_stake REAL','paper_contracts INTEGER','paper_fee REAL','paper_pnl REAL','paper_block_reason TEXT'];
 const PAPER_ACCOUNT_COLUMNS=['enabled INTEGER DEFAULT 1',"sizing_mode TEXT DEFAULT 'kelly'",'fixed_stake REAL DEFAULT 25'];
+const BACKGROUND_SQL=`CREATE TABLE IF NOT EXISTS atlas_background_run (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  last_run_ms INTEGER NOT NULL,
+  summary TEXT NOT NULL
+)`;
 const EXPOSURE_CAP=0.15;
 const DAILY_DD=-0.10;
 const LOSS_STREAK=3;
@@ -389,8 +394,63 @@ export async function ensureScoreboardTable(db){
     try{await db.prepare('ALTER TABLE atlas_paper_account ADD COLUMN '+column).run();}catch{}
   }
   await db.prepare('INSERT OR IGNORE INTO atlas_paper_account (id,starting_balance,reset_at_ms,enabled,sizing_mode,fixed_stake) VALUES (1,?,0,1,\'kelly\',?)').bind(PAPER_START,PAPER_STAKE_DEFAULT).run();
+  await db.prepare(BACKGROUND_SQL).run();
   ready.add(db);
   return true;
+}
+
+function emptyBackground(){
+  return {last_run_ms:null,ok:null,oracle:null,fomo:null};
+}
+
+function parseBackgroundSummary(raw){
+  if(typeof raw!=='string'||!raw)return {};
+  try{
+    const data=JSON.parse(raw);
+    return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
+  }catch{return {};}
+}
+
+export async function readBackgroundStatus(db){
+  try{
+    if(!await ensureScoreboardTable(db))return emptyBackground();
+    const row=await db.prepare('SELECT last_run_ms, summary FROM atlas_background_run WHERE id=1').first();
+    if(!row)return emptyBackground();
+    const summary=parseBackgroundSummary(row.summary);
+    return {
+      last_run_ms:finite(row.last_run_ms),
+      ok:summary.ok===true?true:summary.ok===false?false:null,
+      oracle:summary.oracle&&typeof summary.oracle==='object'?summary.oracle:null,
+      fomo:summary.fomo&&typeof summary.fomo==='object'?summary.fomo:null
+    };
+  }catch{return emptyBackground();}
+}
+
+export async function writeBackgroundStatus(db,summary,now=Date.now()){
+  try{
+    if(!await ensureScoreboardTable(db))return false;
+    const payload={
+      ok:summary?.ok===true,
+      oracle:summary?.oracle&&typeof summary.oracle==='object'?{
+        opened:Number(summary.oracle.opened)||0,
+        recorded:Number(summary.oracle.recorded)||0,
+        skipped:Number(summary.oracle.skipped)||0,
+        settled:Number(summary.oracle.settled)||0,
+        errors:Number(summary.oracle.errors)||0
+      }:null,
+      fomo:summary?.fomo&&typeof summary.fomo==='object'?{
+        opened:Number(summary.fomo.opened)||0,
+        closed:Number(summary.fomo.closed)||0,
+        marked:Number(summary.fomo.marked)||0,
+        skipped:Number(summary.fomo.skipped)||0,
+        errors:Number(summary.fomo.errors)||0,
+        enabled:summary.fomo.enabled!==false
+      }:null
+    };
+    await db.prepare(`INSERT INTO atlas_background_run (id,last_run_ms,summary) VALUES (1,?,?)
+      ON CONFLICT(id) DO UPDATE SET last_run_ms=excluded.last_run_ms, summary=excluded.summary`).bind(now,JSON.stringify(payload)).run();
+    return true;
+  }catch{return false;}
 }
 
 function closeTimeFrom(snapshot,now=Date.now()){
@@ -548,21 +608,22 @@ async function freezePaperEntry(db,snapshot,locked,action,ask,ev,now){
 }
 
 export async function recordCycle(db,snapshot,now=Date.now()){
+  const idle={recorded:false,opened:false,skipped:true,wrote:false};
   try{
-    if(!await ensureScoreboardTable(db))return;
+    if(!await ensureScoreboardTable(db))return idle;
     const ticker=typeof snapshot?.ticker==='string'?snapshot.ticker:'';
     const asset=snapshot?.asset;
     const advisor=snapshot?.advisor;
     const locked=advisor?.locked_call;
     const action=typeof advisor?.action==='string'?advisor.action:'';
-    if(!tickerOk.test(ticker)||!assets.has(asset)||!lockedCalls.has(locked)||!action)return;
+    if(!tickerOk.test(ticker)||!assets.has(asset)||!lockedCalls.has(locked)||!action)return idle;
     const prob=finite(snapshot.yes);
     const lockedAt=finite(advisor.locked_at_ms);
     const closeTime=closeTimeFrom(snapshot,now);
     const target=finite(snapshot.target);
     const stamp=replayStamp(snapshot,now);
     const price=finite(snapshot.value);
-    const existing=await db.prepare('SELECT locked_call, action, call_ask, call_ev, replay_points, paper_contracts FROM atlas_cycle_outcomes WHERE ticker=?').bind(ticker).first();
+    const existing=await db.prepare('SELECT locked_call, action, call_ask, call_ev, replay_points, paper_contracts, paper_block_reason, close_time FROM atlas_cycle_outcomes WHERE ticker=?').bind(ticker).first();
     const points=appendReplayPoint(existing?.replay_points,stamp,price);
     const replay=JSON.stringify(points);
     if(!existing){
@@ -579,7 +640,7 @@ export async function recordCycle(db,snapshot,now=Date.now()){
           filled?.paper_stake??null,filled?.paper_contracts??null,filled?.paper_fee??null,
           paper?.blocked?paper.reason:null
         ).run();
-      return;
+      return {recorded:true,opened:Number(filled?.paper_contracts)>0,skipped:!(Number(filled?.paper_contracts)>0),wrote:true};
     }
     const keepLock=existing.locked_call==='YES'||existing.locked_call==='NO';
     const nextLock=keepLock?existing.locked_call:(locked==='YES'||locked==='NO'?locked:existing.locked_call);
@@ -593,6 +654,13 @@ export async function recordCycle(db,snapshot,now=Date.now()){
       if(paper&&!paper.blocked){paperStake=paper.paper_stake;paperContracts=paper.paper_contracts;paperFee=paper.paper_fee;}
       else if(paper?.blocked)paperBlock=paper.reason;
     }
+    const replaySame=String(existing.replay_points??'')===replay;
+    const lockSame=existing.locked_call===nextLock&&existing.action===nextAction;
+    const paperSame=existing.paper_contracts!=null||(!(Number(paperContracts)>0)&&(!paperBlock||paperBlock===existing.paper_block_reason));
+    const closeSame=!closeTime||existing.close_time===closeTime;
+    if(replaySame&&lockSame&&paperSame&&closeSame){
+      return {recorded:true,opened:false,skipped:!(Number(existing.paper_contracts)>0),wrote:false};
+    }
     await db.prepare(`UPDATE atlas_cycle_outcomes SET
       locked_call=?, action=?, prob_yes=COALESCE(?,prob_yes), locked_at_ms=COALESCE(locked_at_ms,?),
       close_time=COALESCE(?,close_time), target_price=COALESCE(target_price,?),
@@ -603,7 +671,8 @@ export async function recordCycle(db,snapshot,now=Date.now()){
         nextLock,nextAction,prob,lockedAt,closeTime,target,nextAsk,nextEv,replay,now,
         paperStake,paperContracts,paperFee,paperContracts,paperBlock,ticker
       ).run();
-  }catch{}
+    return {recorded:true,opened:Number(paperContracts)>0,skipped:!(Number(existing.paper_contracts)>0||Number(paperContracts)>0),wrote:true};
+  }catch{return idle;}
 }
 
 function outcomeOf(value){
@@ -776,7 +845,7 @@ export async function updatePaperConfig(db,input={}){
 }
 
 export async function readScoreboard(db){
-  const empty={resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null,paper:emptyPaper(),brain:emptyBrain()};
+  const empty={resolved:0,wins:0,losses:0,win_rate:null,sit_outs:0,streak:0,recent:[],latest_replay:null,paper:emptyPaper(),brain:emptyBrain(),background:emptyBackground()};
   try{
     if(!await ensureScoreboardTable(db))return empty;
     const {results}=await db.prepare(`SELECT ticker,asset,locked_call,action,outcome,close_time,resolved_at_ms,target_price,call_ask,call_ev,locked_at_ms,replay_points
@@ -812,7 +881,8 @@ export async function readScoreboard(db){
         replay:replayPayload(row)
       })),
       paper:await readPaperScoreboard(db),
-      brain:await readOracleBrain(db)
+      brain:await readOracleBrain(db),
+      background:await readBackgroundStatus(db)
     };
   }catch{return empty;}
 }
@@ -872,6 +942,7 @@ export function pingAtlasBackend(env,fetcher=fetch){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),8000);
   return fetcher(url.origin+'/healthz',{method:'GET',redirect:'manual',signal:controller.signal,headers:{Accept:'application/json','Cache-Control':'no-store'}})
-    .catch(()=>{})
+    .then(response=>!!response?.ok)
+    .catch(()=>false)
     .finally(()=>clearTimeout(timer));
 }

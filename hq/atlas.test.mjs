@@ -846,7 +846,8 @@ test('live Oracle UI copy has no experimental estimate framing',async()=>{
  assert.match(html,/id="tradeTicket"/);
  assert.match(html,/id="atlasBankroll"/);
  assert.match(html,/id="kalshiLink"/);
- assert.match(html,/id="paperGuiBrain"/);
+  assert.match(html,/id="paperGuiBrain"/);
+  assert.match(html,/id="paperGuiBg"/);
  assert.match(html,/Brain &amp; Arena/);
  assert.doesNotMatch(html,/\sstyle="/);
  assert.doesNotMatch(html,/<script(?![^>]*src=)/);
@@ -954,6 +955,7 @@ test('jsdom paper GUI toggles, switches desks, pauses, and resets bankroll prese
  try{
   await waitForText(get,'paperGuiBalance',/\$512\.40/);
   assert.match(get('paperGuiPnl').textContent,/\+\$12\.40/);
+  assert.match(get('paperGuiBg').textContent,/BG runner/);
   assert.equal(get('paperGuiDot').dataset.on,'true');
   const startOpen=get('paperGui').dataset.open==='true';
   if(!startOpen)get('paperGuiToggle').onclick();

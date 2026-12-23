@@ -239,13 +239,10 @@ async function readJson(response){
     if(length>maxBytes){await reader.cancel();return null;}body+=decoder.decode(value,{stream:true});}
   return JSON.parse(body+decoder.decode());
 }
-export async function serveAtlasLive(request,url,env,headers,fetcher=(address, init)=>fetch(address,init),ctx=null){
-  const json=(data,status)=>Response.json(data,{status,headers});
-  if(request.method!=='GET')return json({error:'Read-only endpoint'},405);
-  const asset=url.searchParams.get('asset')??'BTC';
-  if(!fields.has(asset))return json({error:'Unsupported market'},400);
+export async function fetchOracleSnapshot(env,asset,fetcher=(address, init)=>fetch(address,init),now=Date.now()){
+  if(!fields.has(asset))return {ok:false,code:'unsupported',error:'Unsupported market'};
   const target=atlasHost(env);
-  if(!target)return json({error:'Live backend not configured',reason:typeof env.ATLAS_HQ_SERVICE_TOKEN!=='string'||env.ATLAS_HQ_SERVICE_TOKEN.trim().length<32?'Missing or incomplete Atlas service token':'Invalid Atlas origin or token format'},503);
+  if(!target)return {ok:false,code:'unconfigured',error:'Live backend not configured',reason:typeof env?.ATLAS_HQ_SERVICE_TOKEN!=='string'||env.ATLAS_HQ_SERVICE_TOKEN.trim().length<32?'Missing or incomplete Atlas service token':'Invalid Atlas origin or token format'};
   const controller=new AbortController();
   const deadline=setTimeout(()=>controller.abort(),5000);
   try{
@@ -256,22 +253,36 @@ export async function serveAtlasLive(request,url,env,headers,fetcher=(address, i
       redirect:'manual',signal:controller.signal
     });
     if(response.status>=300&&response.status<400)
-      return json({error:'The live backend redirected the request'},503);
+      return {ok:false,code:'redirect',error:'The live backend redirected the request'};
     if(response.status===401||response.status===403)
-      return json({error:'Backend authorization unavailable'},503);
+      return {ok:false,code:'auth',error:'Backend authorization unavailable'};
     if(response.status===503){
       const detail=await readJson(response).catch(()=>null);
-      return json({error:detail?.error==='No fresh snapshot'?'Waiting for a fresh BTC snapshot':'Live backend unavailable'},503);
+      return {ok:false,code:'unavailable',error:detail?.error==='No fresh snapshot'?'Waiting for a fresh BTC snapshot':'Live backend unavailable'};
     }
-    if(!response.ok)return json({error:'Live backend unavailable'},503);
-    const model=sanitizeAtlas(await readJson(response),asset);
-    if(model?.ticker&&model.advisor&&['YES','NO','SIT_OUT'].includes(model.advisor.locked_call)){
-      const pending=recordCycle(env?.DB,model).catch(()=>{});
-      if(ctx?.waitUntil)ctx.waitUntil(pending);
-    }
-    return model?json(model,200):json({error:'Waiting for a fresh snapshot'},503);
-  }catch{return json({error:controller.signal.aborted?'Live backend request timed out':'Could not reach live backend'},503);}
-  finally{clearTimeout(deadline);}
+    if(!response.ok)return {ok:false,code:'unavailable',error:'Live backend unavailable'};
+    const model=sanitizeAtlas(await readJson(response),asset,now);
+    return model?{ok:true,model}:{ok:false,code:'stale',error:'Waiting for a fresh snapshot'};
+  }catch{
+    return {ok:false,code:controller.signal.aborted?'timeout':'network',error:controller.signal.aborted?'Live backend request timed out':'Could not reach live backend'};
+  }finally{clearTimeout(deadline);}
+}
+export async function serveAtlasLive(request,url,env,headers,fetcher=(address, init)=>fetch(address,init),ctx=null){
+  const json=(data,status)=>Response.json(data,{status,headers});
+  if(request.method!=='GET')return json({error:'Read-only endpoint'},405);
+  const asset=url.searchParams.get('asset')??'BTC';
+  if(!fields.has(asset))return json({error:'Unsupported market'},400);
+  const snap=await fetchOracleSnapshot(env,asset,fetcher);
+  if(!snap.ok){
+    if(snap.code==='unconfigured')return json({error:snap.error,reason:snap.reason},503);
+    return json({error:snap.error},503);
+  }
+  const model=snap.model;
+  if(model?.ticker&&model.advisor&&['YES','NO','SIT_OUT'].includes(model.advisor.locked_call)){
+    const pending=recordCycle(env?.DB,model).catch(()=>{});
+    if(ctx?.waitUntil)ctx.waitUntil(pending);
+  }
+  return json(model,200);
 }
 
 const short=(v,n=180)=>typeof v==='string'?v.slice(0,n):'';

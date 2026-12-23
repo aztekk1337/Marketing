@@ -144,6 +144,7 @@ test('scheduled keep-alive pings healthz and live recording stays non-blocking',
     await scheduled({},env,ctx);
     await Promise.all(pending);
     assert.ok(calls.some(url=>url==='https://aztekk-atlas-hq-engine.onrender.com/healthz'));
+    assert.ok(calls.some(url=>String(url).includes('/v1/oracle?asset=BTC')));
   }finally{globalThis.fetch=original;}
   await pingAtlasBackend({ATLAS_HQ_BACKEND_ORIGIN:'http://evil.example'},async()=>{throw Error('should not fetch');});
 });

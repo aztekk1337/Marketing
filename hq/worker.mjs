@@ -3,8 +3,9 @@ import { atlasBackground } from './atlas-background.mjs';
 import { atlasHost, serveAtlasLive, serveAtlasFinance, serveAtlasFomo, serveAtlasDiagnostics } from './atlas-live.mjs';
 import { atlasPaths, atlasPages, serveAtlas } from './atlas.mjs';
 import { serveAtlasAtmosphere } from './atlas-atmosphere.mjs';
-import { pingAtlasBackend, resolvePendingCycles, serveAtlasPaperConfig, serveAtlasPaperReset, serveAtlasScoreboard } from './atlas-scoreboard.mjs';
-import { serveFomoPaper, serveFomoPaperConfig, serveFomoPaperReset, stepFomoPaper } from './fomo-paper.mjs';
+import { serveAtlasPaperConfig, serveAtlasPaperReset, serveAtlasScoreboard } from './atlas-scoreboard.mjs';
+import { serveFomoPaper, serveFomoPaperConfig, serveFomoPaperReset } from './fomo-paper.mjs';
+import { runBackgroundPaper } from './atlas-paper-bg.mjs';
 import { timingSafeEqual,createHmac,createHash,randomBytes } from 'node:crypto';
 const uiPaths = new Set(['/admin', '/admin/', '/admin/index.html']);
 const apiPath = '/admin/api/clients';
@@ -153,16 +154,12 @@ export async function handle(request,env,ctx){
   }catch{return json({error:'Dashboard is temporarily unavailable'},503);}
 }
 export async function scheduled(event,env,ctx){
-  const ping=pingAtlasBackend(env);
-  const settle=resolvePendingCycles(env?.DB).catch(()=>0);
-  const fomo=Promise.resolve().then(()=>stepFomoPaper(env?.DB,env)).catch(()=>0);
-  if(ctx?.waitUntil){
-    ctx.waitUntil(ping);
-    ctx.waitUntil(settle);
-    ctx.waitUntil(fomo);
-  }else{
-    await Promise.all([ping,settle,fomo]);
-  }
+  const run=runBackgroundPaper(env).catch(err=>{
+    console.error('atlas-bg-fail',String(err?.message||err).slice(0,160));
+    return {ok:false};
+  });
+  if(ctx?.waitUntil)ctx.waitUntil(run);
+  else await run;
 }
 export default {fetch: (request,env,ctx)=>handle(request,env,ctx), scheduled};
 

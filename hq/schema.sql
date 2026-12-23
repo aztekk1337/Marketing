@@ -64,3 +64,8 @@ CREATE TABLE IF NOT EXISTS fomo_paper_rejections (
   reason TEXT NOT NULL,
   checked_at_ms INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS atlas_background_run (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  last_run_ms INTEGER NOT NULL,
+  summary TEXT NOT NULL
+);
