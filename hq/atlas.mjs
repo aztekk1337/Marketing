@@ -29,6 +29,43 @@ export function chartPivots(samples){
   return {support,resistance};
 }
 
+export function confirmationPassed(confirmed){
+  return confirmed?.eligible===true||confirmed?.confirmed===true||confirmed?.pass===true||confirmed?.status==='eligible';
+}
+export function tradeCallLabel(action,confirmed){
+  if(action==='WAIT')return 'WAIT';
+  if(action==='SIT_OUT')return 'SIT OUT';
+  const side=action==='ENTER_YES'?'YES':action==='ENTER_NO'?'NO':null;
+  if(!side)return 'WAITING';
+  const pass=confirmationPassed(confirmed)&&(!confirmed?.pick||confirmed.pick===side);
+  return (pass?'CONFIRMED ':'CALL ')+side;
+}
+export function maxPlusEvAskCents(pSide){
+  if(!Number.isFinite(pSide)||pSide<=0||pSide>=1)return null;
+  let best=null;
+  for(let a=1;a<=99;a++){
+    const price=a/100;
+    const fee=Math.ceil(0.07*price*(1-price)*100)/100;
+    if(pSide-price-fee>0)best=a;
+  }
+  return best;
+}
+export function clampBankrollUsd(value){
+  const n=Number(value);
+  if(!Number.isFinite(n))return 500;
+  return Math.min(1000000,Math.max(10,n));
+}
+export function suggestedTicketSize(bankroll,kelly,ask){
+  const fraction=Math.min(0.05,Math.max(0,Number(kelly)||0));
+  const stakeUsd=clampBankrollUsd(bankroll)*fraction;
+  const contracts=Number.isFinite(ask)&&ask>0?Math.floor(stakeUsd/ask):0;
+  return {stakeUsd,contracts,fraction};
+}
+export function kalshiMarketUrl(asset){
+  const series={BTC:'kxbtc15m',ETH:'kxeth15m',SOL:'kxsol15m',XRP:'kxxrp15m'}[String(asset||'BTC').toUpperCase()]||'kxbtc15m';
+  return 'https://kalshi.com/markets/'+series;
+}
+
 // Map Oracle/spot/sample ticks onto Lightweight Charts UTC seconds.
 export function chartPoints(samples, timed, spot, windowSeconds, now=Date.now()){
   const series=(samples||[]).filter(p=>Number.isFinite(p.value));
@@ -86,9 +123,9 @@ const html = `<!doctype html>
 <p id="fomoState" class="intro" role="status"></p><div id="fomoRows" class="scan-grid"></div></section>
 <section class="card parity"><h2>Still in the old Atlas</h2><p class="intro">Paper positions, saved history and model research tools have not moved here yet. Their existing data is unchanged.</p>
 <p><a href="https://projecy-atlas-vxdappvgjypyhjhqr8pl4t5.streamlit.app/" target="_blank" rel="noopener noreferrer">Open old Atlas separately ↗</a></p></section>
-<footer>Atlas HQ · Read-only · No trade execution</footer></section>
+<footer>Atlas HQ · Trade signals · Manual execution on Kalshi</footer></section>
 <div id="quickView">
-<div class="page-kicker"><p class="eyebrow">PROJECT ORACLE</p><h1>Atlas</h1><p class="intro">Kalshi 15-minute forecasts · read only</p></div>
+<div class="page-kicker"><p class="eyebrow">PROJECT ORACLE</p><h1>Atlas</h1><p class="intro">Kalshi 15-minute trade calls · manual execution</p></div>
 <aside id="explain" aria-label="Preview disclosure"><strong>Connecting to BTC/USD…</strong></aside>
 <div class="bento">
 <section class="card chart-card bento-chart" id="chartCard" aria-labelledby="chartHeading">
@@ -102,13 +139,25 @@ const html = `<!doctype html>
 <p class="intro tv-credit">Charting by TradingView Lightweight Charts™ · <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">tradingview.com</a></p>
 </section>
 <section id="advisor" class="card advisor bento-advisor" aria-label="Call and Entry Advisor">
-<div class="chart-header"><div><p class="eyebrow">ORACLE · READ ONLY</p><h2>Call &amp; Entry Advisor</h2></div><span id="advisorAction" class="tag advisor-pill">WAITING</span></div>
+<div class="chart-header"><div><p class="eyebrow">LIVE TRADE CALL</p><h2>Call &amp; Entry Advisor</h2></div><span id="advisorAction" class="tag advisor-pill">WAITING</span></div>
 <p id="advisorLocked" class="advisor-locked">LOCKED: —</p>
 <div class="metrics" aria-label="Oracle outputs">
-<article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob" class="num">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p><p id="lastEstimate" class="intro held" hidden></p></article>
-<article><p class="eyebrow">LIVE LEAN · EXPERIMENTAL</p><h3 id="lean">—</h3><p id="radar">No confirmed call</p></article>
+<article><p class="eyebrow">MODEL PROBABILITY</p><h3 id="prob" class="num">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p><p id="lastEstimate" class="intro held" hidden></p></article>
+<article><p class="eyebrow">LIVE BIAS</p><h3 id="lean">—</h3><p id="radar">Watching live bias</p></article>
 <article><p class="eyebrow">NET EV / QUARTER-KELLY</p><p id="edge" class="intro num">EV / Kelly waiting for a live book</p><p id="kelly" class="intro num"></p></article>
 <article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book" class="num">—</p></article>
+</div>
+<div id="tradeTicket" class="trade-ticket" aria-label="Live trade call ticket">
+<div class="ticket-metrics">
+<article><p class="eyebrow">ENTRY ASK</p><strong id="ticketAsk" class="num">—</strong></article>
+<article><p class="eyebrow">MAX +EV ASK</p><strong id="ticketCeiling" class="num">—</strong></article>
+<article><p class="eyebrow">SUGGESTED STAKE</p><strong id="ticketStake" class="num">—</strong></article>
+</div>
+<div class="ticket-actions">
+<label class="bankroll-field">Bankroll ($)<input id="atlasBankroll" type="number" min="10" max="1000000" step="1" inputmode="decimal" value="500"></label>
+<a id="kalshiLink" class="kalshi-open" href="https://kalshi.com/markets/kxbtc15m" target="_blank" rel="noopener noreferrer">Open on Kalshi</a>
+</div>
+<p id="ticketGates" class="intro ticket-gates" hidden></p>
 </div>
 <p id="advisorReasons" class="intro">Waiting for Oracle advisor fields.</p>
 <div id="advisorFlow" class="flow-pills intro">Kalshi flow waiting</div>
@@ -160,7 +209,7 @@ const html = `<!doctype html>
 <h2>Leviathan</h2><p class="intro">Trade flow and pressure · Shadow only. Not part of Oracle’s probability.</p><div class="scan-grid" id="leviathanRows"></div>
 </section><details id="diagnostics" class="card parity" hidden><summary>Oracle research layers</summary><p class="intro">A point-in-time read of the existing Oracle research models. These comparisons don’t change the live probability.</p>
 <div class="modes"><button id="runDiagnostics" type="button">Read current research snapshot</button></div><p id="diagStatus" role="status" class="intro"></p><div id="diagRows" class="scan-grid"></div></details>
-<footer>Atlas HQ · Read-only · No trade execution</footer></div>
+<footer>Atlas HQ · Trade signals · Manual execution on Kalshi</footer></div>
 <details class="appearance"><summary>Atlas appearance</summary><label>Private background <input id="themeFile" type="file" accept="image/png,image/gif,image/webp"></label><p id="themeStatus" class="intro" role="status">PNG, GIF or WebP, up to 750 KB. Saved only in this private dashboard.</p></details>
 </main></body></html>`;
 
@@ -194,7 +243,7 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .scan-strip h2{margin:0;font-size:.82rem;letter-spacing:.08em;color:var(--muted)}
 .scan-strip .scan-status,.scan-strip article>p:not(.scan-prob),.scan-strip button{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .scan-strip article{position:relative}
-.scan-price,.price,.num,#clock,#gap,#prob,#lean,#book,#edge,#kelly,#scoreboardRate,#scoreboardWinRate,#scoreboardResolved,#scoreboardSitOuts,#scoreboardStreak,.advisor-locked{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.scan-price,.price,.num,#clock,#gap,#prob,#lean,#book,#edge,#kelly,#ticketAsk,#ticketCeiling,#ticketStake,#scoreboardRate,#scoreboardWinRate,#scoreboardResolved,#scoreboardSitOuts,#scoreboardStreak,.advisor-locked{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .scan-price{font-weight:700;font-size:1.2rem}
 .scan-prob{color:var(--muted);font-size:.85rem;margin:0}
 .scan-pill{justify-self:start}
@@ -228,7 +277,21 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .advisor-pill[data-action=ENTER_NO],.scan-pill[data-action=ENTER_NO]{color:#3A0B16;background:var(--rose);border-color:#E25574}
 .advisor-pill[data-action=WAIT],.scan-pill[data-action=WAIT]{color:#2A1E08;background:var(--amber);border-color:#D7A44E}
 .advisor-pill[data-action=SIT_OUT],.scan-pill[data-action=SIT_OUT]{color:#10141C;background:var(--slate);border-color:#7E8A9C}
+.advisor-pill[data-tier=confirmed][data-action=ENTER_YES],.scan-pill[data-tier=confirmed][data-action=ENTER_YES]{box-shadow:0 0 16px rgba(61,220,151,.55)}
+.advisor-pill[data-tier=confirmed][data-action=ENTER_NO],.scan-pill[data-tier=confirmed][data-action=ENTER_NO]{box-shadow:0 0 16px rgba(255,107,138,.55)}
 .advisor-flag{color:var(--slate);background:#171C24}
+.trade-ticket{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#0E1218}
+.ticket-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ticket-metrics article{background:#141820;border-radius:12px;padding:10px}
+.ticket-metrics article:last-child{grid-column:1/-1}
+.ticket-metrics strong{display:block;margin-top:6px;font-size:.88rem;white-space:nowrap}
+.ticket-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px}
+.bankroll-field{display:grid;gap:4px;font-size:.72rem;color:var(--muted);flex:1 1 120px}
+.bankroll-field input{min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#0E1218;color:var(--text);font:inherit;max-width:160px}
+.kalshi-open{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid rgba(142,182,255,.35);background:#1C2430;color:#fff;text-decoration:none;font:650 13px system-ui}
+.ticket-gates{margin-top:8px}
+.advisor[data-tier=confirmed][data-action=ENTER_YES]:before,.chart-card[data-tier=confirmed][data-action=ENTER_YES]:before{opacity:.4}
+.advisor[data-tier=confirmed][data-action=ENTER_NO]:before,.chart-card[data-tier=confirmed][data-action=ENTER_NO]:before{opacity:.4}
 .flow-pills{margin-top:8px}
 .score-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .score-grid article{background:#0E1218}
@@ -246,7 +309,7 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .replay-chart .replay-path{fill:none;stroke:#3DDC97;stroke-width:2.4}
 .replay-chart .replay-call{stroke:#8EB6FF;stroke-width:1.5;stroke-dasharray:3 4}
 .replay-chart .replay-label{fill:#93A0B5;font:11px ui-monospace,SFMono-Regular,Menlo,monospace}
-.held,#prob.held,#lean.held,#clock.held,#gap.held,#book.held,#edge.held,#kelly.held,#radar.held,#advisorAction.held,#advisorLocked.held,#advisorReasons.held,#advisorFlow.held,.scan-price.held,.scan-prob.held,.scan-pill.held{color:#C5CEDB}
+.held,#prob.held,#lean.held,#clock.held,#gap.held,#book.held,#edge.held,#kelly.held,#radar.held,#advisorAction.held,#advisorLocked.held,#advisorReasons.held,#advisorFlow.held,#ticketAsk.held,#ticketCeiling.held,#ticketStake.held,#ticketGates.held,.scan-price.held,.scan-prob.held,.scan-pill.held{color:#C5CEDB}
 #advisorHeld,#age.held{color:var(--amber)}#price.held{color:#C5CEDB}
 .warn-badge{color:#2A1E08;background:var(--amber);border-color:#D7A44E}
 .feed [data-tone=good]{color:#06281C;background:var(--emerald);border-color:#2BBF86}
@@ -267,7 +330,7 @@ footer{font-size:.75rem;padding:12px 0 24px}
 .bento-advisor{grid-column:span 4}
 .bento-score,.bento-radar{grid-column:span 6}
 }
-@media(max-width:720px){.metrics,.score-grid{grid-template-columns:1fr}.topbar{border-radius:16px}.card{padding:12px}}
+@media(max-width:720px){.metrics,.score-grid,.ticket-metrics{grid-template-columns:1fr}.ticket-metrics article:last-child{grid-column:auto}.topbar{border-radius:16px}.card{padding:12px}}
 @media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.advisor:before,.chart-card:before{filter:none}}
 `;
 
@@ -277,6 +340,12 @@ ${chartPoints.toString()}
 ${kalshiFee.toString()}
 ${kalshiNetEv.toString()}
 ${cappedQuarterKelly.toString()}
+${confirmationPassed.toString()}
+${tradeCallLabel.toString()}
+${maxPlusEvAskCents.toString()}
+${clampBankrollUsd.toString()}
+${suggestedTicketSize.toString()}
+${kalshiMarketUrl.toString()}
 const by=id=>document.getElementById(id);
 const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2});
 const indexPrecision=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:5});
@@ -348,7 +417,7 @@ function showLastEstimate(){
 }
 function render(s){
   const live=s.mode==='live';
-  by('explain').textContent=live?'Live Oracle · Read-only experimental estimates, not confirmed trade calls.':'Sample playback only. Not connected to live prices or trades.';
+  by('explain').textContent=live?'Live Oracle · Trade call signals (manual execution on Kalshi)':'Sample playback only. Not connected to live prices or trades.';
   by('status').textContent=s.label;
   by('status').dataset.tone=s.scenario==='stale'?'warn':'good';
   paintConn(s.scenario==='stale'?'warn':'good');
@@ -364,10 +433,11 @@ function render(s){
   draw(s);
 }
 let ticks=[], lastMode='';
-let bookTimer,clockTimer,holdTimer=null,lastFreshAt=0,lastBookText='',lastLean='',lastRadar='',lastGap='',lastEdge='',lastKelly='',lastAdvisor=null;
+let bookTimer,clockTimer,holdTimer=null,lastFreshAt=0,lastBookText='',lastLean='',lastRadar='',lastGap='',lastEdge='',lastKelly='',lastAdvisor=null,lastTicketSnap=null;
 const HOLD_MS=20000;
-const heldIds=['price','age','prob','lean','clock','gap','book','edge','kelly','radar','warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers','advisorAction','advisorLocked','advisorReasons','advisorFlow','advisorHeld'];
-const advisorActionLabel={ENTER_YES:'ENTER YES',ENTER_NO:'ENTER NO',WAIT:'WAIT',SIT_OUT:'SIT OUT'};
+const BANKROLL_KEY='atlas_bankroll_usd';
+const heldIds=['price','age','prob','lean','clock','gap','book','edge','kelly','radar','warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers','advisorAction','advisorLocked','advisorReasons','advisorFlow','advisorHeld','ticketAsk','ticketCeiling','ticketStake','ticketGates'];
+const advisorActionLabel={ENTER_YES:'CALL YES',ENTER_NO:'CALL NO',WAIT:'WAIT',SIT_OUT:'SIT OUT'};
 const advisorLockedLabel={YES:'LOCKED: YES',NO:'LOCKED: NO',SIT_OUT:'LOCKED: SIT OUT'};
 const sitOutFlagIds={chop_box:'flagChopBox',flat_open:'flagFlatOpen',thin_session:'flagThinSession',wide_spread:'flagWideSpread',low_volume:'flagLowVolume'};
 const CHIME_KEY='atlas-entry-chime';
@@ -377,10 +447,10 @@ function paintConn(tone){
  const orb=by('connOrb');
  if(orb)orb.dataset.tone=tone==='good'?'good':'warn';
 }
-function paintGlow(action){
+function paintGlow(action,tier){
  const next=action||'';
- if(by('advisor'))by('advisor').dataset.action=next;
- if(by('chartCard'))by('chartCard').dataset.action=next;
+ if(by('advisor')){by('advisor').dataset.action=next;by('advisor').dataset.tier=tier||'';}
+ if(by('chartCard')){by('chartCard').dataset.action=next;by('chartCard').dataset.tier=tier||'';}
 }
 function chimeEnabled(){
  try{return localStorage.getItem(CHIME_KEY)==='on';}catch{return false;}
@@ -539,7 +609,7 @@ function clearContract(){
  for(const id of ['clock','lean','radar','gap','book'])by(id).textContent='—';
  by('edge').textContent='EV / Kelly waiting for a live book';by('kelly').textContent='';
  lastBookText=lastLean=lastRadar=lastGap=lastEdge=lastKelly='';
- lastAdvisor=null;paintAdvisor(null,false);
+ lastAdvisor=null;lastTicketSnap=null;paintAdvisor(null,false);
 }
 function bookLine(b){
  const cents=v=>Number.isFinite(v)?(100*v).toFixed(1)+'¢':'—';
@@ -578,7 +648,7 @@ function paintEdge(s,heldOn){
 function paintRadar(s,heldOn){
  const pre=s?.pre_reversal, bocpd=s?.bocpd, early=!!(s?.early_warning||pre?.early_warning);
  const idle=!pre&&!bocpd&&!early&&s?.jump_share==null&&s?.lead_lag==null&&!s?.confirmed;
- by('earlyWarn').hidden=!early;
+ if(by('earlyWarn'))by('earlyWarn').hidden=!early;
  by('earlyBadge').textContent=early?'EARLY WARNING':idle?'IDLE':'WATCH';
  by('earlyBadge').dataset.tone=early?'warn':idle?'':'good';
  if(idle){
@@ -612,7 +682,7 @@ function paintRadar(s,heldOn){
    gates?.reversal_aware===true?'Reversal-aware gate':null,
    heldOn?'Last known · delayed':null
   ].filter(Boolean).join(' · ');
-  by('radarState').textContent=early?'Early-warning conditions are present. Research only.':(heldOn?'Last known · delayed':'Radar watching · not a confirmed call.');
+  by('radarState').textContent=early?'Early-warning conditions are present. Research only.':(heldOn?'Last known · delayed':'Radar watching · confirmation gates update with the live book.');
  }
  const book=s?.book, cents=v=>Number.isFinite(v)?(100*v).toFixed(1)+'¢':'—';
  if(book&&(Number.isFinite(book.yes_bid)||Number.isFinite(book.yes_ask))){
@@ -630,23 +700,86 @@ function centsLabel(v,signed){
  const n=v.toFixed(1)+'¢';
  return signed?(v>0?'+':'')+n:n;
 }
-function paintAdvisor(advisor,heldOn){
+function readBankroll(){
+ const input=by('atlasBankroll');
+ let stored=500;
+ try{const raw=localStorage.getItem(BANKROLL_KEY);if(raw!=null&&raw!=='')stored=Number(raw);}catch{}
+ if(input&&input.value!==''&&document.activeElement===input)return clampBankrollUsd(input.value);
+ return clampBankrollUsd(input&&input.value!==''?input.value:stored);
+}
+function persistBankroll(value){
+ const next=clampBankrollUsd(value);
+ try{localStorage.setItem(BANKROLL_KEY,String(next));}catch{}
+ const input=by('atlasBankroll');
+ if(input&&document.activeElement!==input)input.value=String(Math.round(next)===next?next:next);
+ return next;
+}
+function calledSide(action){
+ return action==='ENTER_YES'?'YES':action==='ENTER_NO'?'NO':null;
+}
+function sideKelly(s,side,yes){
+ const backend=side==='YES'?s?.kelly?.yes:s?.kelly?.no;
+ if(Number.isFinite(backend))return Math.min(0.05,Math.max(0,backend>1?backend/100:backend));
+ const p=side==='YES'?yes:Number.isFinite(yes)?1-yes:null;
+ const ask=side==='YES'?s?.book?.yes_ask:s?.book?.no_ask;
+ const sized=cappedQuarterKelly(p,ask);
+ return Number.isFinite(sized)?sized:0;
+}
+function paintTicket(s,heldOn){
+ if(!heldOn&&s)lastTicketSnap=s;
+ const snap=s||(heldOn?lastTicketSnap:null);
+ const action=snap?.advisor?.action;
+ const side=calledSide(action);
+ const entering=side==='YES'||side==='NO';
+ const ask=entering?(side==='YES'?snap?.book?.yes_ask:snap?.book?.no_ask):null;
+ const yes=Number.isFinite(snap?.yes)?(snap.yes>1?snap.yes/100:snap.yes):(lastEstimate&&lastEstimate.ticker===ticker?lastEstimate.yes/100:null);
+ const pSide=side==='YES'?yes:side==='NO'&&Number.isFinite(yes)?1-yes:null;
+ const ceiling=entering?maxPlusEvAskCents(pSide):null;
+ const bankroll=readBankroll();
+ const kelly=entering?sideKelly(snap,side,yes):null;
+ const size=entering&&Number.isFinite(ask)&&ask>0&&Number.isFinite(kelly)?suggestedTicketSize(bankroll,kelly,ask):null;
+ if(by('ticketAsk'))by('ticketAsk').textContent=entering&&Number.isFinite(ask)?(100*ask).toFixed(1)+'¢':'—';
+ if(by('ticketCeiling'))by('ticketCeiling').textContent=entering&&Number.isInteger(ceiling)?('Max ask '+ceiling+'¢'):'—';
+ if(by('ticketStake'))by('ticketStake').textContent=size?(dollars.format(size.stakeUsd)+' · '+size.contracts+' contracts'):'—';
+ const asset=String(snap?.asset||(by('pair')&&by('pair').textContent)||'BTC').split(' ')[0];
+ const link=by('kalshiLink');
+ if(link){link.href=kalshiMarketUrl(asset);link.target='_blank';link.rel='noopener noreferrer';}
+ const gates=by('ticketGates');
+ if(gates){
+  const confirmed=snap?.confirmed;
+  const pass=entering&&confirmationPassed(confirmed)&&(!confirmed?.pick||confirmed.pick===side);
+  if(entering&&!pass){
+   gates.hidden=false;
+   gates.textContent='Gates pending · '+(confirmed?.reason||'confirmation');
+  }else{
+   gates.hidden=true;
+   gates.textContent='';
+  }
+ }
+ for(const id of ['ticketAsk','ticketCeiling','ticketStake','ticketGates'])if(by(id))by(id).classList.toggle('held',!!heldOn&&!!snap);
+}
+function paintAdvisor(advisor,heldOn,snap){
  if(!heldOn)lastAdvisor=advisor||null;
  else if(advisor)lastAdvisor=advisor;
  const shown=advisor||(heldOn?lastAdvisor:null);
+ const live=snap||(heldOn?lastTicketSnap:null);
  const action=by('advisorAction'), locked=by('advisorLocked'), reasons=by('advisorReasons'), flow=by('advisorFlow');
  if(!shown){
-  action.textContent='WAITING';action.dataset.action='';
+  action.textContent='WAITING';action.dataset.action='';action.dataset.tier='';
   locked.textContent='LOCKED: —';
   reasons.textContent='Waiting for Oracle advisor fields.';
   flow.textContent='Kalshi flow waiting';
   paintGlow('');
   for(const id of Object.values(sitOutFlagIds))by(id).hidden=true;
   by('advisorHeld').hidden=true;
+  paintTicket(null,false);
  }else{
-  action.textContent=advisorActionLabel[shown.action]||'WAITING';
+  const label=tradeCallLabel(shown.action,live?.confirmed);
+  const tier=label.indexOf('CONFIRMED ')===0?'confirmed':(shown.action==='ENTER_YES'||shown.action==='ENTER_NO')?'call':'';
+  action.textContent=label;
   action.dataset.action=shown.action||'';
-  paintGlow(shown.action||'');
+  action.dataset.tier=tier;
+  paintGlow(shown.action||'',tier);
   locked.textContent=advisorLockedLabel[shown.locked_call]||'LOCKED: —';
   reasons.textContent=(shown.reasons||[]).join(' · ')||'No advisor reasons yet';
   const mf=shown.market_flow||{};
@@ -657,6 +790,7 @@ function paintAdvisor(advisor,heldOn){
   for(const [key,id] of Object.entries(sitOutFlagIds))by(id).hidden=flags[key]!==true;
   by('advisorHeld').hidden=!heldOn;
   if(!heldOn)maybeChime(by('pair').textContent.split(' ')[0]||'BTC',ticker,shown.action);
+  paintTicket({...(live||{}),advisor:shown,yes:live?.yes??(lastEstimate?lastEstimate.yes/100:null)},heldOn);
  }
  for(const id of ['advisorAction','advisorLocked','advisorReasons','advisorFlow','advisorHeld'])by(id).classList.toggle('held',!!heldOn&&!!shown);
 }
@@ -683,7 +817,8 @@ function contract(s,elapsed){
  }
  paintEdge({...s,yes:Number.isFinite(s.yes)?s.yes:(lastEstimate?lastEstimate.yes/100:null)},false);
  paintRadar(s,false);
- paintAdvisor(s.advisor,false);
+ lastTicketSnap=s;
+ paintAdvisor(s.advisor,false,s);
 }
 let full=false, stamp=0, held=false, ticker='', closeAt=0;
 const flowTimers=new Set();
@@ -745,7 +880,7 @@ function holdReading(reason){
  if(lastBookText)by('book').textContent=lastBookText;
  if(lastGap)by('gap').textContent=lastGap;
  if(lastEdge){by('edge').textContent=lastEdge;by('kelly').textContent=lastKelly;}
- if(lastAdvisor)paintAdvisor(lastAdvisor,true);
+ if(lastAdvisor)paintAdvisor(lastAdvisor,true,lastTicketSnap);
  else paintAdvisor(null,true);
  showLastEstimate();
  if(stamp)by('chart').setAttribute('aria-label','Delayed chart · last known '+by('price').textContent);
@@ -781,8 +916,8 @@ function clearReading(reason){
  by('status').dataset.tone='warn';
  paintConn('warn');
  paintGlow('');
- paintRadar(null,false);by('earlyWarn').hidden=true;
- lastAdvisor=null;paintAdvisor(null,false);
+ paintRadar(null,false);if(by('earlyWarn'))by('earlyWarn').hidden=true;
+ lastAdvisor=null;lastTicketSnap=null;paintAdvisor(null,false);
 }
 async function refresh(){
   activeRequest?.abort();activeRequest=null;clearTimeout(timer);
@@ -854,7 +989,7 @@ async function refresh(){
       const shownYes=heldEstimate?lastEstimate.yes:yes;
       render({...sample,yes:shownYes,value:valid?sample.value:null,scenario:valid?'live':'stale',
         label:valid?'LIVE · '+(sample.transport==='rest'?'REST':'SOCKET'):'WAITING',
-        source:sample.ticker,reason:heldEstimate?'Last known · delayed':valid?(yes===null?(sample.warmup!=null?'Warming up · '+sample.warmup+' / 30 ticks':'Waiting for verified forecast inputs.'):'Experimental forecast · Not a confirmed call.'):'Waiting for a fresh official index.'});
+        source:sample.ticker,reason:heldEstimate?'Last known · delayed':valid?(yes===null?(sample.warmup!=null?'Warming up · '+sample.warmup+' / 30 ticks':'Waiting for verified forecast inputs.'):'Live trade call · Manual execution on Kalshi.'):'Waiting for a fresh official index.'});
       if(heldEstimate){by('prob').classList.toggle('held',true);by('lean').classList.toggle('held',true);}
       if(valid)contract({...sample,yes:sample.yes??(lastEstimate?lastEstimate.yes/100:null),lean:sample.lean||lastLean||null},performance.now()-started);
       else holdReading('Waiting for a fresh official index.');
@@ -878,8 +1013,10 @@ function paintScanAdvisor(c,data,heldOn){
  const action=data?.advisor?.action||c.action;
  if(action){
   c.action=action;
-  c.pill.textContent=advisorActionLabel[action]||'WAITING';
+  c.pill.textContent=tradeCallLabel(action,data?.confirmed||c.confirmed);
   c.pill.dataset.action=action;
+  c.pill.dataset.tier=c.pill.textContent.indexOf('CONFIRMED ')===0?'confirmed':'';
+  if(data?.confirmed)c.confirmed=data.confirmed;
  }
  c.prob.classList.toggle('held',!!heldOn);
  c.pill.classList.toggle('held',!!heldOn);
@@ -902,7 +1039,7 @@ function setupScanner(){
     card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
     card.dataset.asset=asset;
     card.append(title,price,status,time,button,prob,pill);by('scanner').append(card);
-    scanCards[asset]={asset,price,status,time,prob,pill,stamp:0,expiry:null,contract:'',controller:null,timer:null,yes:null,action:''};
+    scanCards[asset]={asset,price,status,time,prob,pill,stamp:0,expiry:null,contract:'',controller:null,timer:null,yes:null,action:'',confirmed:null};
   }
 }
 function stopScanner(){
@@ -1054,7 +1191,7 @@ async function runDiagnostics(){
    factors.append(details);cards.unshift(factors);
   }
   by('diagRows').replaceChildren(overview,models,quality,...cards);
-  by('diagStatus').textContent='Research snapshot · '+new Date(d.source_ms).toLocaleTimeString()+' · Not a live or confirmed call';
+  by('diagStatus').textContent='Research snapshot · '+new Date(d.source_ms).toLocaleTimeString()+' · Research only';
  }catch{if(diagCtl===ctl)by('diagStatus').textContent='No fresh official forecast is available yet. Try again when the live estimate returns.';}
  finally{clearTimeout(deadline);}
 }
@@ -1080,6 +1217,14 @@ if(by('chimeToggle'))by('chimeToggle').onclick=()=>{
 };
 syncChimeButton();
 syncAssetPills();
+if(by('atlasBankroll')){
+ let stored=500;
+ try{const raw=localStorage.getItem(BANKROLL_KEY);if(raw!=null&&raw!=='')stored=clampBankrollUsd(raw);}catch{}
+ by('atlasBankroll').value=String(stored);
+ const onBankroll=()=>{persistBankroll(by('atlasBankroll').value);paintTicket(lastTicketSnap,false);};
+ by('atlasBankroll').addEventListener('input',onBankroll);
+ by('atlasBankroll').addEventListener('change',()=>{const next=persistBankroll(by('atlasBankroll').value);by('atlasBankroll').value=String(next);paintTicket(lastTicketSnap,false);});
+}
 if(by('replayClose'))by('replayClose').onclick=()=>{by('replayDrawer').hidden=true;};
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stopScanner();if(full){stopFinance();stopFomo();}else refresh();}

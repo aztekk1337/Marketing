@@ -6,7 +6,7 @@ import {atlasBackground} from './atlas-background.mjs';
 import { handle } from './worker.mjs';
 import { JSDOM } from 'jsdom';
 import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan,sanitizeDiagnostics,sanitizeAdvisor,kalshiFee,kalshiNetEv,cappedQuarterKelly } from './atlas-live.mjs';
-import { serveAtlas } from './atlas.mjs';
+import { serveAtlas, confirmationPassed, tradeCallLabel, maxPlusEvAskCents, clampBankrollUsd, suggestedTicketSize, kalshiMarketUrl } from './atlas.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -359,7 +359,7 @@ test('sanitizeAtlas passes PR #82 radar fields and stays backward compatible',()
   pre_reversal:{score:.71,signed:-.4,target_side:'NO',early_warning:true,components:3,bocpd:.66,jump:.22,secret:'drop'},
   bocpd:{score:.66,changepoint_probability:.7,run_length_collapse:.4,map_run_length:3,extra:'drop'},
   early_warning:true,jump_share:.22,lead_lag:1.25,
-  confirmed:{meta_label:.74,conformal_nonconformity:.21,reversal_aware:true,note:'drop'},
+  confirmed:{meta_label:.74,conformal_nonconformity:.21,reversal_aware:true,status:'eligible',pick:'YES',reason:'Eligible',note:'drop'},
   ev:{yes:.08,no:-.04},kelly:{yes:.03,no:0},
   accidental_secret:'not forwarded'},'BTC',now);
  assert.equal(rich.pre_reversal.score,.71);
@@ -369,6 +369,10 @@ test('sanitizeAtlas passes PR #82 radar fields and stays backward compatible',()
  assert.equal(rich.jump_share,.22);
  assert.equal(rich.lead_lag,1.25);
  assert.equal(rich.confirmed.meta_label,.74);
+ assert.equal(rich.confirmed.status,'eligible');
+ assert.equal(rich.confirmed.eligible,true);
+ assert.equal(rich.confirmed.pick,'YES');
+ assert.equal(rich.confirmed.reason,'Eligible');
  assert.equal(rich.ev.yes,.08);
  assert.equal(rich.kelly.yes,.03);
  assert.ok(!JSON.stringify(rich).includes('not forwarded'));
@@ -459,6 +463,50 @@ test('Kalshi fee, net EV and capped quarter-Kelly match the live contract math',
  assert.equal(kalshiNetEv(.62,null),null);
 });
 
+test('sanitizeAtlas maps backend confirmed_call status eligible onto confirmation flags',()=>{
+ const now=Date.now();
+ const snap={schema:1,mode:'live',asset:'BTC',transport:'websocket',observed_at_ms:now-200,
+  market:{asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:'45000',open:new Date(now-300000).toISOString(),close:new Date(now+600000).toISOString()},
+  experimental:{yes:.72,lean:'YES'},
+  index:{status:'fresh',source_ms:now-400,value:45030,series:[{time_ms:now-400,value:45030}]},
+  confirmed_call:{status:'eligible',reason:'Eligible',meta_label:.74,conformal_nonconformity:.21,reversal_aware:true,pick:'YES',secret:'drop'},
+  book:{time:now-200,yes_bid:.52,yes_ask:.54,no_bid:.46,no_ask:.48}};
+ const live=sanitizeAtlas(snap,'BTC',now);
+ assert.equal(live.confirmed.status,'eligible');
+ assert.equal(live.confirmed.eligible,true);
+ assert.equal(confirmationPassed(live.confirmed),true);
+ assert.equal(tradeCallLabel('ENTER_YES',live.confirmed),'CONFIRMED YES');
+ const abstain=sanitizeAtlas({...snap,confirmed_call:{status:'abstain',reason:'Building 10s confirmation',meta_label:.5,conformal_nonconformity:.3,reversal_aware:false}},'BTC',now);
+ assert.equal(abstain.confirmed.eligible,false);
+ assert.equal(tradeCallLabel('ENTER_YES',abstain.confirmed),'CALL YES');
+ assert.ok(!JSON.stringify(live).includes('drop'));
+});
+
+test('Max +EV Ask, bankroll clamp and Quarter-Kelly ticket sizing',()=>{
+ const ceiling=maxPlusEvAskCents(.72);
+ assert.equal(Number.isInteger(ceiling),true);
+ assert.ok(ceiling>=1&&ceiling<=99);
+ const feeAt=a=>Math.ceil(0.07*(a/100)*(1-a/100)*100)/100;
+ assert.ok(.72-ceiling/100-feeAt(ceiling)>0);
+ if(ceiling<99)assert.ok(!(.72-(ceiling+1)/100-feeAt(ceiling+1)>0));
+ assert.equal(maxPlusEvAskCents(.02),null);
+ assert.equal(clampBankrollUsd(500),500);
+ assert.equal(clampBankrollUsd(1),10);
+ assert.equal(clampBankrollUsd(2_000_000),1000000);
+ assert.equal(clampBankrollUsd('nope'),500);
+ const sized=suggestedTicketSize(500,.025,.54);
+ assert.equal(Number(sized.stakeUsd.toFixed(2)),12.5);
+ assert.equal(sized.contracts,23);
+ assert.equal(suggestedTicketSize(500,.20,.54).fraction,0.05);
+ assert.equal(kalshiMarketUrl('BTC'),'https://kalshi.com/markets/kxbtc15m');
+ assert.equal(kalshiMarketUrl('ETH'),'https://kalshi.com/markets/kxeth15m');
+ assert.equal(kalshiMarketUrl('SOL'),'https://kalshi.com/markets/kxsol15m');
+ assert.equal(kalshiMarketUrl('XRP'),'https://kalshi.com/markets/kxxrp15m');
+ assert.equal(tradeCallLabel('WAIT'),'WAIT');
+ assert.equal(tradeCallLabel('SIT_OUT'),'SIT OUT');
+ assert.equal(tradeCallLabel('ENTER_NO',{pass:true,pick:'NO'}),'CONFIRMED NO');
+});
+
 function liveTick(extra={}){
  const now=Date.now();
  return {mode:'live',status:'fresh',asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:47555.94,value:47416.14,
@@ -495,6 +543,7 @@ async function atlasDom(fetchLive,fetchScoreboard){
   for(const id of timeouts)clearTimeout(id);
   window.close();
  };
+
  const change=()=>window.document.getElementById('scenario').dispatchEvent(new window.Event('change'));
  return {window,dom,stop,change,get:id=>window.document.getElementById(id)};
 }
@@ -619,7 +668,7 @@ test('jsdom radar panel shows warning, BOCPD and drivers, otherwise idle',async(
  }finally{stop();}
 });
 
-test('jsdom advisor panel renders ENTER YES and SIT OUT with Kalshi flow',async()=>{
+test('jsdom advisor panel renders CALL YES and SIT OUT with Kalshi flow',async()=>{
  let mode='enter';
  const enter=advisorFixture();
  const sit=advisorFixture({
@@ -628,15 +677,25 @@ test('jsdom advisor panel renders ENTER YES and SIT OUT with Kalshi flow',async(
   sit_out_flags:{chop_box:false,flat_open:true,thin_session:false,wide_spread:true,low_volume:false},
   market_flow:{yes_open_mid:.5,yes_drift_cents:-2.1,smart_money:null,spread_cents:9,volume:120}
  });
- const {get,stop,change}=await atlasDom(async()=>Response.json(liveTick({advisor:mode==='enter'?enter:sit})));
+ const {get,stop,change}=await atlasDom(async()=>Response.json(liveTick({advisor:mode==='enter'?enter:sit,yes:.72,lean:'YES',
+  book:{ttl:2500,yes_bid:.52,yes_ask:.54,no_bid:.46,no_ask:.48,volume:1200},
+  confirmed:{status:'abstain',eligible:false,reason:'Building 10s confirmation'},
+  kelly:{yes:.025,no:0}})));
  try{
-  await waitForText(get,'advisorAction','ENTER YES');
+  await waitForText(get,'advisorAction','CALL YES');
   assert.equal(get('advisorLocked').textContent,'LOCKED: YES');
   assert.match(get('advisorReasons').textContent,/Smart-money YES drift \(\+4\.5¢\)/);
   assert.match(get('advisorFlow').textContent,/YES drift \+4\.5¢/);
   assert.match(get('advisorFlow').textContent,/Spread 3\.0¢/);
   assert.match(get('advisorFlow').textContent,/Vol 120/);
   assert.equal(get('advisorAction').dataset.action,'ENTER_YES');
+  assert.equal(get('ticketAsk').textContent,'54.0¢');
+  assert.match(get('ticketCeiling').textContent,/Max ask \d+¢/);
+  assert.match(get('ticketStake').textContent,/\$12\.50 · 23 contracts/);
+  assert.equal(get('kalshiLink').getAttribute('href'),'https://kalshi.com/markets/kxbtc15m');
+  assert.equal(get('kalshiLink').getAttribute('target'),'_blank');
+  assert.equal(get('kalshiLink').getAttribute('rel'),'noopener noreferrer');
+  assert.match(get('ticketGates').textContent,/Gates pending/);
   mode='sit';
   change();
   await waitForText(get,'advisorAction','SIT OUT');
@@ -648,7 +707,80 @@ test('jsdom advisor panel renders ENTER YES and SIT OUT with Kalshi flow',async(
   assert.equal(get('flagFlatOpen').hidden,false);
   assert.equal(get('flagWideSpread').hidden,false);
   assert.equal(get('flagChopBox').hidden,true);
+  assert.equal(get('ticketAsk').textContent,'—');
+  assert.equal(get('ticketCeiling').textContent,'—');
+  assert.equal(get('ticketStake').textContent,'—');
  }finally{stop();}
+});
+
+test('jsdom trade ticket renders CONFIRMED YES, WAIT, and per-asset Kalshi links',async()=>{
+ let mode='confirmed';
+ const confirmed=advisorFixture();
+ const wait=advisorFixture({action:'WAIT',reasons:['Spread still wide']});
+ const {window,get,stop,change}=await atlasDom(async path=>{
+  const asset=String(path).split('asset=')[1]||'BTC';
+  return Response.json(liveTick({
+   asset,ticker:'KX'+asset+'15M-FIXTURE',yes:.72,lean:'YES',
+   book:{ttl:2500,yes_bid:.52,yes_ask:.54,no_bid:.46,no_ask:.48,volume:1200},
+   advisor:mode==='wait'?wait:confirmed,
+   confirmed:mode==='confirmed'?{status:'eligible',eligible:true,pick:'YES',reason:'Eligible'}:{status:'abstain',eligible:false,reason:'Spread too wide'},
+   kelly:{yes:.025,no:0}
+  }));
+ });
+ try{
+  await waitForText(get,'advisorAction','CONFIRMED YES');
+  assert.equal(get('advisorAction').dataset.tier,'confirmed');
+  assert.equal(get('ticketAsk').textContent,'54.0¢');
+  assert.match(get('ticketStake').textContent,/\$12\.50 · 23 contracts/);
+  assert.equal(get('ticketGates').hidden,true);
+  get('atlasBankroll').value='250';
+  get('atlasBankroll').dispatchEvent(new window.Event('input'));
+  assert.match(get('ticketStake').textContent,/\$6\.25 · 11 contracts/);
+  mode='wait';
+  change();
+  await waitForText(get,'advisorAction','WAIT');
+  assert.equal(get('ticketAsk').textContent,'—');
+  get('scenario').value='eth';
+  change();
+  const waitLink=Date.now()+2000;
+  while(Date.now()<waitLink&&get('kalshiLink').getAttribute('href')!=='https://kalshi.com/markets/kxeth15m')
+   await new Promise(r=>setTimeout(r,20));
+  assert.equal(get('kalshiLink').getAttribute('href'),'https://kalshi.com/markets/kxeth15m');
+  get('scenario').value='sol';
+  change();
+  const waitSol=Date.now()+2000;
+  while(Date.now()<waitSol&&get('kalshiLink').getAttribute('href')!=='https://kalshi.com/markets/kxsol15m')
+   await new Promise(r=>setTimeout(r,20));
+  assert.equal(get('kalshiLink').getAttribute('href'),'https://kalshi.com/markets/kxsol15m');
+  get('scenario').value='xrp';
+  change();
+  const waitXrp=Date.now()+2000;
+  while(Date.now()<waitXrp&&get('kalshiLink').getAttribute('href')!=='https://kalshi.com/markets/kxxrp15m')
+   await new Promise(r=>setTimeout(r,20));
+  assert.equal(get('kalshiLink').getAttribute('href'),'https://kalshi.com/markets/kxxrp15m');
+  await new Promise(r=>setTimeout(r,40));
+ }finally{stop();}
+});
+
+test('live Oracle UI copy has no experimental estimate framing',async()=>{
+ const html=await (await req('/admin/atlas/')).text();
+ const js=await (await req('/admin/atlas/atlas.js')).text();
+ for(const blob of [html,js]){
+  assert.doesNotMatch(blob,/Experimental estimate/i);
+  assert.doesNotMatch(blob,/Not a confirmed call/i);
+  assert.doesNotMatch(blob,/Live lean · Experimental/i);
+  assert.doesNotMatch(blob,/experimental estimates/i);
+  assert.doesNotMatch(blob,/Kalshi 15-minute forecasts · read only/);
+ }
+ assert.match(html,/Kalshi 15-minute trade calls · manual execution/);
+ assert.match(html,/MODEL PROBABILITY/);
+ assert.match(html,/LIVE BIAS/);
+ assert.match(html,/Atlas HQ · Trade signals · Manual execution on Kalshi/);
+ assert.match(html,/id="tradeTicket"/);
+ assert.match(html,/id="atlasBankroll"/);
+ assert.match(html,/id="kalshiLink"/);
+ assert.doesNotMatch(html,/\sstyle="/);
+ assert.doesNotMatch(html,/<script(?![^>]*src=)/);
 });
 
 test('jsdom waiting and 503 polls hold advisor text without flashing to em dash',async()=>{

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chartPivots,chartPoints,serveAtlas} from './atlas.mjs';
+import {chartPivots,chartPoints,serveAtlas,maxPlusEvAskCents,kalshiMarketUrl,tradeCallLabel} from './atlas.mjs';
 
 const chart=(...prices)=>prices.map((value,i)=>({value,time_ms:5000*i}));
 test('nearest confirmed high and low bracket the last sample',()=>{
@@ -39,12 +39,32 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(await serve(''),/id="latestReplay"/);
   assert.match(await serve(''),/Live Verified Scoreboard/);
   assert.match(await serve(''),/id="earlyWarn"/);
+  assert.match(await serve(''),/id="tradeTicket"/);
+  assert.match(await serve(''),/id="ticketAsk"/);
+  assert.match(await serve(''),/id="atlasBankroll"/);
+  assert.match(await serve(''),/id="kalshiLink"/);
+  assert.match(await serve(''),/MODEL PROBABILITY/);
+  assert.match(await serve(''),/LIVE BIAS/);
+  assert.doesNotMatch(await serve(''),/Experimental estimate|Not a confirmed call|Live lean · Experimental/);
   assert.match(js,/advisorAction/);
   assert.match(js,/function paintAdvisor/);
+  assert.match(js,/function paintTicket/);
   assert.match(js,/function holdReading/);
+  assert.match(js,/atlas_bankroll_usd/);
   assert.match(await serve('atlas.css'),/\.held/);
   assert.match(await serve('atlas.css'),/advisor-pill\[data-action=ENTER_YES\]/);
   assert.match(await serve('atlas.css'),/advisor-pill\[data-action=SIT_OUT\]/);
+  assert.match(await serve('atlas.css'),/data-tier=confirmed/);
+});
+test('trade call helpers keep Kalshi links and confirmation labels asset-safe',()=>{
+  assert.equal(kalshiMarketUrl('BTC'),'https://kalshi.com/markets/kxbtc15m');
+  assert.equal(kalshiMarketUrl('eth'),'https://kalshi.com/markets/kxeth15m');
+  assert.equal(tradeCallLabel('ENTER_YES',{eligible:true}),'CONFIRMED YES');
+  assert.equal(tradeCallLabel('ENTER_YES',{status:'abstain'}),'CALL YES');
+  assert.equal(tradeCallLabel('WAIT'),'WAIT');
+  assert.equal(tradeCallLabel('SIT_OUT'),'SIT OUT');
+  const ceiling=maxPlusEvAskCents(.72);
+  assert.ok(Number.isInteger(ceiling)&&ceiling>50);
 });
 test('Lightweight Charts points keep the latest tick in each second and break gaps over 3s',()=>{
   const now=1_700_000_000_000;
