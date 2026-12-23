@@ -1,4 +1,5 @@
 import lightweightChartsJs from './lightweight-charts-source.mjs';
+import {kalshiFee,kalshiNetEv,cappedQuarterKelly} from './atlas-live.mjs';
 
 const root = '/admin/atlas/';
 export const atlasPaths = new Set(['/admin/atlas', root, root+'index.html', root+'atlas.css', root+'atlas.js', root+'lightweight-charts.js', root+'spot', root+'snapshot']);
@@ -78,7 +79,7 @@ const html = `<!doctype html>
 <label>Chart window<select id="range"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option></select></label>
 </section>
 <section class="card" aria-labelledby="chartHeading">
-<div class="chart-header"><div><p class="eyebrow"><span id="pair">BTC / USD</span></p><h2 id="chartHeading">Kalshi · 15m</h2><strong id="price" class="price">—</strong><div id="age"></div></div><div class="feed"><span id="status" class="tag">LOADING</span><p id="source">Preview data</p></div></div>
+<div class="chart-header"><div><p class="eyebrow"><span id="pair">BTC / USD</span></p><h2 id="chartHeading">Kalshi · 15m</h2><strong id="price" class="price">—</strong><div id="age"></div></div><div class="feed"><span id="status" class="tag">LOADING</span><span id="earlyWarn" class="tag warn-badge" hidden>EARLY WARNING</span><p id="source">Preview data</p></div></div>
 <div id="chart" role="img" aria-label="Sample BTC index chart"></div>
 <div id="legend" class="legend"><span><i></i> Sample index</span><span><i></i> Example target</span></div>
 <div id="levelTools" class="level-tools" hidden><label><input type="checkbox" id="levels" checked> Pivot levels</label><div id="levelLegend"></div><p class="intro">Chart only · Swing highs and lows from observed official index ticks in 5-second buckets. Not forecast inputs.</p></div>
@@ -89,7 +90,17 @@ const html = `<!doctype html>
 <article><p class="eyebrow">EXPERIMENTAL ESTIMATE</p><h3 id="prob">—</h3><div class="meter"><div id="bar" role="presentation"></div></div><p id="reason" role="status"></p><p id="lastEstimate" class="intro held" hidden></p></article>
 <article><p class="eyebrow">LIVE LEAN · EXPERIMENTAL</p><h3 id="lean">—</h3><p id="radar">No confirmed call</p></article>
 <article><p class="eyebrow">CONTRACT CLOSE</p><h3 id="clock">—</h3><p id="gap"></p></article>
-<article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book">—</p></article>
+<article><p class="eyebrow">KALSHI · BID / ASK</p><p id="book">—</p><p id="edge" class="intro">EV / Kelly waiting for a live book</p><p id="kelly" class="intro"></p></article>
+</section>
+<section id="prereversal" class="card radar" aria-label="Pre-reversal Radar">
+<div class="chart-header"><div><p class="eyebrow">PRE-REVERSAL RADAR</p><h2>Early warning</h2></div><span id="earlyBadge" class="tag">IDLE</span></div>
+<p id="radarState" class="intro">Radar idle · waiting for Oracle research fields.</p>
+<div class="scan-grid" id="radarRows">
+<article><p class="eyebrow">WARNING</p><h3 id="warnDir">Idle</h3><p id="warnScore">No warning score yet</p></article>
+<article><p class="eyebrow">BOCPD</p><h3 id="bocpdScore">Idle</h3><p id="bocpdDetail">Regime-shift score idle</p></article>
+<article><p class="eyebrow">DRIVERS</p><p id="radarDrivers">Absorption / exhaustion / CVD idle</p></article>
+</div>
+<p id="radarMeta" class="intro"></p>
 </section>
 <section id="leviathan" class="card parity" hidden aria-label="Leviathan shadow">
 <h2>Leviathan</h2><p class="intro">Trade flow and pressure · Shadow only. Not part of Oracle’s probability.</p><div class="scan-grid" id="leviathanRows"></div>
@@ -101,6 +112,7 @@ const html = `<!doctype html>
 
 const css = `
 .level-tools{margin-top:10px}.level-tools label{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#f8ecf0}.level-tools input{width:18px;height:18px}.level-tools p{margin:6px 0}.level-tools #levelLegend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.9rem}.level-support{color:#9bcbff}.level-resistance{color:#ffd898}.tv-credit{margin-top:8px}
+.held,#prob.held,#lean.held,#clock.held,#gap.held,#book.held,#edge.held,#kelly.held,#radar.held,.scan-price.held{color:#d0bfbf}#age.held{color:#ffc477}#price.held{color:#d0bfbf}.warn-badge{color:#ffd6a0;background:#38251b;border-color:#634c2b}.radar{margin:12px 0}.radar h3{margin:.4rem 0}.radar .scan-grid article{background:#1a1016}
 [hidden]{display:none!important}.modes,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.modes button{cursor:pointer;color:#e7dce3;background:#1c1118;border:1px solid #492031;padding:12px 18px;font:600 14px system-ui;border-radius:12px}.modes button[aria-pressed=true]{background:#ac2346;border-color:#dc476a;color:white}.tools{justify-content:space-between}.tools a{color:#ffb7c7;font-size:14px}.scan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}.scan-price{font:700 1.25rem ui-monospace,monospace}.scan-grid p{font-size:.81rem}.scan-grid button{min-height:42px;border-radius:10px;border:1px solid #633247;background:#2d1723;color:#ffe5ee;padding:8px 12px;cursor:pointer}.scan-grid button:focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.parity{margin-top:12px}.scan-grid p{overflow-wrap:anywhere}.scan-grid details summary{cursor:pointer}#age{font:13px system-ui;color:#b6c4cd}#age.held{color:#ffc477}#price.held{color:#d0bfbf}
 
 .atlas-atmosphere{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 8% 70%,#240b27 0%,transparent 56%),radial-gradient(ellipse at 90% 0%,#3e0c23 0%,transparent 48%),#09070b;pointer-events:none;overflow:hidden}.atlas-atmosphere img{width:100%;height:100%;object-fit:cover;object-position:37% 48%;opacity:.29;filter:sepia(.28) saturate(.76) contrast(1.15);animation:atlas-drift 19s ease-in-out infinite alternate}.atlas-atmosphere:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0e0711a0,#08070bbb 58%,#101929c9),repeating-linear-gradient(0deg,transparent 0 5px,#4ef0ff10 6px 7px);box-shadow:inset 0 0 180px #040307}main{position:relative;z-index:1}.appearance{margin:18px 0;color:#f1bdcc;font-size:.85rem}.appearance label{display:grid;gap:8px;margin:12px 0}.appearance summary{cursor:pointer}.appearance input{font:inherit;max-width:100%}@keyframes atlas-drift{from{transform:scale(1.01) translate3d(0,0,0)}to{transform:scale(1.08) translate3d(1%,1%,0)}}@media(prefers-reduced-motion:reduce){.atlas-atmosphere img{animation:none}.atlas-atmosphere img[data-animated=true]{visibility:hidden}}
@@ -110,6 +122,9 @@ const css = `
 const js = `
 ${chartPivots.toString()}
 ${chartPoints.toString()}
+${kalshiFee.toString()}
+${kalshiNetEv.toString()}
+${cappedQuarterKelly.toString()}
 const by=id=>document.getElementById(id);
 const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2});
 const indexPrecision=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:5});
@@ -196,24 +211,117 @@ function render(s){
   draw(s);
 }
 let ticks=[], lastMode='';
-let bookTimer,clockTimer;
+let bookTimer,clockTimer,holdTimer=null,lastFreshAt=0,lastBookText='',lastLean='',lastRadar='',lastGap='',lastEdge='',lastKelly='';
+const HOLD_MS=20000;
+const heldIds=['price','age','prob','lean','clock','gap','book','edge','kelly','radar','warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers'];
+function markHeld(on){
+ for(const id of heldIds)by(id).classList.toggle('held',!!on);
+}
 function resetContract(){
  clearTimeout(bookTimer);clearInterval(clockTimer);
+}
+function clearContract(){
+ resetContract();
  for(const id of ['clock','lean','radar','gap','book'])by(id).textContent='—';
+ by('edge').textContent='EV / Kelly waiting for a live book';by('kelly').textContent='';
+ lastBookText=lastLean=lastRadar=lastGap=lastEdge=lastKelly='';
+}
+function bookLine(b){
+ const cents=v=>Number.isFinite(v)?(100*v).toFixed(1)+'¢':'—';
+ if(!b||(!Number.isFinite(b.yes_bid)&&!Number.isFinite(b.yes_ask)&&!Number.isFinite(b.no_bid)&&!Number.isFinite(b.no_ask)))return '';
+ return 'YES '+cents(b.yes_bid)+' / '+cents(b.yes_ask)+' · NO '+cents(b.no_bid)+' / '+cents(b.no_ask)+(b.volume?' · Vol '+b.volume:'');
+}
+function edgeQuote(yes,book,backendEv,backendKelly){
+ if(Number.isFinite(yes)&&yes>1)yes=yes/100;
+ if(!Number.isFinite(yes)||!book)return null;
+ const yesAsk=book.yes_ask, noAsk=book.no_ask;
+ const yesEv=Number.isFinite(backendEv?.yes)?backendEv.yes:kalshiNetEv(yes,yesAsk);
+ const noEv=Number.isFinite(backendEv?.no)?backendEv.no:kalshiNetEv(1-yes,noAsk);
+ const yesKelly=Number.isFinite(backendKelly?.yes)?Math.min(0.05,Math.max(0,backendKelly.yes>1?backendKelly.yes/100:backendKelly.yes)):cappedQuarterKelly(yes,yesAsk);
+ const noKelly=Number.isFinite(backendKelly?.no)?Math.min(0.05,Math.max(0,backendKelly.no>1?backendKelly.no/100:backendKelly.no)):cappedQuarterKelly(1-yes,noAsk);
+ if(yesEv===null&&noEv===null)return null;
+ const pick=(yesEv??-Infinity)>=(noEv??-Infinity)?'YES':'NO';
+ const stake=pick==='YES'?yesKelly:noKelly;
+ const fmt=v=>Number.isFinite(v)?((v>=0?'+':'')+(100*v).toFixed(1)+'¢'):'—';
+ return {text:'YES EV '+fmt(yesEv)+' · NO EV '+fmt(noEv)+' · net of fee',
+  kelly:Number.isFinite(stake)?('Quarter-Kelly '+pick+' '+(100*stake).toFixed(2)+'% · cap 5%'):''};
+}
+function paintEdge(s,heldOn){
+ const yes=Number.isFinite(s?.yes)?s.yes:(lastEstimate&&lastEstimate.ticker===ticker?lastEstimate.yes/100:null);
+ const quote=edgeQuote(yes,s?.book&&Object.keys(s.book).length?s.book:null,s?.ev,s?.kelly);
+ if(quote){
+  lastEdge=quote.text;lastKelly=quote.kelly;
+  by('edge').textContent=quote.text;by('kelly').textContent=quote.kelly;
+ }else if(lastEdge){
+  by('edge').textContent=lastEdge;by('kelly').textContent=lastKelly;
+ }else{
+  by('edge').textContent='EV / Kelly waiting for a live book';by('kelly').textContent='';
+ }
+ by('edge').classList.toggle('held',!!heldOn||!quote&&!!lastEdge);
+ by('kelly').classList.toggle('held',!!heldOn||!quote&&!!lastKelly);
+}
+function paintRadar(s,heldOn){
+ const pre=s?.pre_reversal, bocpd=s?.bocpd, early=!!(s?.early_warning||pre?.early_warning);
+ const idle=!pre&&!bocpd&&!early&&s?.jump_share==null&&s?.lead_lag==null&&!s?.confirmed;
+ by('earlyWarn').hidden=!early;
+ by('earlyBadge').textContent=early?'EARLY WARNING':idle?'IDLE':'WATCH';
+ by('earlyBadge').dataset.tone=early?'warn':idle?'':'good';
+ if(idle){
+  by('radarState').textContent=heldOn?'Last known · delayed':'Radar idle · waiting for Oracle research fields.';
+  if(!heldOn){
+   by('warnDir').textContent='Idle';by('warnScore').textContent='No warning score yet';
+   by('bocpdScore').textContent='Idle';by('bocpdDetail').textContent='Regime-shift score idle';
+   by('radarDrivers').textContent='Absorption / exhaustion / CVD idle';
+   by('radarMeta').textContent='';
+  }
+ }else{
+  const dir=pre?.target_side?('Toward '+pre.target_side):(s?.reversal||'Watching');
+  by('warnDir').textContent=dir;
+  by('warnScore').textContent=Number.isFinite(pre?.score)?('Warning score '+(100*pre.score).toFixed(0)+'%'):'Warning score pending';
+  by('bocpdScore').textContent=Number.isFinite(bocpd?.score)?(100*bocpd.score).toFixed(0)+'%':'Idle';
+  by('bocpdDetail').textContent=Number.isFinite(bocpd?.changepoint_probability)?('Changepoint '+(100*bocpd.changepoint_probability).toFixed(0)+'%'):'Regime-shift score idle';
+  const drivers=[];
+  const flow=s?.leviathan?.sources?.find(r=>r.status==='fresh')||s?.leviathan?.sources?.[0];
+  if(flow?.absorption)drivers.push(flow.absorption);
+  if(flow?.exhaustion)drivers.push(flow.exhaustion);
+  if(flow?.divergence)drivers.push('CVD divergence');
+  if(Number.isFinite(s?.jump_share))drivers.push('Jump share '+(100*s.jump_share).toFixed(0)+'%');
+  if(Number.isFinite(s?.lead_lag))drivers.push('Lead-lag '+s.lead_lag.toFixed(2));
+  by('radarDrivers').textContent=drivers.join(' · ')||'Absorption / exhaustion / CVD idle';
+  const gates=s?.confirmed;
+  by('radarMeta').textContent=[
+   Number.isFinite(gates?.meta_label)?'Meta-label '+(100*gates.meta_label).toFixed(0)+'%':null,
+   Number.isFinite(gates?.conformal_nonconformity)?'Conformal '+gates.conformal_nonconformity.toFixed(2):null,
+   gates?.reversal_aware===true?'Reversal-aware gate':null,
+   heldOn?'Last known · delayed':null
+  ].filter(Boolean).join(' · ');
+  by('radarState').textContent=early?'Early-warning conditions are present. Research only.':(heldOn?'Last known · delayed':'Radar watching · not a confirmed call.');
+ }
+ for(const id of ['warnDir','warnScore','bocpdScore','bocpdDetail','radarDrivers'])by(id).classList.toggle('held',!!heldOn);
 }
 function contract(s,elapsed){
- resetContract();
- const end=performance.now()+s.remaining-elapsed;
+ const end=performance.now()+(Number.isFinite(s.remaining)?s.remaining:0)-elapsed;
  const update=()=>{const t=Math.max(0,Math.ceil((end-performance.now())/1000));by('clock').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
- if(Number.isFinite(end)){update();clockTimer=setInterval(update,500)}
- by('lean').textContent=s.lean||'WAITING';
- by('radar').textContent=s.reversal||'No verified reversal reading';
- by('gap').textContent=dollars.format(Math.abs(s.value-s.target))+(s.value===s.target?' at target':s.value>s.target?' above target':' below target');
- const b=s.book, cents=v=>Number.isFinite(v)?(100*v).toFixed(1)+'¢':'—';
- if(b?.ttl>elapsed){
- by('book').textContent='YES '+cents(b.yes_bid)+' / '+cents(b.yes_ask)+' · NO '+cents(b.no_bid)+' / '+cents(b.no_ask)+(b.volume?' · Vol '+b.volume:'');
- bookTimer=setTimeout(()=>by('book').textContent='—',b.ttl-elapsed);
+ if(Number.isFinite(s.remaining)){clearInterval(clockTimer);update();clockTimer=setInterval(update,500);by('clock').classList.toggle('held',false);}
+ if(s.lean){lastLean=s.lean;by('lean').textContent=s.lean;by('lean').classList.toggle('held',false);}
+ else if(lastLean){by('lean').textContent=lastLean;by('lean').classList.toggle('held',true);}
+ if(s.reversal){lastRadar=s.reversal;by('radar').textContent=s.reversal;}
+ else if(lastRadar)by('radar').textContent=lastRadar;
+ else by('radar').textContent='No verified reversal reading';
+ if(Number.isFinite(s.value)&&Number.isFinite(s.target)){
+  lastGap=dollars.format(Math.abs(s.value-s.target))+(s.value===s.target?' at target':s.value>s.target?' above target':' below target');
+  by('gap').textContent=lastGap;by('gap').classList.toggle('held',false);
+ }else if(lastGap){by('gap').textContent=lastGap;by('gap').classList.toggle('held',true);}
+ const line=bookLine(s.book);
+ if(line){
+  lastBookText=line;by('book').textContent=line;by('book').classList.toggle('held',false);
+  clearTimeout(bookTimer);
+  if(s.book?.ttl>elapsed)bookTimer=setTimeout(()=>{if(lastBookText){by('book').textContent=lastBookText;by('book').classList.toggle('held',true);}},s.book.ttl-elapsed);
+ }else if(lastBookText){
+  by('book').textContent=lastBookText;by('book').classList.toggle('held',true);
  }
+ paintEdge({...s,yes:Number.isFinite(s.yes)?s.yes:(lastEstimate?lastEstimate.yes/100:null)},false);
+ paintRadar(s,false);
 }
 let full=false, stamp=0, held=false, ticker='', closeAt=0;
 const flowTimers=new Set();
@@ -239,7 +347,7 @@ function drawFlow(flow,elapsed){
  }
 }
 function age(){
- by('age').textContent=stamp?(held?'Last known · ':'As of ')+new Date(stamp).toLocaleTimeString()+' · '+Math.max(0,Math.floor((Date.now()-stamp)/1000))+'s ago':'';
+ by('age').textContent=stamp?(held?'Last known · delayed · ':'As of ')+new Date(stamp).toLocaleTimeString()+' · '+Math.max(0,Math.floor((Date.now()-stamp)/1000))+'s ago':'';
 }
 function remember(time,old=false){
  stamp=time;held=old;
@@ -247,18 +355,42 @@ function remember(time,old=false){
  age();
 }
 function pause(reason){
- clearTimeout(expires);resetContract();remember(stamp,true);
- by('status').textContent=stamp?'DELAYED':'WAITING';
- by('status').dataset.tone='warn';by('prob').textContent='—';by('bar').style.width='0%';
- by('reason').textContent=reason;
+ holdReading(reason);
+}
+function holdReading(reason){
+ clearTimeout(expires);
+ if(!ticker||!lastFreshAt||Date.now()-lastFreshAt>HOLD_MS){
+  if(lastFreshAt&&Date.now()-lastFreshAt>HOLD_MS){clearReading(reason||'No fresh data for 20s.');return;}
+  resetContract();remember(stamp,true);
+  by('status').textContent=stamp?'DELAYED':'WAITING';
+  by('status').dataset.tone='warn';
+  if(!lastEstimate){by('prob').textContent='—';by('bar').style.width='0%';}
+  by('reason').textContent=reason;
+  showLastEstimate();
+  return;
+ }
+ remember(stamp,true);markHeld(true);
+ by('status').textContent='DELAYED';
+ by('status').dataset.tone='warn';
+ by('reason').textContent=reason||'Last known · delayed';
+ if(lastEstimate&&lastEstimate.ticker===ticker){
+  by('prob').textContent='YES '+lastEstimate.yes+'% · NO '+(100-lastEstimate.yes).toFixed(1)+'%';
+  by('bar').style.width=lastEstimate.yes+'%';
+ }
+ if(lastLean)by('lean').textContent=lastLean;
+ if(lastBookText)by('book').textContent=lastBookText;
+ if(lastGap)by('gap').textContent=lastGap;
+ if(lastEdge){by('edge').textContent=lastEdge;by('kelly').textContent=lastKelly;}
  showLastEstimate();
  if(stamp)by('chart').setAttribute('aria-label','Delayed chart · last known '+by('price').textContent);
- if(stamp)by('movement').textContent='Last known price · Forecast paused';
+ if(stamp)by('movement').textContent='Last known · delayed';
+ clearTimeout(holdTimer);
+ holdTimer=setTimeout(()=>clearReading('No fresh data for 20s.'),Math.max(0,HOLD_MS-(Date.now()-lastFreshAt)));
 }
 function expireLive(){
  // Keep the current reading on screen while the next poll is already in flight.
  if(activeRequest&&performance.now()<freshUntil+1500){expires=setTimeout(expireLive,50);return;}
- pause('Waiting for another fresh tick.');
+ holdReading('Waiting for another fresh tick.');
 }
 function livePollDelay(){
  if(held&&!stamp)return 4000;
@@ -273,14 +405,15 @@ setInterval(()=>{
 },1000);
 function clearReading(reason){
  lastEstimate=null;showLastEstimate();
- clearFlow();
+ clearFlow();clearTimeout(holdTimer);holdTimer=null;lastFreshAt=0;markHeld(false);
  historyPoints.clear();ticks=[];lastChart=null;by('levelTools').hidden=true;remember(0);ticker='';closeAt=0;
- resetContract();
+ clearContract();
  by('price').textContent=by('prob').textContent='—';
  by('bar').style.width='0%';disposeChart();
  by('movement').textContent=by('source').textContent='';
  by('reason').textContent=reason;by('status').textContent='WAITING';
  by('status').dataset.tone='warn';
+ paintRadar(null,false);by('earlyWarn').hidden=true;
 }
 async function refresh(){
   activeRequest?.abort();activeRequest=null;clearTimeout(timer);
@@ -326,10 +459,10 @@ async function refresh(){
  }
  if(!live){render(sample);return;}
       const valid=sample.status==='fresh'&&sample.valid_for_ms>performance.now()-started;
-      if(ticker&&ticker!==sample.ticker)clearReading('New market');
-      ticker=sample.ticker;
+      if(ticker&&sample.ticker&&ticker!==sample.ticker)clearReading('New market');
+      ticker=sample.ticker||ticker;
       // Display only. Never count retained points toward model warmup.
-      for(const p of sample.series)if(Number.isFinite(p.time_ms))historyPoints.set(p.time_ms,p);
+      for(const p of sample.series||[])if(Number.isFinite(p.time_ms))historyPoints.set(p.time_ms,p);
       const end=Math.max(stamp,...historyPoints.keys());
       for(const t of historyPoints.keys())if(end-t>=90000)historyPoints.delete(t);
       if(historyPoints.size)sample.series=[...historyPoints.values()].sort((a,b)=>a.time_ms-b.time_ms);
@@ -341,15 +474,20 @@ async function refresh(){
           remember(prev.time_ms,true);by('price').textContent=dollars.format(prev.value);
           by('source').textContent=ticker;draw({...sample,label:'Last known'});
         }
-        pause('Waiting for a fresh official index.');return;
+        holdReading('Waiting for a fresh official index.');return;
       }
       remember(sample.source_ms);
+      lastFreshAt=Date.now();clearTimeout(holdTimer);markHeld(false);
       const yes=valid&&sample.yes!==null?Math.round(sample.yes*1000)/10:null;
       if(yes!==null&&closeAt>Date.now())lastEstimate={ticker,time:sample.source_ms,yes};
-      render({...sample,yes,value:valid?sample.value:null,scenario:valid?'live':'stale',
+      const heldEstimate=yes===null&&lastEstimate&&lastEstimate.ticker===ticker;
+      const shownYes=heldEstimate?lastEstimate.yes:yes;
+      render({...sample,yes:shownYes,value:valid?sample.value:null,scenario:valid?'live':'stale',
         label:valid?'LIVE · '+(sample.transport==='rest'?'REST':'SOCKET'):'WAITING',
-        source:sample.ticker,reason:valid?(yes===null?(sample.warmup!=null?'Warming up · '+sample.warmup+' / 30 ticks':'Waiting for verified forecast inputs.'):'Experimental forecast · Not a confirmed call.'):'Waiting for a fresh official index.'});
-      if(valid)contract(sample,performance.now()-started);else resetContract();
+        source:sample.ticker,reason:heldEstimate?'Last known · delayed':valid?(yes===null?(sample.warmup!=null?'Warming up · '+sample.warmup+' / 30 ticks':'Waiting for verified forecast inputs.'):'Experimental forecast · Not a confirmed call.'):'Waiting for a fresh official index.'});
+      if(heldEstimate){by('prob').classList.toggle('held',true);by('lean').classList.toggle('held',true);}
+      if(valid)contract({...sample,yes:sample.yes??(lastEstimate?lastEstimate.yes/100:null),lean:sample.lean||lastLean||null},performance.now()-started);
+      else holdReading('Waiting for a fresh official index.');
       if(valid){
         const left=Math.max(0,sample.valid_for_ms-(performance.now()-started));
         freshUntil=performance.now()+left;
@@ -397,15 +535,18 @@ async function refreshMarket(asset){
   if(!res.ok){const problem=await res.json().catch(()=>null);throw Error(problem?.error==='Backend authorization unavailable'?'Backend connection needs attention':'Waiting for official index');}
   const data=await res.json(),left=data.valid_for_ms-(performance.now()-start);
   if(c.controller!==ctl)return;
-  if(data.ticker&&c.contract&&data.ticker!==c.contract){c.stamp=0;c.price.textContent='—';c.time.textContent='';}
+  if(data.ticker&&c.contract&&data.ticker!==c.contract){
+   c.stamp=0;
+   if(c.price.textContent&&c.price.textContent!=='—'){c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';}
+  }
   c.contract=data.ticker||c.contract;
   if(data.asset!==asset||data.status!=='fresh'||!(left>0)||!Number.isFinite(data.value)||!Number.isFinite(data.source_ms)||data.source_ms<c.stamp)throw Error('Waiting for official index');
-  c.stamp=data.source_ms;c.price.textContent=dollars.format(data.value);
+  c.stamp=data.source_ms;c.price.textContent=dollars.format(data.value);c.price.classList.toggle('held',false);
   c.time.textContent='Index updated '+new Date(c.stamp).toLocaleTimeString();
   c.status.textContent='LIVE · '+(data.transport==='rest'?'official REST':'official live feed');
   clearTimeout(c.expiry);
-  c.expiry=setTimeout(()=>{c.status.textContent='Delayed · last known price';},left);
- }catch(err){if(c.controller===ctl){clearTimeout(c.expiry);c.status.textContent=c.stamp?'Delayed · last known price':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
+  c.expiry=setTimeout(()=>{c.price.classList.toggle('held',true);c.status.textContent='Last known · delayed';},left);
+ }catch(err){if(c.controller===ctl){clearTimeout(c.expiry);const heldPrice=c.price.textContent&&c.price.textContent!=='—';if(heldPrice)c.price.classList.toggle('held',true);c.status.textContent=heldPrice||c.stamp?'Last known · delayed':err?.message==='Backend connection needs attention'?err.message:'Waiting for official index';}}
  finally{
   clearTimeout(deadline);
   if(c.controller===ctl&&full&&!document.hidden&&terminalView==='oracle')c.timer=setTimeout(()=>refreshMarket(asset),1000);

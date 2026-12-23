@@ -32,6 +32,95 @@ export function sanitizeLeviathan(shadow,now){
  return {mode:'shadow',forecast_weight:0,sources};
 }
 function fresh(value){return typeof value==='number'&&Number.isFinite(value);}
+const unit=v=>finite(v)===null||v<0||v>1?null:v;
+const signedUnit=v=>finite(v)===null||v<-1||v>1?null:v;
+export function kalshiFee(price){
+  if(!Number.isFinite(price)||price<=0||price>=1)return null;
+  return Math.ceil(0.07*price*(1-price)*100)/100;
+}
+export function kalshiNetEv(fair,ask){
+  const fee=kalshiFee(ask);
+  if(fee===null||!Number.isFinite(fair)||fair<0||fair>1)return null;
+  return fair-ask-fee;
+}
+export function cappedQuarterKelly(fair,ask){
+  const fee=kalshiFee(ask);
+  if(fee===null||!Number.isFinite(fair)||fair<0||fair>1)return null;
+  const cost=ask+fee;
+  if(!(cost>0&&cost<1))return 0;
+  const edge=fair-cost;
+  if(!(edge>0))return 0;
+  return Math.min(0.05,(edge/(1-cost))/4);
+}
+function firstObject(...values){
+  for(const value of values)if(value&&typeof value==='object'&&!Array.isArray(value))return value;
+  return null;
+}
+function sanitizePreReversal(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const score=unit(raw.score), signed=signedUnit(raw.signed);
+  const target=['YES','NO'].includes(raw.target_side)?raw.target_side:null;
+  const early=raw.early_warning===true;
+  const components=Number.isInteger(raw.components)&&raw.components>=0&&raw.components<=16?raw.components:null;
+  if(score===null&&signed===null&&!early&&target===null)return null;
+  return {score,signed,target_side:target,early_warning:early,components,bocpd:unit(raw.bocpd),jump:unit(raw.jump)};
+}
+function sanitizeBocpd(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const score=unit(raw.score), changepoint=unit(raw.changepoint_probability), collapse=unit(raw.run_length_collapse);
+  if(score===null&&changepoint===null&&collapse===null)return null;
+  return {score,changepoint_probability:changepoint,run_length_collapse:collapse,
+    map_run_length:Number.isInteger(raw.map_run_length)?raw.map_run_length:null,
+    expected_run_length:finite(raw.expected_run_length)};
+}
+function factorNumber(data,experimental,name,keys){
+  const bags=[data?.factors?.measured,experimental?.factors?.measured,data?.reversal?.measured,experimental?.reversal_reading?.measured];
+  for(const bag of bags){
+    if(!bag||typeof bag!=='object')continue;
+    const row=bag[name];
+    const value=finite(row?.value)??finite(row);
+    if(value!==null)return value;
+  }
+  for(const key of keys){
+    const value=finite(data?.[key])??finite(experimental?.[key]);
+    if(value!==null)return value;
+  }
+  return null;
+}
+function sanitizeConfirmed(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const meta=unit(raw.meta_label), conformal=finite(raw.conformal_nonconformity);
+  const aware=raw.reversal_aware===true?true:raw.reversal_aware===false?false:null;
+  if(meta===null&&conformal===null&&aware===null)return null;
+  return {meta_label:meta,conformal_nonconformity:conformal!==null&&conformal>=0&&conformal<=4?conformal:null,reversal_aware:aware};
+}
+function sanitizeEdge(raw,yesKey,noKey){
+  if(finite(raw)!==null)return {net:finite(raw)};
+  if(!raw||typeof raw!=='object')return null;
+  const yes=finite(raw[yesKey]??raw.yes), no=finite(raw[noKey]??raw.no), net=finite(raw.net??raw.edge??raw.stake);
+  const side=['YES','NO'].includes(raw.side)?raw.side:null;
+  if(yes===null&&no===null&&net===null)return null;
+  return {yes,no,net,side};
+}
+function sanitizeKelly(raw){
+  const edge=sanitizeEdge(raw,'yes','no');
+  if(!edge)return null;
+  const cap=v=>v===null?null:Math.min(0.05,Math.max(0,v>1?v/100:v));
+  return {yes:cap(edge.yes),no:cap(edge.no),net:cap(edge.net),side:edge.side};
+}
+function radarSources(data,experimental){
+  const reversal=firstObject(typeof data?.reversal==='object'?data.reversal:null, experimental?.reversal_reading, experimental?.radar);
+  return {
+    pre:sanitizePreReversal(firstObject(data?.pre_reversal,experimental?.pre_reversal,reversal?.pre_reversal)),
+    bocpd:sanitizeBocpd(firstObject(data?.bocpd,experimental?.bocpd,reversal?.bocpd)),
+    early:data?.early_warning===true||experimental?.early_warning===true||reversal?.early_warning===true||reversal?.pre_reversal?.early_warning===true,
+    jump:unit(factorNumber(data,experimental,'Jump detection',['jump_share','jump'])),
+    lead:finite(factorNumber(data,experimental,'Lead-lag',['lead_lag','leadlag'])),
+    confirmed:sanitizeConfirmed(firstObject(data?.confirmed,data?.confirmed_call,experimental?.confirmed,experimental?.gates)),
+    ev:sanitizeEdge(data?.ev??experimental?.ev??data?.edge??(finite(data?.ev_yes)!==null||finite(data?.ev_no)!==null?{yes:data.ev_yes,no:data.ev_no}:null),'yes','no'),
+    kelly:sanitizeKelly(data?.kelly??experimental?.kelly??(finite(data?.kelly_yes)!==null||finite(data?.kelly_no)!==null?{yes:data.kelly_yes,no:data.kelly_no}:null))
+  };
+}
 export function sanitizeAtlas(data,asset,now=Date.now()){
   const {index,experimental,market}=data??{};
   if(data?.schema!==1||data.mode!=='live'||data.asset!==asset||!fresh(data.observed_at_ms)||
@@ -49,23 +138,30 @@ export function sanitizeAtlas(data,asset,now=Date.now()){
   const raw=experimental?.yes;
   const yes=live&&fresh(raw)&&raw>=0&&raw<=1?raw:null;
   const b=data.book,book={};
-  const recent=t=>fresh(t)&&t<=now&&t>=now-3000;
-  if(live&&recent(b?.time)){
-    book.ttl=3000-(now-b.time);
+  const inContract=t=>fresh(t)&&t<=now&&t>=open;
+  const quietBook=live&&b&&typeof b==='object'&&(b.time==null||inContract(b.time));
+  if(quietBook){
     for(const key of ['yes_bid','no_bid','yes_ask','no_ask'])
       if(fresh(b[key])&&b[key]>=0&&b[key]<=1)book[key]=b[key];
-    if(recent(b.volume_time)&&fresh(b.volume)&&b.volume>=0){
-      book.volume=b.volume;book.ttl=Math.min(book.ttl,3000-(now-b.volume_time));
-    }
+    const age=finite(b.book_age_ms);
+    book.book_age_ms=age!==null&&age>=0?age:fresh(b.time)?Math.max(0,now-b.time):null;
+    if(fresh(b.volume)&&b.volume>=0&&inContract(b.volume_time))book.volume=b.volume;
+    // Quiet books can sit unchanged for >3s while the Kalshi socket stays up.
+    book.ttl=fresh(b.time)&&now-b.time<=3000?3000-(now-b.time):20000;
   }
   const lean=yes!==null&&['YES','NO','NEUTRAL','WEAK YES','WEAK NO'].includes(experimental.lean)?experimental.lean:null;
-  const reversal=yes!==null&&data.transport!=='rest'&&typeof experimental.reversal==='string'&&/^[a-zA-Z -]{1,60}$/.test(experimental.reversal)?experimental.reversal:null;
+  const reversalText=typeof experimental?.reversal==='string'?experimental.reversal:typeof data.reversal==='string'?data.reversal:null;
+  const reversal=yes!==null&&data.transport!=='rest'&&typeof reversalText==='string'&&/^[a-zA-Z -]{1,60}$/.test(reversalText)?reversalText:null;
+  const radar=radarSources(data,experimental);
   return {mode:'live',asset,target,series,book,lean,reversal,remaining:close-now,
     warmup:Number.isInteger(experimental?.warmup)?experimental.warmup:null,status:live?'fresh':'waiting',ticker:market.ticker,
     observed_at_ms:data.observed_at_ms,source_ms:live?index.source_ms:null,
     valid_for_ms:live?Math.max(0,Math.min(close-now,3000-(now-index.source_ms))):0,
     value:live?index.value:null,yes,leviathan:sanitizeLeviathan(data.leviathan,now),
-    transport:data.transport==='rest'?'rest':'websocket'};
+    transport:data.transport==='rest'?'rest':'websocket',
+    pre_reversal:radar.pre,bocpd:radar.bocpd,early_warning:radar.early||radar.pre?.early_warning===true,
+    jump_share:radar.jump,lead_lag:radar.lead!==null&&Math.abs(radar.lead)<=30?radar.lead:null,
+    confirmed:radar.confirmed,ev:radar.ev,kelly:radar.kelly};
 }
 async function readJson(response){
   if(!/^application\/json\b/i.test(response.headers.get('Content-Type')??'')||!response.body)return null;

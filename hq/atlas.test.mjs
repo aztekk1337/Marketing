@@ -4,7 +4,9 @@ import {createHmac,createHash} from 'node:crypto';
 import {Script} from 'node:vm';
 import {atlasBackground} from './atlas-background.mjs';
 import { handle } from './worker.mjs';
-import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan,sanitizeDiagnostics } from './atlas-live.mjs';
+import { JSDOM } from 'jsdom';
+import { atlasHost,sanitizeAtlas,serveAtlasLive,sanitizeFomo,sanitizeFinance,sanitizeLeviathan,sanitizeDiagnostics,kalshiFee,kalshiNetEv,cappedQuarterKelly } from './atlas-live.mjs';
+import { serveAtlas } from './atlas.mjs';
 
 const secret='fixture-not-a-real-admin-credential-55720';
 const token='a'.repeat(43);
@@ -338,4 +340,233 @@ test('Oracle research is owner-only and does not expose stale model comparisons'
  assert.ok(!JSON.stringify(d).includes('never forwarded'));
  assert.equal(sanitizeDiagnostics({...base,forecast_weight:1},'BTC',now),null);
  assert.equal(sanitizeDiagnostics(base,'BTC',now+3000),null);
+});
+
+test('sanitizeAtlas passes PR #82 radar fields and stays backward compatible',()=>{
+ const now=Date.now();
+ const snap={schema:1,mode:'live',asset:'BTC',transport:'websocket',observed_at_ms:now-200,
+  market:{asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:'45000',open:new Date(now-300000).toISOString(),close:new Date(now+600000).toISOString()},
+  experimental:{yes:.62,lean:'YES',reversal:'YES dominant'},
+  index:{status:'fresh',source_ms:now-400,value:45030,series:[{time_ms:now-400,value:45030}]},
+  book:{time:now-200,yes_bid:.48,yes_ask:.52,no_bid:.47,no_ask:.51}};
+ const plain=sanitizeAtlas(snap,'BTC',now);
+ assert.equal(plain.yes,.62);
+ assert.equal(plain.pre_reversal,null);
+ assert.equal(plain.bocpd,null);
+ assert.equal(plain.early_warning,false);
+ const rich=sanitizeAtlas({...snap,
+  pre_reversal:{score:.71,signed:-.4,target_side:'NO',early_warning:true,components:3,bocpd:.66,jump:.22,secret:'drop'},
+  bocpd:{score:.66,changepoint_probability:.7,run_length_collapse:.4,map_run_length:3,extra:'drop'},
+  early_warning:true,jump_share:.22,lead_lag:1.25,
+  confirmed:{meta_label:.74,conformal_nonconformity:.21,reversal_aware:true,note:'drop'},
+  ev:{yes:.08,no:-.04},kelly:{yes:.03,no:0},
+  accidental_secret:'not forwarded'},'BTC',now);
+ assert.equal(rich.pre_reversal.score,.71);
+ assert.equal(rich.pre_reversal.target_side,'NO');
+ assert.equal(rich.bocpd.score,.66);
+ assert.equal(rich.early_warning,true);
+ assert.equal(rich.jump_share,.22);
+ assert.equal(rich.lead_lag,1.25);
+ assert.equal(rich.confirmed.meta_label,.74);
+ assert.equal(rich.ev.yes,.08);
+ assert.equal(rich.kelly.yes,.03);
+ assert.ok(!JSON.stringify(rich).includes('not forwarded'));
+ assert.ok(!JSON.stringify(rich).includes('drop'));
+ const nested=sanitizeAtlas({...snap,experimental:{...snap.experimental,pre_reversal:{score:.5,early_warning:false,target_side:'YES'},bocpd:{score:.2}},
+  factors:{measured:{'Jump detection':{value:.18},'Lead-lag':{value:-0.4}}}},'BTC',now);
+ assert.equal(nested.pre_reversal.score,.5);
+ assert.equal(nested.jump_share,.18);
+ assert.equal(nested.lead_lag,-0.4);
+});
+
+test('sanitizeAtlas keeps a quiet Kalshi book and top-level PR #83 EV/Kelly fields',()=>{
+ const now=Date.now();
+ const snap={schema:1,mode:'live',asset:'BTC',transport:'websocket',observed_at_ms:now-200,
+  market:{asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:'45000',open:new Date(now-300000).toISOString(),close:new Date(now+600000).toISOString()},
+  experimental:{yes:.62,lean:'YES'},
+  index:{status:'fresh',source_ms:now-400,value:45030,series:[{time_ms:now-400,value:45030}]},
+  book:{time:now-12000,book_age_ms:12000,yes_bid:.48,yes_ask:.52,no_bid:.47,no_ask:.51,volume:880,volume_time:now-12000},
+  ev_yes:.08,ev_no:-.03,kelly_yes:.025,kelly_no:0};
+ const live=sanitizeAtlas(snap,'BTC',now);
+ assert.equal(live.book.yes_bid,.48);
+ assert.equal(live.book.yes_ask,.52);
+ assert.equal(live.book.no_bid,.47);
+ assert.equal(live.book.no_ask,.51);
+ assert.equal(live.book.book_age_ms,12000);
+ assert.equal(live.book.volume,880);
+ assert.ok(live.book.ttl>0);
+ assert.equal(live.ev.yes,.08);
+ assert.equal(live.ev.no,-.03);
+ assert.equal(live.kelly.yes,.025);
+ assert.equal(live.kelly.no,0);
+ const timeless=sanitizeAtlas({...snap,book:{time:null,yes_bid:.41,yes_ask:.44,no_bid:.55,no_ask:.58}},'BTC',now);
+ assert.equal(timeless.book.yes_ask,.44);
+ assert.equal(timeless.book.book_age_ms,null);
+});
+
+test('Kalshi fee, net EV and capped quarter-Kelly match the live contract math',()=>{
+ assert.equal(kalshiFee(.50),0.02);
+ assert.equal(kalshiFee(.10),0.01);
+ const ev=kalshiNetEv(.62,.50);
+ assert.equal(Number(ev.toFixed(4)),0.10);
+ const stake=cappedQuarterKelly(.62,.50);
+ assert.ok(stake<=0.05);
+ assert.equal(Number(stake.toFixed(4)),0.05);
+ assert.equal(cappedQuarterKelly(.40,.50),0);
+ assert.equal(kalshiNetEv(.62,null),null);
+});
+
+function liveTick(extra={}){
+ const now=Date.now();
+ return {mode:'live',status:'fresh',asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:47555.94,value:47416.14,
+  source_ms:now,valid_for_ms:2500,remaining:532000,yes:0.219,lean:'NO',transport:'websocket',
+  series:[{time_ms:now,value:47416.14}],
+  book:{ttl:2500,yes_bid:.20,yes_ask:.24,no_bid:.75,no_ask:.79,volume:1200},
+  leviathan:null,...extra};
+}
+async function atlasDom(fetchLive){
+ const html=await serveAtlas(new Request('https://atlas.example/admin/atlas/'),new URL('https://atlas.example/admin/atlas/'),{}).text();
+ const js=await serveAtlas(new Request('https://atlas.example/admin/atlas/atlas.js'),new URL('https://atlas.example/admin/atlas/atlas.js'),{}).text();
+ const dom=new JSDOM(html,{url:'https://aztekkdigital.com/admin/atlas/',pretendToBeVisual:true,runScripts:'outside-only'});
+ const {window}=dom;
+ const intervals=[], timeouts=[];
+ window.matchMedia=()=>({matches:true,addEventListener(){},addListener(){}});
+ window.setInterval=(fn,ms)=>{const id=setInterval(fn,ms);intervals.push(id);return id;};
+ window.setTimeout=(fn,ms)=>{const id=setTimeout(fn,ms);timeouts.push(id);return id;};
+ window.fetch=async (path,init)=>{
+  if(String(path).includes('/live?'))return fetchLive(path,init);
+  if(String(path).includes('/spot'))return Response.json({price:45000,time:Date.now(),ttl:15000});
+  if(String(path).includes('/background'))return new Response(null,{status:404});
+  return req(String(path).startsWith('http')?new URL(path).pathname+new URL(path).search:path);
+ };
+ window.AbortController=AbortController;
+ window.performance=performance;
+ window.document.getElementById('scenario').value='live';
+ window.document.getElementById('range').value='60';
+ window.eval(js);
+ const stop=()=>{
+  Object.defineProperty(window.document,'hidden',{configurable:true,get:()=>true});
+  window.document.dispatchEvent(new window.Event('visibilitychange'));
+  for(const id of intervals)clearInterval(id);
+  for(const id of timeouts)clearTimeout(id);
+  window.close();
+ };
+ const change=()=>window.document.getElementById('scenario').dispatchEvent(new window.Event('change'));
+ return {window,dom,stop,change,get:id=>window.document.getElementById(id)};
+}
+async function waitForText(get,id,pattern,ms=2500){
+ const start=Date.now();
+ while(Date.now()-start<ms){
+  const text=get(id).textContent||'';
+  if(pattern instanceof RegExp?pattern.test(text):text===pattern)return text;
+  await new Promise(r=>setTimeout(r,20));
+ }
+ assert.fail('timed out waiting for '+id+' to match '+pattern+' (got '+JSON.stringify(get(id).textContent)+')');
+}
+function assertHeldCards(get,label){
+ for(const id of ['prob','lean','clock','book']){
+  assert.notEqual(get(id).textContent,'—',label+' blanked '+id);
+  assert.notEqual(get(id).textContent,'',label+' emptied '+id);
+ }
+ assert.match(get('prob').textContent,/YES 21\.9%/);
+ assert.equal(get('lean').textContent,'NO');
+ assert.match(get('book').textContent,/YES 20\.0¢/);
+}
+
+test('jsdom live polls keep cards filled when every third read waits, 503s, errors, or returns yes null',async()=>{
+ for(const kind of ['waiting','503','network','yes-null']){
+  let reads=0;
+  const {get,stop,change}=await atlasDom(async()=>{
+   reads++;
+   if(reads%3===0){
+    if(kind==='503')return Response.json({error:'Waiting for a fresh snapshot'},{status:503});
+    if(kind==='network')throw new Error('network');
+    if(kind==='waiting')return Response.json(liveTick({status:'waiting',valid_for_ms:0,yes:null,lean:null,value:null,source_ms:null,book:{}}));
+    return Response.json(liveTick({yes:null,lean:null}));
+   }
+   return Response.json(liveTick());
+  });
+  try{
+  await waitForText(get,'prob',/YES 21\.9%/);
+  assertHeldCards(get,kind+' first');
+  for(let i=0;i<6;i++){
+   change();
+   await new Promise(r=>setTimeout(r,50));
+   if(/YES 21\.9%/.test(get('prob').textContent))assertHeldCards(get,kind+' poll '+reads);
+  }
+  const waitUntil=Date.now()+2500;
+  while(Date.now()<waitUntil&&reads<6)await new Promise(r=>setTimeout(r,30));
+  assert.ok(reads>=3,kind+' reached a third poll, got '+reads);
+  assertHeldCards(get,kind+' after gaps');
+  }finally{stop();}
+ }
+});
+
+test('jsdom book timer and missing book keep the last Kalshi quote held',async()=>{
+ let reads=0;
+ const {get,stop,change}=await atlasDom(async()=>{
+  reads++;
+  if(reads===1)return Response.json(liveTick({book:{ttl:80,yes_bid:.20,yes_ask:.24,no_bid:.75,no_ask:.79}}));
+  return Response.json(liveTick({book:{}}));
+ });
+ try{
+ await waitForText(get,'book',/YES 20\.0¢/);
+ await new Promise(r=>setTimeout(r,150));
+ assert.notEqual(get('book').textContent,'—');
+ assert.match(get('book').textContent,/YES 20\.0¢/);
+ change();
+ await new Promise(r=>setTimeout(r,80));
+ assert.notEqual(get('book').textContent,'—');
+ }finally{stop();}
+});
+
+test('jsdom scanner holds the previous contract price across a ticker change',async()=>{
+ let ticker='KXBTC15M-ONE',fresh=true;
+ const {window,get,stop}=await atlasDom(async path=>{
+  const asset=String(path).split('asset=')[1];
+  if(asset!=='BTC')return Response.json(liveTick({asset,ticker:'KX'+asset+'15M-FIXTURE'}));
+  if(!fresh)return Response.json(liveTick({ticker,status:'waiting',valid_for_ms:0,value:null,source_ms:null,yes:null}));
+  return Response.json(liveTick({ticker,value:ticker.endsWith('ONE')?45111:45222}));
+ });
+ try{
+ get('full').onclick();
+ const start=Date.now();
+ while(Date.now()-start<2500&&!/\$45,111/.test(get('scanner').textContent+window.document.getElementById('scanner').children[0]?.children[1]?.textContent))
+  await new Promise(r=>setTimeout(r,20));
+ const price=()=>get('scanner').children[0].children[1].textContent;
+ assert.match(price(),/45,111/);
+ ticker='KXBTC15M-TWO';fresh=false;
+ await new Promise(r=>setTimeout(r,1200));
+ assert.match(price(),/45,111/);
+ assert.notEqual(price(),'—');
+ fresh=true;
+ await new Promise(r=>setTimeout(r,1200));
+ assert.match(price(),/45,222/);
+ }finally{stop();}
+});
+
+test('jsdom radar panel shows warning, BOCPD and drivers, otherwise idle',async()=>{
+ let rich=false;
+ const {get,stop,change}=await atlasDom(async()=>Response.json(liveTick(rich?{
+  pre_reversal:{score:.71,signed:-.4,target_side:'NO',early_warning:true,components:3},
+  bocpd:{score:.66,changepoint_probability:.7},
+  early_warning:true,jump_share:.22,lead_lag:1.2,
+  leviathan:{mode:'shadow',forecast_weight:0,sources:[{exchange:'Kalshi',status:'fresh',source_ms:Date.now(),valid_for_ms:2500,delta:12,large_count:1,absorption:'Possible seller absorption',exhaustion:'Possible buying exhaustion',divergence:true}]}
+ }:{})));
+ try{
+ await waitForText(get,'prob',/YES 21\.9%/);
+ assert.equal(get('earlyBadge').textContent,'IDLE');
+ assert.match(get('radarState').textContent,/idle/i);
+ rich=true;
+ change();
+ const wait=Date.now()+2000;
+ while(Date.now()<wait&&get('earlyBadge').textContent!=='EARLY WARNING')await new Promise(r=>setTimeout(r,20));
+ assert.equal(get('earlyBadge').textContent,'EARLY WARNING');
+ assert.match(get('warnDir').textContent,/NO/);
+ assert.match(get('warnScore').textContent,/71%/);
+ assert.match(get('bocpdScore').textContent,/66%/);
+ assert.match(get('radarDrivers').textContent,/absorption/i);
+ assert.match(get('edge').textContent,/YES EV/);
+ assert.match(get('kelly').textContent,/Quarter-Kelly/);
+ }finally{stop();}
 });
