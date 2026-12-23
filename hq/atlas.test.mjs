@@ -379,6 +379,31 @@ test('sanitizeAtlas passes PR #82 radar fields and stays backward compatible',()
  assert.equal(nested.lead_lag,-0.4);
 });
 
+test('sanitizeAtlas keeps a quiet Kalshi book and top-level PR #83 EV/Kelly fields',()=>{
+ const now=Date.now();
+ const snap={schema:1,mode:'live',asset:'BTC',transport:'websocket',observed_at_ms:now-200,
+  market:{asset:'BTC',ticker:'KXBTC15M-FIXTURE',target:'45000',open:new Date(now-300000).toISOString(),close:new Date(now+600000).toISOString()},
+  experimental:{yes:.62,lean:'YES'},
+  index:{status:'fresh',source_ms:now-400,value:45030,series:[{time_ms:now-400,value:45030}]},
+  book:{time:now-12000,book_age_ms:12000,yes_bid:.48,yes_ask:.52,no_bid:.47,no_ask:.51,volume:880,volume_time:now-12000},
+  ev_yes:.08,ev_no:-.03,kelly_yes:.025,kelly_no:0};
+ const live=sanitizeAtlas(snap,'BTC',now);
+ assert.equal(live.book.yes_bid,.48);
+ assert.equal(live.book.yes_ask,.52);
+ assert.equal(live.book.no_bid,.47);
+ assert.equal(live.book.no_ask,.51);
+ assert.equal(live.book.book_age_ms,12000);
+ assert.equal(live.book.volume,880);
+ assert.ok(live.book.ttl>0);
+ assert.equal(live.ev.yes,.08);
+ assert.equal(live.ev.no,-.03);
+ assert.equal(live.kelly.yes,.025);
+ assert.equal(live.kelly.no,0);
+ const timeless=sanitizeAtlas({...snap,book:{time:null,yes_bid:.41,yes_ask:.44,no_bid:.55,no_ask:.58}},'BTC',now);
+ assert.equal(timeless.book.yes_ask,.44);
+ assert.equal(timeless.book.book_age_ms,null);
+});
+
 test('Kalshi fee, net EV and capped quarter-Kelly match the live contract math',()=>{
  assert.equal(kalshiFee(.50),0.02);
  assert.equal(kalshiFee(.10),0.01);
