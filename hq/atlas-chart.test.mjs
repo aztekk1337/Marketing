@@ -28,8 +28,9 @@ test('toggle and range redraw cached chart only; preview and Coinbase are not la
   assert.match(js,/function expireLive/);
   assert.match(js,/function holdReading/);
   assert.match(await serve(''),/Pre-reversal Radar/);
-  assert.match(await serve(''),/Call &amp; Entry Advisor|CALL &amp; ENTRY ADVISOR/);
+  assert.match(await serve(''),/Call &amp; Entry Advisor/);
   assert.match(await serve(''),/id="advisorAction"/);
+  assert.match(await serve(''),/id="advisorHeld"/);
   assert.match(await serve(''),/id="advisorLocked"/);
   assert.match(await serve(''),/id="advisorReasons"/);
   assert.match(await serve(''),/id="advisorFlow"/);

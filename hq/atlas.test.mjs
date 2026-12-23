@@ -675,6 +675,8 @@ test('jsdom waiting and 503 polls hold advisor text without flashing to em dash'
     assert.notEqual(get(id).textContent,'',kind+' emptied '+id);
     assert.equal(get(id).classList.contains('held'),true,kind+' missing .held on '+id);
    }
+   assert.equal(get('advisorHeld').hidden,false);
+   assert.match(get('advisorHeld').textContent,/Last known · delayed/);
    assert.equal(get('advisorAction').textContent,'SIT OUT');
    assert.equal(get('advisorLocked').textContent,'LOCKED: SIT OUT');
    assert.match(get('advisorReasons').textContent,/Flat open \(<0\.03%\) · Wide spread \(9\.0¢\)/);
